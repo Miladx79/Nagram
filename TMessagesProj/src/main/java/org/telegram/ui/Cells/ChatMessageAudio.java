@@ -275,10 +275,8 @@ class ChatMessageAudio {
         }
     }
 
-    void drawTranscribeButton(Canvas canvas, float transcribeAlpha, float playingRoundAlpha, int seekBarX) {
-        canvas.save();
-        int backgroundWidth = cell.getCurrentBackgroundRight() - cell.getCurrentBackgroundLeft() + dp(cell.pinnedBottom ? 6 : 0);
-        int seekBarWidth = backgroundWidth - dp(92 + (cell.hasLinkPreview ? 10 : 0) + 36);
+    // Nagram: from exteraGram, message export waits for the transcribe icon before rendering
+    TranscribeButton ensureTranscribeButton() {
         if (cell.transcribeButton == null) {
             cell.transcribeButton = new TranscribeButton(cell, cell.seekBarWaveform) {
                 @Override
@@ -312,6 +310,14 @@ class ChatMessageAudio {
             cell.transcribeButton.setLoading(TranscribeButton.isTranscribing(cell.currentMessageObject), false);
             cell.transcribeButton.setLock(TranscribeButton.showTranscribeLock(cell.currentMessageObject), false);
         }
+        return cell.transcribeButton;
+    }
+
+    void drawTranscribeButton(Canvas canvas, float transcribeAlpha, float playingRoundAlpha, int seekBarX) {
+        canvas.save();
+        int backgroundWidth = cell.getCurrentBackgroundRight() - cell.getCurrentBackgroundLeft() + dp(cell.pinnedBottom ? 6 : 0);
+        int seekBarWidth = backgroundWidth - dp(92 + (cell.hasLinkPreview ? 10 : 0) + 36);
+        ensureTranscribeButton();
         if (cell.drawSideButton != 0) {
             transcribeX = AndroidUtilities.lerp(
                 seekBarX + dp(13 + 8) + seekBarWidth,

@@ -79,7 +79,7 @@ class ChatMessageBotButtons {
             if (AndroidUtilities.isTablet()) {
                 maxButtonWidth += AndroidUtilities.getMinTabletSide();
             } else {
-                maxButtonWidth += Math.min(cell.getParentWidth(), AndroidUtilities.displaySize.y) - dp(5);
+                maxButtonWidth += Math.min(cell.getBotButtonsParentWidth(), AndroidUtilities.displaySize.y) - dp(5);
             }
             cell.widthForButtons = Math.max(cell.backgroundWidth, Math.min(messageObject.wantedBotKeyboardWidth, maxButtonWidth));
         }

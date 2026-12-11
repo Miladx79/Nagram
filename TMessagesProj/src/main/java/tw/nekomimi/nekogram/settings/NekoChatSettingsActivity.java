@@ -140,6 +140,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     // export a whole chat (HTML with media / JSON) and save selected messages as a picture
     private final AbstractConfigCell chatExportRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getChatExport(), LocaleController.getString(R.string.ChatExportDesc)));
     private final AbstractConfigCell messageShotRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageShot(), LocaleController.getString(R.string.MessageShotDesc)));
+    // exteraGram's screenshot hint for the message export sheet (needs Save as picture on)
+    private final AbstractConfigCell messageExportScreenshotHintRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageExportScreenshotHint(), LocaleController.getString(R.string.MessageExportScreenshotHintSettingDesc), LocaleController.getString(R.string.MessageExportScreenshotHintSetting)));
     private final AbstractConfigCell labelChannelUserRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.labelChannelUser));
     private final AbstractConfigCell customGreatRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomGreat(), LocaleController.getString(R.string.CustomGreatHint), null,(input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getCustomGreat().defaultValue : input));
     private final AbstractConfigCell customPoorRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomPoor(), LocaleController.getString(R.string.CustomPoorHint), null,(input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getCustomPoor().defaultValue : input));

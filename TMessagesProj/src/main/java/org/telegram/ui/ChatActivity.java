@@ -1648,6 +1648,11 @@ public class ChatActivity extends BaseFragment implements
         return chatMode == MODE_SAVED ? threadMessageId : 0L;
     }
 
+    // Nagram: from exteraGram, used by message export
+    public boolean isMessagePinned(int messageId) {
+        return chatMode == 0 && pinnedMessageObjects.containsKey(messageId);
+    }
+
     public boolean isForumInViewAsMessagesMode() {
         return ChatObject.isForum(currentChat) && !isTopic || ChatObject.isMonoForum(currentChat) && getTopicId() == 0L && !isSubscriberSuggestions;
     }
@@ -11227,6 +11232,11 @@ public class ChatActivity extends BaseFragment implements
         return topicsPanel;
     }
 
+    // Nagram: from exteraGram, used by message export
+    public boolean isTopicsPanelOpen() {
+        return topicsPanel != null && topicsPanel.isOpen();
+    }
+
     private void openTopicsPanel() {
         if (!isTopicsSidebarEnabled() || ensureTopicsPanel() == null) return;
         AndroidUtilities.hideKeyboard(contentView);
@@ -16258,7 +16268,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean dismissDialogOnPause(Dialog dialog) {
-        return dialog != chatAttachAlert && dialog != chatThemeBottomSheet && !(dialog instanceof BotWebViewSheet) && super.dismissDialogOnPause(dialog);
+        return dialog != chatAttachAlert && dialog != chatThemeBottomSheet && !(dialog instanceof BotWebViewSheet) && !(dialog instanceof xyz.nextalone.nagram.messageexport.ui.MessageExportSheet) && super.dismissDialogOnPause(dialog);
     }
 
     int waitingForWebpageId;
@@ -22150,7 +22160,8 @@ public class ChatActivity extends BaseFragment implements
                 if (actionModeOtherItem != null) {
                     actionModeOtherItem.setSubItemVisibility(nkbtn_unpin, allowPin);
                     if (NaConfig.INSTANCE.getMessageShot().Bool()) {
-                        actionModeOtherItem.setSubItemVisibility(nkbtn_message_shot, selectedCount >= 1 && selectedCount <= xyz.nextalone.nagram.helper.MessageShotSheet.MAX_MESSAGES);
+                        // Nagram: exteraGram's message export rules (more than MAX_MESSAGES shows a limit bulletin on tap)
+                        actionModeOtherItem.setSubItemVisibility(nkbtn_message_shot, xyz.nextalone.nagram.messageexport.MessageExport.canExport(this, selectedMessagesIds));
                     }
                 }
 
@@ -33366,6 +33377,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        xyz.nextalone.nagram.messageexport.ChatScreenshotExportBridge.onChatResumed(this);
         checkShowBlur(false);
         tw.nekomimi.nekogram.helpers.AttachMenuHelper.syncMinimizeBadge(this);
         activityResumeTime = System.currentTimeMillis();
@@ -33598,6 +33610,7 @@ public class ChatActivity extends BaseFragment implements
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
+        xyz.nextalone.nagram.messageexport.ChatScreenshotExportBridge.onChatPaused(this);
         scrolling = false;
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);
@@ -48696,12 +48709,8 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == nkheaderbtn_export_chat) {
             xyz.nextalone.nagram.helper.ChatExportHelper.start(ChatActivity.this, currentAccount, dialog_id);
         } else if (id == nkbtn_message_shot) {
-            // render the selected messages on the chat wallpaper, then share or save the picture
-            ArrayList<MessageObject> shotMessages = getSelectedMessages1();
-            if (!shotMessages.isEmpty() && getParentActivity() != null) {
-                showDialog(new xyz.nextalone.nagram.helper.MessageShotSheet(ChatActivity.this, shotMessages));
-            }
-            clearSelectionMode();
+            // Nagram: exteraGram's "Share it beautifully" message export; the sheet keeps its own copy of the selection
+            xyz.nextalone.nagram.messageexport.MessageExport.open(ChatActivity.this, selectedMessagesIds);
         } else if (id == nkheaderbtn_zibi) {
             getMessageHelper().createDeleteHistoryAlert(ChatActivity.this, currentChat, forumTopic, mergeDialogId, themeDelegate);
 //            Context context = getParentActivity();
