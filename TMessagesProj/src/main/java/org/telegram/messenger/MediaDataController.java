@@ -3839,6 +3839,8 @@ public class MediaDataController extends BaseController {
     private SparseArray<MessageObject>[] searchServerResultMessagesMap = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
     private ArrayList<MessageObject> deletedFromResultMessages = new ArrayList<>();
     private String lastSearchQuery;
+    // Mercurygram: typed search operators (from:, before:/after:/date:, type:), see MgSearchQuery
+    private tw.nekomimi.nekogram.helpers.MgSearchQuery mgChatSearchQuery = tw.nekomimi.nekogram.helpers.MgSearchQuery.EMPTY;
     private TLRPC.MessagesFilter lastSearchFilter;
     private int lastReturnedNum;
     private boolean loadingMoreSearchMessages;
@@ -4112,6 +4114,9 @@ public class MediaDataController extends BaseController {
         int max_id = 0;
         long queryWithDialog = dialogId;
         boolean firstQuery = !internal;
+        if (query != null && !internal) {
+            query = (mgChatSearchQuery = tw.nekomimi.nekogram.helpers.MgSearchQuery.parse(query, getMessagesController())).q;
+        }
         if (reqId != 0) {
             loadingMoreSearchMessages = false;
             getConnectionsManager().cancelRequest(reqId, true);
@@ -4123,7 +4128,8 @@ public class MediaDataController extends BaseController {
         }
         if (query != null && !internal) {
             na_cancelSearchScan(lastGuid);
-            na_searchScan = xyz.nextalone.nagram.helper.ChatSearchFilterHelper.createScan(query, dialogId, mergeDialogId, guid, replyMessageId, user, chat, reaction, jumpToMessage);
+            // typed operators (MgSearchQuery) run on the server path below; the local sender+media scan cannot honour them
+            na_searchScan = mgChatSearchQuery.hasOperators() ? null : xyz.nextalone.nagram.helper.ChatSearchFilterHelper.createScan(query, dialogId, mergeDialogId, guid, replyMessageId, user, chat, reaction, jumpToMessage);
             if (na_searchScan != null) {
                 lastReqId++;
                 lastGuid = guid;
@@ -4216,6 +4222,7 @@ public class MediaDataController extends BaseController {
             deletedSearchTotal = 0;
             if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && NaConfig.INSTANCE.getShowDeletedInChatSearch().Bool()
                     && !DialogObject.isEncryptedDialog(dialogId) && reaction == null
+                    && !mgChatSearchQuery.hasOperators() // the local deleted-messages search cannot honour typed date/type/from operators
                     && (!TextUtils.isEmpty(query) || user != null || chat != null)) {
                 deletedSearchActive = true;
                 deletedSearchTopicId = getMessagesController().isForum(dialogId) || getMessagesController().isMonoForum(dialogId) ? replyMessageId : 0;
@@ -4268,6 +4275,7 @@ public class MediaDataController extends BaseController {
                     req.flags |= 8;
                 }
                 req.filter = xyz.nextalone.nagram.helper.ChatSearchFilterHelper.filterForGuid(guid, filter);
+                mgChatSearchQuery.applyTo(req);
                 mergeReqId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     if (lastMergeDialogId == mergeDialogId) {
                         mergeReqId = 0;
@@ -4317,7 +4325,7 @@ public class MediaDataController extends BaseController {
         loadedPredirectedSearchLocal = false;
         int currentReqId = ++lastReqId;
         final boolean isSaved = dialogId == getUserConfig().getClientUserId();
-        if (isSaved && reaction != null && firstQuery) {
+        if (isSaved && reaction != null && firstQuery && !mgChatSearchQuery.hasOperators()) {
             lastReturnedNum = 0;
             searchServerResultMessages.clear();
             searchServerResultMessagesMap[0].clear();
@@ -4354,6 +4362,7 @@ public class MediaDataController extends BaseController {
             req.flags |= 8;
         }
         req.filter = xyz.nextalone.nagram.helper.ChatSearchFilterHelper.filterForGuid(guid, filter);
+        mgChatSearchQuery.applyTo(req);
         lastSearchQuery = query;
         long queryWithDialogFinal = queryWithDialog;
         String finalQuery = query;
