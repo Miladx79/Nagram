@@ -994,4 +994,10 @@
     <string name="ProxyConnectImmediately">همین حالا وصل شود</string>
     <string name="ProxyCopyAllLinks">کپی همه‌ی لینک‌ها</string>
     <string name="ProxyShareAllLinks">اشتراک همه‌ی لینک‌ها</string>
+    <string name="SendAsSinglePhoto">ارسال به‌صورت یک عکس</string>
+    <string name="SendAsSinglePhotoAlbum">چیدمان آلبوم</string>
+    <string name="SendAsSinglePhotoVertical">عمودی</string>
+    <string name="SendAsSinglePhotoHorizontal">افقی</string>
+    <string name="SendAsSinglePhotoGrid">شبکه‌ای %1$s</string>
+    <string name="SendAsSinglePhotoTooLong">برای یک عکس بیش از حد بلند است، چیدمان دیگری را امتحان کنید</string>
 </resources>

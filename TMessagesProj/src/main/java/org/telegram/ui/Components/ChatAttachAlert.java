@@ -112,6 +112,8 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
+import org.telegram.ui.Stories.recorder.CollageLayout;
+import xyz.nextalone.nagram.helper.PhotoCollage;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.messenger.utils.FBool;
@@ -4028,6 +4030,25 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                     }
                 });
             }
+            // send-as-one-photo (Forkgram), also offered from the gallery's send menu
+            if (editingMessageObject == null && (currentAttachLayout == photoLayout || currentAttachLayout == photoPreviewLayout) && !animatorEphemeralMessageVisibility.getValue()) {
+                final ArrayList<MediaController.PhotoEntry> collagePhotos = PhotoCollage.collect(photoLayout.getSelectedPhotos(), photoLayout.getSelectedPhotosOrder());
+                if (collagePhotos != null) {
+                    options.add(R.drawable.msg_photos, getString(R.string.SendAsSinglePhoto), () -> {
+                        if (messageSendPreview != null) {
+                            messageSendPreview.dismiss(false);
+                            messageSendPreview = null;
+                        }
+                        // the send preview closes in 350ms, then the layout chooser opens at the send button
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (!isShowing() || buttonPressed) {
+                                return;
+                            }
+                            PhotoCollage.showLayoutChooser(containerView, resourcesProvider, writeButton, collagePhotos.size(), (layout, grid) -> sendAsSinglePhoto(collagePhotos, layout, grid));
+                        }, 400);
+                    });
+                }
+            }
             if (editingMessageObject == null && !self) {
                 options.add(R.drawable.input_notify_off, getString(R.string.SendWithoutSound), () -> {
                     final long effectId = messageSendPreview != null ? messageSendPreview.getSelectedEffect() : 0;
@@ -4571,6 +4592,50 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
     public void setButtonPressed(boolean pressed) {
         buttonPressed = pressed;
+    }
+
+    // send-as-one-photo, after Forkgram's PhotoViewer.sendAsSinglePhoto: the selection is replaced by the
+    // stitched photo and sent the usual way (the caption field is applied to it in sendPressed)
+    private void sendAsSinglePhoto(ArrayList<MediaController.PhotoEntry> photos, int layout, CollageLayout grid) {
+        if (photoLayout == null || photos == null || buttonPressed) {
+            return;
+        }
+        CharSequence collageCaption = null;
+        ArrayList<TLRPC.MessageEntity> collageEntities = null;
+        for (int a = 0; a < photos.size(); a++) {
+            if (!TextUtils.isEmpty(photos.get(a).caption)) {
+                collageCaption = photos.get(a).caption;
+                collageEntities = photos.get(a).entities;
+                break;
+            }
+        }
+        final CharSequence caption = collageCaption;
+        final ArrayList<TLRPC.MessageEntity> entities = collageEntities;
+        Utilities.globalQueue.postRunnable(() -> {
+            final boolean tooLong = PhotoCollage.isTooLong(photos, layout, grid);
+            final MediaController.PhotoEntry collage = tooLong ? null : PhotoCollage.create(photos, layout, grid);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!isShowing() || photoLayout == null || buttonPressed) {
+                    return;
+                }
+                if (collage == null) {
+                    BulletinFactory.of(sizeNotifierFrameLayout, resourcesProvider).createErrorBulletin(getString(tooLong ? R.string.SendAsSinglePhotoTooLong : R.string.UnknownError), resourcesProvider).show();
+                    return;
+                }
+                final HashMap<Object, Object> selectedPhotos = photoLayout.getSelectedPhotos();
+                final ArrayList<Object> selectedPhotosOrder = photoLayout.getSelectedPhotosOrder();
+                if (selectedPhotos == null || selectedPhotosOrder == null) {
+                    return;
+                }
+                collage.caption = caption;
+                collage.entities = entities;
+                selectedPhotos.clear();
+                selectedPhotosOrder.clear();
+                selectedPhotos.put(collage.imageId, collage);
+                selectedPhotosOrder.add(collage.imageId);
+                sendPressed(true, 0, 0, effectId, isCaptionAbove());
+            });
+        });
     }
 
     public void openAttachLayoutForType(int layoutType) {

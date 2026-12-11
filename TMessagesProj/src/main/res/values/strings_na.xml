@@ -996,4 +996,10 @@
     <string name="ProxyConnectImmediately">Connect right away</string>
     <string name="ProxyCopyAllLinks">Copy all links</string>
     <string name="ProxyShareAllLinks">Share all links</string>
+    <string name="SendAsSinglePhoto">Send as one photo</string>
+    <string name="SendAsSinglePhotoAlbum">Album layout</string>
+    <string name="SendAsSinglePhotoVertical">Vertical</string>
+    <string name="SendAsSinglePhotoHorizontal">Horizontal</string>
+    <string name="SendAsSinglePhotoGrid">Grid %1$s</string>
+    <string name="SendAsSinglePhotoTooLong">Too long for one photo, try another layout</string>
 </resources>
