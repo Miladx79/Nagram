@@ -1,0 +1,17 @@
+apply plugin: 'com.android.library'
+
+android {
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 23
+    }
+
+    lint {
+        abortOnError false
+    }
+    namespace 'org.openintents.openpgp'
+    buildFeatures {
+        aidl true
+    }
+}

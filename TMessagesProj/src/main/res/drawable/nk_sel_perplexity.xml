@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:scaleX="0.8333" android:scaleY="0.8333" android:translateX="2" android:translateY="2">
+        <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M19.785,0 L19.785,7.272 L22.5,7.272 L22.5,17.62 L19.565,17.62 L19.565,24 L12.528,17.806 L12.528,23.951 L11.437,23.951 L11.437,17.799 L4.392,24 L4.392,17.535 L1.5,17.535 L1.5,7.188 L4.384,7.188 L4.384,0 L11.437,6.494 L11.437,0.19 L12.527,0.19 L12.527,6.68 L19.786,0 Z M12.528,9.044 L12.528,16.363 L18.474,21.597 L18.474,14.44 L12.528,9.043 Z M11.429,8.964 L5.483,14.362 L5.483,21.597 L11.429,16.363 L11.429,8.965 Z M19.565,16.544 L21.409,16.544 L21.409,8.349 L13.46,8.349 L19.565,13.889 L19.565,16.544 Z M10.583,8.264 L2.59,8.264 L2.59,16.459 L4.39,16.459 L4.39,13.883 L10.582,8.263 Z M5.475,2.476 L5.475,7.186 L10.59,7.186 L5.475,2.476 Z M18.694,2.476 L13.579,7.186 L18.694,7.186 L18.694,2.476 Z" />
+    </group>
+</vector>

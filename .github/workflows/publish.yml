@@ -1,0 +1,31 @@
+name: Publish APKs from a build run
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Build run id'
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: artifacts
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out
+          find artifacts -name '*.apk' -exec cp {} out/ \;
+          ls -l out
+          SHA=$(gh api repos/${{ github.repository }}/actions/runs/${{ inputs.run_id }} --jq .head_sha)
+          gh release create "build-run-${{ inputs.run_id }}" out/*.apk -R ${{ github.repository }} --target "$SHA" --title "Nagram personal build (13.4.4)" --notes "Built from $SHA. arm64-v8a = most phones, armeabi-v7a = old phones."

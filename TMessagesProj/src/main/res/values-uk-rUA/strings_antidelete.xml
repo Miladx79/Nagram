@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="BurnTtlMessage">Спалити</string>
+    <string name="ClearDeleted">Очистити видалені</string>
+    <string name="ClearDeletedAlertMessage">Ви дійсно хочете очистити всі видалені повідомлення в цьому чаті?</string>
+    <string name="ClearMessageDatabase">Очистити базу даних</string>
+    <string name="ClearMessageDatabaseNotification">База повідомлень очищена</string>
+    <string name="CopySticker">Копіювати наліпку</string>
+    <string name="CustomDeletedMark">Підпис для видалених повідомлень</string>
+    <string name="DeleteKeepLocally">Зберігати локально</string>
+    <string name="DeletedMessage">видалено</string>
+    <string name="EditsHistoryMenuText">Історія редагувань</string>
+    <string name="EnableSaveDeletedMessages">Зберігати видаленні повідомлення</string>
+    <string name="EnableSaveEditsHistory">Зберегти історію змін</string>
+    <string name="ExportAyuDB">Експорт бази даних</string>
+    <string name="ForwardsRestrictedInfoAyuDeleted">Пересилка заборона.</string>
+    <string name="ImportAyuDB">Імпорт бази даних</string>
+    <string name="ImportAyuDBAlert">Поточну базу даних повідомлень буде замінено. Після імпорту програма перезапуститься.</string>
+    <string name="MessageSavingSaveMedia">Зберігати медіа</string>
+    <string name="MessageSavingSaveMediaHint">Натисніть, щоб побачити більше.</string>
+    <string name="MessageSavingSaveMediaInPrivateChannels">… у приватних каналах</string>
+    <string name="MessageSavingSaveMediaInPrivateChats">… у приватних чатах</string>
+    <string name="MessageSavingSaveMediaInPrivateGroups">… у приватних групах</string>
+    <string name="MessageSavingSaveMediaInPublicChannels">… у публічних каналах</string>
+    <string name="MessageSavingSaveMediaInPublicGroups">… у публічних групах</string>
+    <string name="SaveDeletedExcluded">Виключити</string>
+    <string name="SaveDeletedExclusionMenu">Збереження видаленого</string>
+    <string name="SaveDeletedMessageForBot">Зберегти у чатах бота</string>
+    <string name="SaveDeletedMessageForBotUser">Зберегти повідомлення бота</string>
+    <string name="TranslucentDeletedMessages">Напівпрозорі видалені повідомлення</string>
+    <string name="UseDeletedIcon">Показати значок замість \"видалено\"</string>
+    <string name="ViewDeleted">Переглянути видалені</string>
+    <!-- Ghost mode (NagramX port) -->
+    <string name="GhostEssentialsHeader">Налаштування привида</string>
+    <string name="MarkReadAfterSend">Відзначати прочитаним після взаємодії</string>
+    <string name="MarkReadAfterSendNotice">Коли ви надсилаєте нове повідомлення або натискаєте на реакцію, повідомлення автоматично відзначається як прочитане.</string>
+    <string name="GhostModeNotice">Довге натискання на будь-яку опцію запобігає її зміні під час перемикання Режиму привида.</string>
+    <string name="GhostModeInDrawer">Швидкий доступ</string>
+    <string name="GhostModeStatusIndicator">Індикатор режиму «привид»</string>
+    <string name="GhostModeEnabled">Режим \"привид\" увімкнено</string>
+    <string name="GhostModeDisabled">Режим \"привид\" вимкнено</string>
+    <string name="EnableGhostMode">Увімкнути привида</string>
+    <string name="DisableGhostMode">Вимкнути привида</string>
+    <string name="GhostReadMessage">Прочитати повідомлення</string>
+    <string name="GhostModeExcludeRead">Виключити читання</string>
+    <string name="GhostModeExcludeTyping">Виключити введення тексту</string>
+    <string name="SaveLocalLastSeen">Зберегти дату останнього перегляду</string>
+    <string name="SilentMessageByDefault">Надіслати повідомлення без звуку за замовчуванням</string>
+    <string name="SendWithoutSoundRowNotice">Автоматично надсилати вихідні повідомлення без звуку.</string>
+</resources>

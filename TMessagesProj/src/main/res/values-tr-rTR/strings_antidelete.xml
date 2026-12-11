@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="BurnTtlMessage">Yak</string>
+    <string name="ClearDeleted">Silinenleri Temizle</string>
+    <string name="ClearDeletedAlertMessage">Bu sohbetteki silinmiş tüm mesajları temizlemek istediğinizden emin misiniz?</string>
+    <string name="ClearMessageDatabase">Mesaj Veritabanını Temizle</string>
+    <string name="ClearMessageDatabaseNotification">Mesaj veritabanı temizlendi.</string>
+    <string name="CopySticker">Çıkartmayı Kopyala</string>
+    <string name="CustomDeletedMark">Özel Silindi İşareti</string>
+    <string name="DeleteKeepLocally">Yerelde tut</string>
+    <string name="DeletedMessage">silindi</string>
+    <string name="EditsHistoryMenuText">Düzenleme Geçmişi</string>
+    <string name="EnableSaveDeletedMessages">Silinen Mesajları Kaydet</string>
+    <string name="EnableSaveEditsHistory">Düzenleme Geçmişini Kaydet</string>
+    <string name="ForwardsRestrictedInfoAyuDeleted">İletmeye izin verilmiyor.</string>
+    <string name="MessageSavingSaveMedia">Medyayı Kaydet</string>
+    <string name="MessageSavingSaveMediaHint">Daha fazlası için tıklayın.</string>
+    <string name="MessageSavingSaveMediaInPrivateChannels">… Gizli Kanallarda</string>
+    <string name="MessageSavingSaveMediaInPrivateChats">… Özel Sohbetlerde</string>
+    <string name="MessageSavingSaveMediaInPrivateGroups">… Gizli Gruplarda</string>
+    <string name="MessageSavingSaveMediaInPublicChannels">… Herkese Açık Kanallarda</string>
+    <string name="MessageSavingSaveMediaInPublicGroups">… Herkese Açık Gruplarda</string>
+    <string name="SaveDeletedExcluded">Hariç Tut</string>
+    <string name="SaveDeletedExclusionMenu">Silinenleri Kaydet</string>
+    <string name="SaveDeletedMessageForBot">Bot Sohbetlerinde Kaydet</string>
+    <string name="SaveDeletedMessageForBotUser">Bot Mesajlarını Kaydet</string>
+    <string name="TranslucentDeletedMessages">Yarı Saydam Silinmiş Mesajlar</string>
+    <string name="UseDeletedIcon">\"silindi\" Yerine Simge Göster</string>
+    <string name="ViewDeleted">Silinenleri Görüntüle</string>
+    <!-- Ghost mode (NagramX port) -->
+    <string name="GhostEssentialsHeader">Hayalet Modu Temelleri</string>
+    <string name="MarkReadAfterSend">Etkileşimde Okundu İşaretle</string>
+    <string name="MarkReadAfterSendNotice">Yeni bir mesaj gönderdiğinizde veya bir tepkiye dokunduğunuzda mesajı otomatik olarak okundu işaretler.</string>
+    <string name="GhostModeNotice">Hayalet Modu açılıp kapatılırken değişmesini önlemek için herhangi bir seçeneğe uzun basın.</string>
+    <string name="GhostModeInDrawer">Kısayol</string>
+    <string name="GhostModeStatusIndicator">Hayalet Modu Göstergesi</string>
+    <string name="GhostModeEnabled">Hayalet modu açıldı</string>
+    <string name="GhostModeDisabled">Hayalet modu kapatıldı</string>
+    <string name="EnableGhostMode">Hayaleti Etkinleştir</string>
+    <string name="DisableGhostMode">Hayaleti Devre Dışı Bırak</string>
+    <string name="GhostReadMessage">Mesajı Oku</string>
+    <string name="GhostModeExcludeRead">Okundu Bilgisini Hariç Tut</string>
+    <string name="GhostModeExcludeTyping">Yazıyor Bilgisini Hariç Tut</string>
+    <string name="SaveLocalLastSeen">Son Görülme Tarihini Kaydet</string>
+    <string name="SilentMessageByDefault">Sessiz Gönder</string>
+    <string name="SendWithoutSoundRowNotice">Giden mesajları otomatik olarak sessiz gönderir.</string>
+</resources>

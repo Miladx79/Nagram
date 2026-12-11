@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="BurnTtlMessage">Hủy</string>
+    <string name="ClearDeleted">Xoá sạch</string>
+    <string name="ClearDeletedAlertMessage">Bạn có chắc chắn muốn xóa tất cả tin nhắn đã xóa trong cuộc trò chuyện này không?</string>
+    <string name="ClearMessageDatabase">Xóa cơ sở dữ liệu tin nhắn</string>
+    <string name="ClearMessageDatabaseNotification">Đã xóa cơ sở dữ liệu tin nhắn.</string>
+    <string name="CopySticker">Sao chép Sticker</string>
+    <string name="CustomDeletedMark">Dấu tin nhắn đã xóa tùy chỉnh</string>
+    <string name="DeleteKeepLocally">Giữ cục bộ</string>
+    <string name="DeletedMessage">đã xóa</string>
+    <string name="EditsHistoryMenuText">Lịch sử chỉnh sửa</string>
+    <string name="EnableSaveDeletedMessages">Lưu tin nhắn đã xóa</string>
+    <string name="EnableSaveEditsHistory">Lưu lịch sử chỉnh sửa</string>
+    <string name="ForwardsRestrictedInfoAyuDeleted">Không được phép chuyển tiếp.</string>
+    <string name="MessageSavingSaveMedia">Lưu phương tiện</string>
+    <string name="MessageSavingSaveMediaHint">Nhấn để xem thêm.</string>
+    <string name="MessageSavingSaveMediaInPrivateChannels">… trong Kênh riêng tư</string>
+    <string name="MessageSavingSaveMediaInPrivateChats">… trong Trò chuyện riêng tư</string>
+    <string name="MessageSavingSaveMediaInPrivateGroups">… trong Nhóm riêng tư</string>
+    <string name="MessageSavingSaveMediaInPublicChannels">… trong Kênh công khai</string>
+    <string name="MessageSavingSaveMediaInPublicGroups">… trong Nhóm công khai</string>
+    <string name="SaveDeletedExcluded">Loại trừ</string>
+    <string name="SaveDeletedExclusionMenu">Lưu tin đã xóa</string>
+    <string name="SaveDeletedMessageForBot">Lưu trong trò chuyện với Bot</string>
+    <string name="SaveDeletedMessageForBotUser">Lưu tin nhắn của Bot</string>
+    <string name="TranslucentDeletedMessages">Tin nhắn đã xóa bán trong suốt</string>
+    <string name="UseDeletedIcon">Hiển thị biểu tượng thay vì \"đã xóa\"</string>
+    <string name="ViewDeleted">Xem tin đã xóa</string>
+    <!-- Ghost mode (NagramX port) -->
+    <string name="GhostEssentialsHeader">Cơ bản về Ghost</string>
+    <string name="MarkReadAfterSend">Đánh dấu đã đọc khi tương tác</string>
+    <string name="MarkReadAfterSendNotice">Tự động đánh dấu tin nhắn là đã đọc khi bạn gửi tin nhắn mới hoặc thả cảm xúc.</string>
+    <string name="GhostModeNotice">Nhấn giữ vào bất kỳ tùy chọn nào để ngăn nó thay đổi khi bật tắt Chế độ Ghost.</string>
+    <string name="GhostModeStatusIndicator">Hiện icon GhostMode khi bật</string>
+    <string name="GhostModeEnabled">Đã bật Ghost</string>
+    <string name="GhostModeDisabled">Đã tắt Ghost</string>
+    <string name="EnableGhostMode">Bật Ghost</string>
+    <string name="DisableGhostMode">Tắt Ghost</string>
+    <string name="GhostReadMessage">Đọc tin nhắn</string>
+    <string name="GhostModeExcludeRead">Không hiện đã đọc</string>
+    <string name="GhostModeExcludeTyping">Không hiện đang nhập</string>
+    <string name="SaveLocalLastSeen">Lưu thời gian Online lần cuối</string>
+    <string name="SilentMessageByDefault">Gửi không cần âm thanh</string>
+    <string name="SendWithoutSoundRowNotice">Tự động gửi tin nhắn đi mà không có âm thanh.</string>
+</resources>

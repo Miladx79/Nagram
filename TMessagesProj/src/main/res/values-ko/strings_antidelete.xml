@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="BurnTtlMessage">태우기</string>
+    <string name="ClearDeleted">삭제된 메시지 지우기</string>
+    <string name="ClearDeletedAlertMessage">이 채팅의 삭제된 메시지를 모두 지우시겠습니까?</string>
+    <string name="ClearMessageDatabase">메시지 데이터베이스 지우기</string>
+    <string name="ClearMessageDatabaseNotification">메시지 데이터베이스가 지워졌습니다.</string>
+    <string name="CopySticker">스티커 복사</string>
+    <string name="CustomDeletedMark">사용자 지정 삭제 표시</string>
+    <string name="DeleteKeepLocally">로컬에 유지</string>
+    <string name="DeletedMessage">삭제됨</string>
+    <string name="EditsHistoryMenuText">수정 기록</string>
+    <string name="EnableSaveDeletedMessages">삭제된 메시지 저장</string>
+    <string name="EnableSaveEditsHistory">수정 기록 저장</string>
+    <string name="ForwardsRestrictedInfoAyuDeleted">전달이 허용되지 않습니다.</string>
+    <string name="MessageSavingSaveMedia">미디어 저장</string>
+    <string name="MessageSavingSaveMediaHint">더 보려면 탭하세요.</string>
+    <string name="MessageSavingSaveMediaInPrivateChannels">… 비공개 채널에서</string>
+    <string name="MessageSavingSaveMediaInPrivateChats">… 개인 채팅에서</string>
+    <string name="MessageSavingSaveMediaInPrivateGroups">… 비공개 그룹에서</string>
+    <string name="MessageSavingSaveMediaInPublicChannels">… 공개 채널에서</string>
+    <string name="MessageSavingSaveMediaInPublicGroups">… 공개 그룹에서</string>
+    <string name="SaveDeletedExcluded">제외</string>
+    <string name="SaveDeletedExclusionMenu">삭제된 메시지 저장</string>
+    <string name="SaveDeletedMessageForBot">봇 채팅에 저장</string>
+    <string name="SaveDeletedMessageForBotUser">봇 메시지 저장</string>
+    <string name="TranslucentDeletedMessages">삭제된 메시지 반투명 표시</string>
+    <string name="UseDeletedIcon">\"삭제됨\" 대신 아이콘 표시</string>
+    <string name="ViewDeleted">삭제된 메시지 보기</string>
+    <!-- Ghost mode (NagramX port) -->
+    <string name="GhostEssentialsHeader">고스트 모드 기본 설정</string>
+    <string name="MarkReadAfterSend">상호작용 시 읽음 처리</string>
+    <string name="MarkReadAfterSendNotice">새 메시지를 보내거나 반응을 탭하면 메시지를 자동으로 읽음 처리합니다.</string>
+    <string name="GhostModeNotice">고스트 모드를 전환할 때 변경되지 않도록 하려면 옵션을 길게 탭하세요.</string>
+    <string name="GhostModeInDrawer">바로가기</string>
+    <string name="GhostModeStatusIndicator">고스트 모드 표시기</string>
+    <string name="GhostModeEnabled">고스트 모드가 켜졌습니다</string>
+    <string name="GhostModeDisabled">고스트 모드가 꺼졌습니다</string>
+    <string name="EnableGhostMode">고스트 켜기</string>
+    <string name="DisableGhostMode">고스트 끄기</string>
+    <string name="GhostReadMessage">메시지 읽기</string>
+    <string name="GhostModeExcludeRead">읽음 제외</string>
+    <string name="GhostModeExcludeTyping">입력 중 제외</string>
+    <string name="SaveLocalLastSeen">마지막 접속 날짜 저장</string>
+    <string name="SilentMessageByDefault">소리 없이 보내기</string>
+    <string name="SendWithoutSoundRowNotice">발신 메시지를 자동으로 소리 없이 보냅니다.</string>
+</resources>

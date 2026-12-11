@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="BurnTtlMessage">Bakar</string>
+    <string name="ClearDeleted">Bersihkan yang Dihapus</string>
+    <string name="ClearDeletedAlertMessage">Apakah Anda yakin ingin membersihkan semua pesan yang dihapus di obrolan ini?</string>
+    <string name="ClearMessageDatabase">Bersihkan Basis Data Pesan</string>
+    <string name="ClearMessageDatabaseNotification">Basis data pesan telah dibersihkan.</string>
+    <string name="CopySticker">Salin Stiker</string>
+    <string name="CustomDeletedMark">Tanda Dihapus Khusus</string>
+    <string name="DeleteKeepLocally">Simpan secara lokal</string>
+    <string name="DeletedMessage">dihapus</string>
+    <string name="EditsHistoryMenuText">Riwayat Suntingan</string>
+    <string name="EnableSaveDeletedMessages">Simpan Pesan yang Dihapus</string>
+    <string name="EnableSaveEditsHistory">Simpan Riwayat Suntingan</string>
+    <string name="ExportAyuDB">Ekspor Basis Data</string>
+    <string name="ForwardsRestrictedInfoAyuDeleted">Penerusan tidak diperbolehkan.</string>
+    <string name="ImportAyuDB">Impor Basis Data</string>
+    <string name="ImportAyuDBAlert">Basis data pesan saat ini akan diganti. Aplikasi akan dimulai ulang setelah proses impor selesai.</string>
+    <string name="MessageSavingSaveMedia">Simpan Media</string>
+    <string name="MessageSavingSaveMediaHint">Klik untuk Lebih Lanjut.</string>
+    <string name="MessageSavingSaveMediaInPrivateChannels">… di Saluran Pribadi</string>
+    <string name="MessageSavingSaveMediaInPrivateChats">… di Obrolan Pribadi</string>
+    <string name="MessageSavingSaveMediaInPrivateGroups">… di Grup Pribadi</string>
+    <string name="MessageSavingSaveMediaInPublicChannels">… di Saluran Publik</string>
+    <string name="MessageSavingSaveMediaInPublicGroups">… di Grup Publik</string>
+    <string name="SaveDeletedExcluded">Kecualikan</string>
+    <string name="SaveDeletedExclusionMenu">Simpan yang Dihapus</string>
+    <string name="SaveDeletedMessageForBot">Simpan di Obrolan Bot</string>
+    <string name="SaveDeletedMessageForBotUser">Simpan Pesan Bot</string>
+    <string name="TranslucentDeletedMessages">Pesan Dihapus yang Transparan</string>
+    <string name="UseDeletedIcon">Tampilkan Ikon Alih-alih \"dihapus\"</string>
+    <string name="ViewDeleted">Lihat yang Dihapus</string>
+    <!-- Ghost mode (NagramX port) -->
+    <string name="GhostEssentialsHeader">Hal Penting Mode Hantu</string>
+    <string name="MarkReadAfterSend">Baca saat Berinteraksi</string>
+    <string name="MarkReadAfterSendNotice">Secara otomatis membaca pesan saat Anda mengirim pesan baru atau mengetuk reaksi.</string>
+    <string name="GhostModeNotice">Tekan dan tahan pada pilihan mana pun untuk mencegah perubahan saat beralih ke Mode Hantu.</string>
+    <string name="GhostModeInDrawer">Pintasan</string>
+    <string name="GhostModeStatusIndicator">Indikator Mode Hantu</string>
+    <string name="GhostModeEnabled">Mode hantu diaktifkan</string>
+    <string name="GhostModeDisabled">Mode hantu dinonaktifkan</string>
+    <string name="EnableGhostMode">Aktifkan Hantu</string>
+    <string name="DisableGhostMode">Nonaktifkan Hantu</string>
+    <string name="GhostReadMessage">Baca Pesan</string>
+    <string name="GhostModeExcludeRead">Kecualikan Pembacaan</string>
+    <string name="GhostModeExcludeTyping">Kecualikan Mengetik</string>
+    <string name="SaveLocalLastSeen">Simpan Tanggal Terakhir Terlihat</string>
+    <string name="SilentMessageByDefault">Kirim tanpa Suara</string>
+    <string name="SendWithoutSoundRowNotice">Secara otomatis mengirim pesan keluar tanpa suara.</string>
+</resources>

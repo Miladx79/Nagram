@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="BurnTtlMessage">消去</string>
+    <string name="ClearDeleted">削除済みをクリア</string>
+    <string name="ClearDeletedAlertMessage">このチャット内のすべての削除済みメッセージをクリアしますか？</string>
+    <string name="ClearMessageDatabase">メッセージデータベースをリセット</string>
+    <string name="ClearMessageDatabaseNotification">メッセージデータベースがリセットされました</string>
+    <string name="CopySticker">ステッカーをコピー</string>
+    <string name="CustomDeletedMark">削除済みメッセージのマーク</string>
+    <string name="DeleteKeepLocally">ローカルに保持</string>
+    <string name="DeletedMessage">削除済み</string>
+    <string name="EditsHistoryMenuText">編集履歴</string>
+    <string name="EnableSaveDeletedMessages">削除済みメッセージを保存</string>
+    <string name="EnableSaveEditsHistory">編集履歴を保存</string>
+    <string name="ExportAyuDB">データベースをエクスポート</string>
+    <string name="ForwardsRestrictedInfoAyuDeleted">転送は許可されていません。</string>
+    <string name="ImportAyuDB">データベースをインポート</string>
+    <string name="ImportAyuDBAlert">現在のメッセージデータベースは置き換えられます。インポート後、アプリが再起動します。</string>
+    <string name="MessageSavingSaveMedia">メディアを保存</string>
+    <string name="MessageSavingSaveMediaHint">詳細はこちらをタップ。</string>
+    <string name="MessageSavingSaveMediaInPrivateChannels">プライベートチャンネルで保存</string>
+    <string name="MessageSavingSaveMediaInPrivateChats">プライベートチャットで保存</string>
+    <string name="MessageSavingSaveMediaInPrivateGroups">プライベートグループで保存</string>
+    <string name="MessageSavingSaveMediaInPublicChannels">パブリックチャンネルで保存</string>
+    <string name="MessageSavingSaveMediaInPublicGroups">パブリックグループで保存</string>
+    <string name="SaveDeletedExcluded">除外</string>
+    <string name="SaveDeletedExclusionMenu">削除済を保存</string>
+    <string name="SaveDeletedMessageForBot">ボットチャットで保存</string>
+    <string name="SaveDeletedMessageForBotUser">ボットメッセージを保存</string>
+    <string name="TranslucentDeletedMessages">削除済みメッセージの透過</string>
+    <string name="UseDeletedIcon">「削除済み」の代わりにアイコンを表示</string>
+    <string name="ViewDeleted">削除済みを表示</string>
+    <!-- Ghost mode (NagramX port) -->
+    <string name="GhostEssentialsHeader">ゴースト設定</string>
+    <string name="MarkReadAfterSend">アクション後に既読にする</string>
+    <string name="MarkReadAfterSendNotice">新規メッセージ送信時またはリアクション時に、自動的に既読にします。</string>
+    <string name="GhostModeNotice">オプションを長押しすると、ゴーストモード切り替え時に設定が保持されます。</string>
+    <string name="GhostModeInDrawer">ショートカット</string>
+    <string name="GhostModeStatusIndicator">ゴーストモード標識</string>
+    <string name="GhostModeEnabled">ゴーストモードが有効です</string>
+    <string name="GhostModeDisabled">ゴーストモードが無効です</string>
+    <string name="EnableGhostMode">ゴースト ON</string>
+    <string name="DisableGhostMode">ゴースト OFF</string>
+    <string name="GhostReadMessage">既読をつける</string>
+    <string name="GhostModeExcludeRead">既読を除外</string>
+    <string name="GhostModeExcludeTyping">入力を除外</string>
+    <string name="SaveLocalLastSeen">最終接続時間を保存</string>
+    <string name="SilentMessageByDefault">デフォルトでミュートメッセージを送信</string>
+    <string name="SendWithoutSoundRowNotice">メッセージは相手に通知音なしで送信されます。</string>
+</resources>
