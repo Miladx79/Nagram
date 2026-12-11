@@ -123,6 +123,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell disableLinkPreviewByDefaultRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableLinkPreviewByDefault, LocaleController.getString("DisableLinkPreviewByDefaultNotice")));
     private final AbstractConfigCell stripTrackingOnOpenRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStripTrackingOnOpen(), LocaleController.getString(R.string.StripTrackingOnOpenNotice)));
     private final AbstractConfigCell stripTrackingOnPasteRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStripTrackingOnPaste(), LocaleController.getString(R.string.StripTrackingOnPasteNotice)));
+    private final AbstractConfigCell openByUserIdRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getOpenByUserId(), LocaleController.getString(R.string.OpenByUserIdInfo)));
     private final AbstractConfigCell takeGIFasVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.takeGIFasVideo, LocaleController.getString(R.string.TakeGIFasVideoDesc)));
     private final AbstractConfigCell showSmallGifRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowSmallGIF()));
     private final AbstractConfigCell hdrImagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHdrImages(), LocaleController.getString(R.string.HdrImagesDesc)));

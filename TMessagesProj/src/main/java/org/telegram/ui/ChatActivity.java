@@ -50222,6 +50222,14 @@ public class ChatActivity extends BaseFragment implements
                     AndroidUtilities.addToClipboard(phone);
                     BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.PhoneCopied)).show();
                 });
+                // entinyGram E066 (chat/open-by-user-id.patch): open a number from a message as a user ID
+                Long inuUserId = xyz.nextalone.nagram.helper.UserIdOpenHelper.parseUserId(phone);
+                if (inuUserId != null && inuUserId > 0 && xyz.nextalone.nagram.NaConfig.INSTANCE.getOpenByUserId().Bool()) {
+                    options.add(R.drawable.entiny_id_card, LocaleController.getString(R.string.InuOpenAsUserId), () -> {
+                        dialog.dismiss();
+                        xyz.nextalone.nagram.helper.UserIdOpenHelper.openProfile(ChatActivity.this, inuUserId, currentAccount);
+                    });
+                }
                 options.addGap();
                 options.addText(getString(R.string.NumberNotOnTelegram), 13);
             } else {

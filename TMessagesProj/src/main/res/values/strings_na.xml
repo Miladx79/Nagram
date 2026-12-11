@@ -996,4 +996,8 @@
     <string name="ProxyConnectImmediately">Connect right away</string>
     <string name="ProxyCopyAllLinks">Copy all links</string>
     <string name="ProxyShareAllLinks">Share all links</string>
+    <!-- entinyGram E066 open-by-user-id -->
+    <string name="InuOpenAsUserId">Open as User ID</string>
+    <string name="OpenByUserId">Open by ID in messages</string>
+    <string name="OpenByUserIdInfo">Show a direct profile shortcut when tapping numbers in chats.</string>
 </resources>

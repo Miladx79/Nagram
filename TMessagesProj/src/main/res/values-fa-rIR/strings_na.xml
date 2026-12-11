@@ -994,4 +994,8 @@
     <string name="ProxyConnectImmediately">همین حالا وصل شود</string>
     <string name="ProxyCopyAllLinks">کپی همه‌ی لینک‌ها</string>
     <string name="ProxyShareAllLinks">اشتراک همه‌ی لینک‌ها</string>
+    <!-- entinyGram E066 open-by-user-id -->
+    <string name="InuOpenAsUserId">باز کردن با شناسه کاربر</string>
+    <string name="OpenByUserId">باز کردن با شناسه در پیام‌ها</string>
+    <string name="OpenByUserIdInfo">هنگام ضربه روی اعداد در گفتگوها، میان‌بر مستقیم به نمایه نشان داده شود.</string>
 </resources>

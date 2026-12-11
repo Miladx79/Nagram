@@ -2944,6 +2944,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // entinyGram E066: "Open as User ID" in the popup of a number tapped in a message
+    val openByUserId =
+        addConfig(
+            "OpenByUserId",
+            ConfigItem.configTypeBool,
+            true
+        )
 
     private fun addConfig(
         k: String,
