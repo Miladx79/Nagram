@@ -412,6 +412,14 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // (entinyGram E410 / FE138 add-to-folder-in-folder): show "Add to folder" in the chat
+    // selection menu inside folders too, not only in All chats; on by default
+    val addToFolderInFolder =
+        addConfig(
+            "AddToFolderInFolder",
+            ConfigItem.configTypeBool,
+            true
+        )
     val customArtworkApi =
         addConfig(
             "CustomArtworkApi",

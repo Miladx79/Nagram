@@ -124,6 +124,8 @@
     <string name="IgnoreFolderCount">Ignore Folder Count</string>
     <string name="SuggestFolderAfterJoin">Suggest a folder after joining</string>
     <string name="SuggestFolderAfterJoinInfo">Offer to add newly joined channels and groups to a folder.</string>
+    <string name="AddToFolderInFolder">Add to folder from any folder</string>
+    <string name="AddToFolderInFolderInfo">Show \"Add to folder\" in the chat selection menu inside folders, not only in All chats.</string>
     <string name="InuAddChannelToFolderSuggestion">You can add the channel to your folder</string>
     <string name="InuAddGroupToFolderSuggestion">You can add the group to your folder</string>
     <string name="SendWithoutMarkdown">Send without markdown</string>
