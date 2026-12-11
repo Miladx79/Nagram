@@ -1393,6 +1393,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     StaticLayout durationLayout;
     private double lastTime;
     int timeWidthAudio;
+    String voiceSizeText; // Nagram: ShowMediaSize, size next to the voice message duration
     int timeAudioX;
 
 
@@ -11505,6 +11506,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 int w = (int) Math.ceil(Theme.chat_audioTimePaint.measureText(timeString));
                 backgroundWidth = Math.min(maxWidth, minSize + w);
             }
+            voiceSizeText = !hasLinkPreview && NaConfig.INSTANCE.getShowMediaSize().Bool() ? xyz.nextalone.nagram.helper.MediaSizeHelper.voiceSizeText(documentAttach) : null;
             seekBarWaveform.setMessageObject(messageObject);
             return 0;
         } else if (MessageObject.isVideoDocument(documentAttach)) {
@@ -23223,6 +23225,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 updateButtonState(false, true, false);
             }
         }
+
+        if (NaConfig.INSTANCE.getShowMediaSize().Bool()) xyz.nextalone.nagram.helper.MediaSizeHelper.draw(this, canvas, photoImage);
 
         if (hasGamePreview) {
 

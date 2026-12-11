@@ -994,4 +994,6 @@
     <string name="ProxyConnectImmediately">همین حالا وصل شود</string>
     <string name="ProxyCopyAllLinks">کپی همه‌ی لینک‌ها</string>
     <string name="ProxyShareAllLinks">اشتراک همه‌ی لینک‌ها</string>
+    <string name="ShowMediaSize">نمایش اندازه رسانه</string>
+    <string name="ShowMediaSizeDesc">حجم فایل روی عکس‌ها و کنار مدت پیام‌های صوتی</string>
 </resources>

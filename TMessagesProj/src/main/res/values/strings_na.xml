@@ -996,4 +996,6 @@
     <string name="ProxyConnectImmediately">Connect right away</string>
     <string name="ProxyCopyAllLinks">Copy all links</string>
     <string name="ProxyShareAllLinks">Share all links</string>
+    <string name="ShowMediaSize">Show media size</string>
+    <string name="ShowMediaSizeDesc">File size on photos and next to the duration of voice messages</string>
 </resources>

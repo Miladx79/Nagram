@@ -2944,6 +2944,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // file size badge on photos and size next to the duration of voice messages (from entinyGram)
+    val showMediaSize =
+        addConfig(
+            "ShowMediaSize",
+            ConfigItem.configTypeBool,
+            false
+        )
 
     private fun addConfig(
         k: String,

@@ -373,9 +373,22 @@ class ChatMessageAudio {
         cell.durationLayout.draw(canvas);
         canvas.restore();
 
-        if (cell.currentMessageObject.type != MessageObject.TYPE_TEXT && cell.currentMessageObject.isContentUnread()) {
+        boolean unreadDot = cell.currentMessageObject.type != MessageObject.TYPE_TEXT && cell.currentMessageObject.isContentUnread();
+        if (unreadDot) {
             Theme.chat_docBackPaint.setColor(cell.getThemedColor(cell.currentMessageObject.isOutOwner() ? Theme.key_chat_outVoiceSeekbarFill : Theme.key_chat_inVoiceSeekbarFill));
             canvas.drawCircle(timeAudioX + cell.timeWidthAudio + dp(6), dp(51) + cell.namesOffset + cell.getMediaOffsetY(), dp(3), Theme.chat_docBackPaint);
+        }
+
+        // Nagram: ShowMediaSize (ported photo badge from entinyGram; voice size is drawn as plain
+        // text after the duration, same paint and baseline, so it reads as "0:12  45.3 KB")
+        if (cell.voiceSizeText != null && cell.durationLayout.getLineCount() > 0) {
+            float sizeX = timeAudioX + cell.timeWidthAudio + dp(unreadDot ? 14 : 8);
+            float sizeWidth = Theme.chat_audioTimePaint.measureText(cell.voiceSizeText);
+            // keep clear of the bubble's time and check marks
+            int timeReserve = cell.timeWidth + dp(cell.currentMessageObject.isOutOwner() ? 20.5f + 11 : 9) + dp(8);
+            if (sizeX + sizeWidth <= cell.getCurrentBackgroundRight() - timeReserve) {
+                canvas.drawText(cell.voiceSizeText, sizeX, dp(44) + cell.namesOffset + cell.getMediaOffsetY() + yoffset + cell.durationLayout.getLineBaseline(0), Theme.chat_audioTimePaint);
+            }
         }
     }
 }
