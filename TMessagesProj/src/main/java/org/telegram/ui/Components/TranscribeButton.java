@@ -1282,4 +1282,14 @@ public class TranscribeButton {
         }
         return mc.transcribeAudioTrialCooldownUntil != 0 && cc.getCurrentTime() <= mc.transcribeAudioTrialCooldownUntil && mc.transcribeAudioTrialCurrentNumber <= 0;
     }
+
+    // Nagram: from exteraGram, message export waits until the icon has a frame
+    public boolean isIconReady() {
+        RLottieDrawable icon = isOpen ? inIconDrawable : outIconDrawable;
+        if (icon == null || icon.hasBitmap()) {
+            return true;
+        }
+        icon.setAllowDecodeSingleFrame(true);
+        return false;
+    }
 }

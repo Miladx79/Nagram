@@ -387,6 +387,19 @@ public class ItemOptions {
         overridenSwipebackGravity = true;
         lastLayout.swipeBackGravityRight = right;
         lastLayout.swipeBackGravityBottom = bottom;
+        if (lastLayout.getSwipeBack() != null) {
+            lastLayout.getSwipeBack().setStickToCenterHorizontal(false);
+        }
+        return this;
+    }
+
+    // Nagram: from exteraGram, centers swipe-back pages of a horizontally centered menu (message export)
+    public ItemOptions setSwipebackCenterHorizontal(boolean center) {
+        overridenSwipebackGravity = true;
+        lastLayout.swipeBackGravityRight = false;
+        if (lastLayout.getSwipeBack() != null) {
+            lastLayout.getSwipeBack().setStickToCenterHorizontal(center);
+        }
         return this;
     }
 

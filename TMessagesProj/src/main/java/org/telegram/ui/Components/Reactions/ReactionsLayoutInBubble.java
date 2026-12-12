@@ -1316,6 +1316,11 @@ public class ReactionsLayoutInBubble {
             }
         }
 
+        // Nagram: from exteraGram, used by message export
+        public AvatarsDrawable getAvatarsDrawable() {
+            return avatarsDrawable;
+        }
+
         public void setUsers(ArrayList<TLObject> users) {
             this.users = users;
             if (users != null) {

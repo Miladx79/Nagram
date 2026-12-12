@@ -1393,6 +1393,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     StaticLayout durationLayout;
     private double lastTime;
     int timeWidthAudio;
+    String voiceSizeText; // Nagram: ShowMediaSize, size next to the voice message duration
     int timeAudioX;
 
 
@@ -1877,6 +1878,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     ChatMessageSharedResources sharedResources;
 
     public List<SpoilerEffect> replySpoilers = new ArrayList<>();
+    public SpoilerEffect replyNameSpoiler; // Nagram: from exteraGram, message export hides reply author names
     private final Stack<SpoilerEffect> replySpoilersPool = new Stack<>();
     private final Path sPath = new Path();
     public BotForumHelper.BotDraftAnimationsPool draftAnimationsPool;
@@ -5767,7 +5769,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (!imageReceiversAttachState || currentMessageObject == null) {
             return;
         }
-        int cache = currentMessageObject.wasJustSent ? AnimatedEmojiDrawable.getCacheTypeForEnterView() : AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
+        int cache = getAnimatedEmojiCacheType();
         if (captionLayout != null && captionLayout.textLayoutBlocks != null) {
             animatedEmojiStack = AnimatedEmojiSpan.update(cache, this, false, animatedEmojiStack, captionLayout.textLayoutBlocks);
         } else {
@@ -11505,6 +11507,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 int w = (int) Math.ceil(Theme.chat_audioTimePaint.measureText(timeString));
                 backgroundWidth = Math.min(maxWidth, minSize + w);
             }
+            voiceSizeText = !hasLinkPreview && NaConfig.INSTANCE.getShowMediaSize().Bool() ? xyz.nextalone.nagram.helper.MediaSizeHelper.voiceSizeText(documentAttach) : null;
             seekBarWaveform.setMessageObject(messageObject);
             return 0;
         } else if (MessageObject.isVideoDocument(documentAttach)) {
@@ -17515,6 +17518,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return name;
     }
 
+    // Nagram: from exteraGram, overridden by message export to render emoji without animation
+    protected int getAnimatedEmojiCacheType() {
+        return currentMessageObject.wasJustSent ? AnimatedEmojiDrawable.getCacheTypeForEnterView() : AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
+    }
+
     protected boolean isNeedAuthorName() {
         if (currentMessageObject.forceAvatar || currentMessageObject.getDialogId() == UserObject.VERIFY && currentMessageObject.messageOwner != null && currentMessageObject.messageOwner.fwd_from != null) {
             return true;
@@ -20766,7 +20774,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (replyNameLayout != null) {
                     canvas.save();
                     canvas.translate(replyStartX + offsetX - replyNameOffset + offset + (needReplyImage ? replyImageSz + dp(3) : 0), replyStartY + offsetY);
-                    replyNameLayout.draw(canvas);
+                    if (replyNameSpoiler != null && replyNameLayout.getLineCount() > 0) {
+                        replyNameSpoiler.setColor(replyNameLayout.getPaint().getColor());
+                        replyNameSpoiler.setBounds((int) replyNameLayout.getLineLeft(0), replyNameLayout.getLineTop(0), (int) Math.ceil(replyNameLayout.getLineRight(0)), replyNameLayout.getLineBottom(0));
+                        replyNameSpoiler.draw(canvas);
+                    } else {
+                        replyNameLayout.draw(canvas);
+                    }
                     canvas.restore();
                 }
                 int spoilersColor;
@@ -23224,6 +23238,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         }
 
+        if (NaConfig.INSTANCE.getShowMediaSize().Bool()) xyz.nextalone.nagram.helper.MediaSizeHelper.draw(this, canvas, photoImage);
+
         if (hasGamePreview) {
 
         } else if (currentMessageObject.isLivePhoto()) {
@@ -24231,6 +24247,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return phoneCall;
     }
 
+    // Nagram: from exteraGram, used by message export
+    public boolean isTranscribeIconReady() {
+        if (!useTranscribeButton || documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND && hasLinkPreview) {
+            return true;
+        }
+        return ensureAudio().ensureTranscribeButton().isIconReady();
+    }
+
     ChatMessageAudio ensureAudio() {
         if (audio == null) {
             audio = new ChatMessageAudio(this);
@@ -24640,6 +24664,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return parentWidth;
         }
         return AndroidUtilities.displaySize.x;
+    }
+
+    // Nagram: from exteraGram, message export lays bot buttons out for its own width
+    protected int getBotButtonsParentWidth() {
+        return getParentWidth();
     }
 
     public int getThemedColor(int key) {

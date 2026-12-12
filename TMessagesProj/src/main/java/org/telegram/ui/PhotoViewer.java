@@ -325,6 +325,8 @@ import org.telegram.ui.Components.spoilers.SpoilersTextView;
 import org.telegram.ui.Components.voip.AnimatedFileInfo;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stories.DarkThemeResourceProvider;
+import org.telegram.ui.Stories.recorder.CollageLayout;
+import xyz.nextalone.nagram.helper.PhotoCollage;
 import org.telegram.ui.Stories.recorder.CaptionContainerView;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Stories.recorder.KeyboardNotifier;
@@ -7808,6 +7810,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             final boolean showWithoutSound = !(canEdit && canReplace) && !userIsSelf;
             final boolean multipleSelected = placeProvider != null && placeProvider.getSelectedCount() > 1;
             final boolean showSendAsRound = isCurrentVideo && !captionEdit.hasTimer() && !canEdit && sendPhotoType != SELECT_TYPE_AVATAR && (placeProvider == null || placeProvider.inu_canSendAsRoundVideo());
+            // send-as-one-photo, ported from Forkgram
+            final ArrayList<MediaController.PhotoEntry> collagePhotos = placeProvider == null ? null : PhotoCollage.collect(placeProvider.getSelectedPhotos(), placeProvider.getSelectedPhotosOrder());
+            final boolean showSendAsCollage = collagePhotos != null && !isCurrentVideo && !canEdit && !canReplace && !hasTtl && sendPhotoType == 0;
 
             final ItemOptions options = ItemOptions.makeOptions(containerView, new DarkThemeResourceProvider(), view)
                 .addIf(showSendAsFile, R.drawable.msg_sendfile, getString(multipleSelected ? R.string.SendAsFiles : R.string.SendAsFile), () -> sendPressed(true, 0, 0, false, true, false))
@@ -7820,6 +7825,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 .addIf(canReplace, R.drawable.msg_replace, getString(R.string.ReplacePhoto), this::replacePressed)
                 .addIf(showSchedule, R.drawable.msg_calendar2, getString(userIsSelf ? R.string.SetReminder : R.string.ScheduleMessage), this::showScheduleDatePickerDialog)
                 .addIf(showWithoutSound, R.drawable.input_notify_off, getString(R.string.SendWithoutSound), () -> sendPressed(false, 0, 0))
+                .addIf(showSendAsCollage, R.drawable.msg_photos, getString(R.string.SendAsSinglePhoto), () -> showSinglePhotoLayouts(view, collagePhotos))
                     .addIf(true, R.drawable.ic_translate, getString(R.string.Translate), () -> translateComment(TranslateDb.getChatLanguage(chatId, TranslatorKt.getCode2Locale(NekoConfig.translateInputLang.String()))))
                     .addIf(canSpoiler, spoilerEnabled ? R.drawable.msg_spoiler_off : R.drawable.msg_spoiler, getString(spoilerEnabled ? R.string.DisablePhotoSpoiler : R.string.EnablePhotoSpoiler), () -> {
                         if (placeProvider != null && !placeProvider.isPhotoChecked(currentIndex)) {
@@ -8411,6 +8417,65 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
     private void replacePressed() {
         sendPressed(false, 0, 0, true, false, false);
+    }
+
+    // send-as-one-photo, ported from Forkgram (PhotoViewer.sendAsSinglePhoto);
+    // Nagram: a layout chooser opens first (album as in the donor, vertical, horizontal, grids)
+    private void showSinglePhotoLayouts(View anchor, ArrayList<MediaController.PhotoEntry> photos) {
+        if (photos == null) {
+            return;
+        }
+        // let the send menu close first, a popup is anchored to the same button
+        AndroidUtilities.runOnUIThread(() -> {
+            if (placeProvider == null || !isVisible() || containerView == null) {
+                return;
+            }
+            PhotoCollage.showLayoutChooser(containerView, new DarkThemeResourceProvider(), anchor, photos.size(), (layout, grid) -> sendAsSinglePhoto(photos, layout, grid));
+        }, 200);
+    }
+
+    private void sendAsSinglePhoto(ArrayList<MediaController.PhotoEntry> photos, int layout, CollageLayout grid) {
+        if (placeProvider == null || photos == null) {
+            return;
+        }
+        applyCaption();
+        CharSequence collageCaption = null;
+        ArrayList<TLRPC.MessageEntity> collageEntities = null;
+        for (int a = 0; a < photos.size(); a++) {
+            if (!TextUtils.isEmpty(photos.get(a).caption)) {
+                collageCaption = photos.get(a).caption;
+                collageEntities = photos.get(a).entities;
+                break;
+            }
+        }
+        final CharSequence caption = collageCaption;
+        final ArrayList<TLRPC.MessageEntity> entities = collageEntities;
+        Utilities.globalQueue.postRunnable(() -> {
+            final boolean tooLong = PhotoCollage.isTooLong(photos, layout, grid);
+            final MediaController.PhotoEntry collage = tooLong ? null : PhotoCollage.create(photos, layout, grid);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (placeProvider == null || !isVisible()) {
+                    return;
+                }
+                if (collage == null) {
+                    BulletinFactory.of(containerView, resourcesProvider).createErrorBulletin(getString(tooLong ? R.string.SendAsSinglePhotoTooLong : R.string.UnknownError)).show();
+                    return;
+                }
+                final HashMap<Object, Object> selectedPhotos = placeProvider.getSelectedPhotos();
+                final ArrayList<Object> selectedPhotosOrder = placeProvider.getSelectedPhotosOrder();
+                if (selectedPhotos == null || selectedPhotosOrder == null) {
+                    return;
+                }
+                collage.caption = caption;
+                collage.entities = entities;
+                selectedPhotos.clear();
+                selectedPhotosOrder.clear();
+                selectedPhotos.put(collage.imageId, collage);
+                selectedPhotosOrder.add(collage.imageId);
+                hasCaptionForAllMedia = false;
+                sendPressed(true, 0, 0);
+            });
+        });
     }
 
     // send-round-video: builds the centered-square CropState directly instead of going

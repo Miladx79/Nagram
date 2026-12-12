@@ -412,6 +412,14 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // (entinyGram E410 / FE138 add-to-folder-in-folder): show "Add to folder" in the chat
+    // selection menu inside folders too, not only in All chats; on by default
+    val addToFolderInFolder =
+        addConfig(
+            "AddToFolderInFolder",
+            ConfigItem.configTypeBool,
+            true
+        )
     val customArtworkApi =
         addConfig(
             "CustomArtworkApi",
@@ -2751,12 +2759,44 @@ object NaConfig {
             ConfigItem.configTypeInt,
             100
         )
-    // selected messages (up to 50) as one picture on the chat wallpaper
+    // selected messages (up to 100) as one picture, exteraGram's "share it beautifully" export sheet
     val messageShot =
         addConfig(
             "MessageShot",
             ConfigItem.configTypeBool,
             false
+        )
+    // offer the export sheet after a system screenshot of a chat (Android 14+), like exteraGram
+    val messageExportScreenshotHint =
+        addConfig(
+            "MessageExportScreenshotHint",
+            ConfigItem.configTypeBool,
+            true
+        )
+    // options inside the export sheet's share menu (exteraGram ExteraConfig defaults)
+    val messageExportWatermark =
+        addConfig(
+            "MessageExportWatermark",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val messageExportSource =
+        addConfig(
+            "MessageExportSource",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val messageExportAuthors =
+        addConfig(
+            "MessageExportAuthors",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val messageExportTime =
+        addConfig(
+            "MessageExportTime",
+            ConfigItem.configTypeBool,
+            true
         )
 
     // ghost mode extras (Stealth & History page)
@@ -2941,6 +2981,20 @@ object NaConfig {
     val disableFeedTelemetry =
         addConfig(
             "DisableFeedTelemetry",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // entinyGram E066: "Open as User ID" in the popup of a number tapped in a message
+    val openByUserId =
+        addConfig(
+            "OpenByUserId",
+            ConfigItem.configTypeBool,
+            true
+        )
+    // file size badge on photos and size next to the duration of voice messages (from entinyGram)
+    val showMediaSize =
+        addConfig(
+            "ShowMediaSize",
             ConfigItem.configTypeBool,
             false
         )
