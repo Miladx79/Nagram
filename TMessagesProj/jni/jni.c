@@ -26,9 +26,12 @@ jint JNI_OnLoad(JavaVM *vm, void *reserved) {
 		return -1;
 	}
 
-    if (verifySign(env) != JNI_OK) {
-        return JNI_ERR;
-    }
+    // Signature check disabled for this fork: upstream Nagram's verifySign() only accepts
+    // builds signed with the official Nagram key (SHA1 AC179B09...), so any self-signed
+    // build fails JNI_OnLoad and the app never gets past the splash screen.
+    // if (verifySign(env) != JNI_OK) {
+    //     return JNI_ERR;
+    // }
 
     if (videoOnJNILoad(vm, env) != JNI_TRUE) {
         return -1;
