@@ -699,6 +699,11 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
         return false;
     }
 
+    // Nagram: from exteraGram, lets message export rename the quote action to "Hide text"
+    protected CharSequence getQuoteActionTitle() {
+        return LocaleController.getString(R.string.Quote);
+    }
+
     protected void onQuoteClick(MessageObject messageObject, int start, int end, CharSequence text) {
 
     }
@@ -1602,7 +1607,7 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
             @Override
             public boolean onCreateActionMode(ActionMode mode, Menu menu) {
                 menu.add(Menu.NONE, android.R.id.copy, 0, android.R.string.copy);
-                menu.add(Menu.NONE, R.id.menu_quote, 1, LocaleController.getString(R.string.Quote));
+                menu.add(Menu.NONE, R.id.menu_quote, 1, getQuoteActionTitle());
                 // Nagram: with "Apps in text selection" on, Select all / AI go into the sortable overflow list
                 final boolean nkSortable = tw.nekomimi.nekogram.helpers.ProcessTextHelper.isEnabled();
                 menu.add(Menu.NONE, TRANSLATE, 2, LocaleController.getString(R.string.TranslateMessage));

@@ -268,7 +268,11 @@ public class PopupSwipeBackLayout extends FrameLayout {
         View bv = getChildAt(0);
         View fv = getChildAt(currentForegroundIndex);
 
-        boolean b = (transitionProgress > 0.5f ? fv : bv).dispatchTouchEvent(ev);
+        // Nagram: from exteraGram, pages may sit off x=0 when centered (stickToCenterHorizontal)
+        View target = transitionProgress > 0.5f ? fv : bv;
+        ev.offsetLocation(-target.getLeft(), -target.getTop());
+        boolean b = target.dispatchTouchEvent(ev);
+        ev.offsetLocation(target.getLeft(), target.getTop());
         if (!b && act == MotionEvent.ACTION_DOWN) {
             return true;
         }
@@ -396,6 +400,18 @@ public class PopupSwipeBackLayout extends FrameLayout {
     public boolean stickToRight;
     public void setStickToRight(boolean right) {
         stickToRight = right;
+        if (right) {
+            stickToCenterHorizontal = false;
+        }
+    }
+
+    // Nagram: from exteraGram, keeps swipe-back pages centered in a horizontally centered popup
+    public boolean stickToCenterHorizontal;
+    public void setStickToCenterHorizontal(boolean center) {
+        stickToCenterHorizontal = center;
+        if (center) {
+            stickToRight = false;
+        }
     }
 
     @Override
@@ -403,18 +419,18 @@ public class PopupSwipeBackLayout extends FrameLayout {
         for (int i = 0; i < getChildCount(); i++) {
             View ch = getChildAt(i);
             boolean shownFromBottom = ch.getLayoutParams() instanceof FrameLayout.LayoutParams && ((LayoutParams) ch.getLayoutParams()).gravity == Gravity.BOTTOM;
-            if (shownFromBottom) {
-                if (stickToRight) {
-                    ch.layout((right - left) - ch.getMeasuredWidth(), bottom - top - ch.getMeasuredHeight(), right - left, bottom - top);
-                } else {
-                    ch.layout(0, bottom - top - ch.getMeasuredHeight(), ch.getMeasuredWidth(), bottom - top);
-                }
+            int childLeft;
+            if (stickToRight) {
+                childLeft = (right - left) - ch.getMeasuredWidth();
+            } else if (stickToCenterHorizontal) {
+                childLeft = ((right - left) - ch.getMeasuredWidth()) / 2;
             } else {
-                if (stickToRight) {
-                    ch.layout((right - left) - ch.getMeasuredWidth(), 0, right - left, ch.getMeasuredHeight());
-                } else {
-                    ch.layout(0, 0, ch.getMeasuredWidth(), ch.getMeasuredHeight());
-                }
+                childLeft = 0;
+            }
+            if (shownFromBottom) {
+                ch.layout(childLeft, bottom - top - ch.getMeasuredHeight(), childLeft + ch.getMeasuredWidth(), bottom - top);
+            } else {
+                ch.layout(childLeft, 0, childLeft + ch.getMeasuredWidth(), ch.getMeasuredHeight());
             }
         }
     }
@@ -458,6 +474,9 @@ public class PopupSwipeBackLayout extends FrameLayout {
         int rad = AndroidUtilities.dp(12);
         if (stickToRight) {
             mRect.set(getWidth() - w, y, getWidth(), y + h);
+        } else if (stickToCenterHorizontal) {
+            float left = (getWidth() - w) / 2f;
+            mRect.set(left, y, left + w, y + h);
         } else {
             mRect.set(0, y, w, y + h);
         }

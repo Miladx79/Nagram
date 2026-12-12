@@ -96,6 +96,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell dateFormatInBubbleRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getDateFormatInBubble(), buildDateFormatLabels(), null));
     private final AbstractConfigCell dateOfForwardMsgRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDateOfForwardedMsg()));
     private final AbstractConfigCell showForwardCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowForwardCount()));
+    private final AbstractConfigCell showMediaSizeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowMediaSize(), LocaleController.getString(R.string.ShowMediaSizeDesc)));
     private final AbstractConfigCell showEditedIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowEditedIcon()));
     private final AbstractConfigCell customEditedMessageRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomEditedMessage(), "", null, null, false));
     private final AbstractConfigCell showVoteCountBeforeVoteRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowVoteCountBeforeVote()));
@@ -123,6 +124,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell disableLinkPreviewByDefaultRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableLinkPreviewByDefault, LocaleController.getString("DisableLinkPreviewByDefaultNotice")));
     private final AbstractConfigCell stripTrackingOnOpenRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStripTrackingOnOpen(), LocaleController.getString(R.string.StripTrackingOnOpenNotice)));
     private final AbstractConfigCell stripTrackingOnPasteRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStripTrackingOnPaste(), LocaleController.getString(R.string.StripTrackingOnPasteNotice)));
+    private final AbstractConfigCell openByUserIdRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getOpenByUserId(), LocaleController.getString(R.string.OpenByUserIdInfo)));
     private final AbstractConfigCell takeGIFasVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.takeGIFasVideo, LocaleController.getString(R.string.TakeGIFasVideoDesc)));
     private final AbstractConfigCell showSmallGifRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowSmallGIF()));
     private final AbstractConfigCell hdrImagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHdrImages(), LocaleController.getString(R.string.HdrImagesDesc)));
@@ -140,6 +142,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     // export a whole chat (HTML with media / JSON) and save selected messages as a picture
     private final AbstractConfigCell chatExportRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getChatExport(), LocaleController.getString(R.string.ChatExportDesc)));
     private final AbstractConfigCell messageShotRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageShot(), LocaleController.getString(R.string.MessageShotDesc)));
+    // exteraGram's screenshot hint for the message export sheet (needs Save as picture on)
+    private final AbstractConfigCell messageExportScreenshotHintRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageExportScreenshotHint(), LocaleController.getString(R.string.MessageExportScreenshotHintSettingDesc), LocaleController.getString(R.string.MessageExportScreenshotHintSetting)));
     private final AbstractConfigCell labelChannelUserRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.labelChannelUser));
     private final AbstractConfigCell customGreatRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomGreat(), LocaleController.getString(R.string.CustomGreatHint), null,(input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getCustomGreat().defaultValue : input));
     private final AbstractConfigCell customPoorRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomPoor(), LocaleController.getString(R.string.CustomPoorHint), null,(input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getCustomPoor().defaultValue : input));

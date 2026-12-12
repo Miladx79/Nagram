@@ -275,10 +275,8 @@ class ChatMessageAudio {
         }
     }
 
-    void drawTranscribeButton(Canvas canvas, float transcribeAlpha, float playingRoundAlpha, int seekBarX) {
-        canvas.save();
-        int backgroundWidth = cell.getCurrentBackgroundRight() - cell.getCurrentBackgroundLeft() + dp(cell.pinnedBottom ? 6 : 0);
-        int seekBarWidth = backgroundWidth - dp(92 + (cell.hasLinkPreview ? 10 : 0) + 36);
+    // Nagram: from exteraGram, message export waits for the transcribe icon before rendering
+    TranscribeButton ensureTranscribeButton() {
         if (cell.transcribeButton == null) {
             cell.transcribeButton = new TranscribeButton(cell, cell.seekBarWaveform) {
                 @Override
@@ -312,6 +310,14 @@ class ChatMessageAudio {
             cell.transcribeButton.setLoading(TranscribeButton.isTranscribing(cell.currentMessageObject), false);
             cell.transcribeButton.setLock(TranscribeButton.showTranscribeLock(cell.currentMessageObject), false);
         }
+        return cell.transcribeButton;
+    }
+
+    void drawTranscribeButton(Canvas canvas, float transcribeAlpha, float playingRoundAlpha, int seekBarX) {
+        canvas.save();
+        int backgroundWidth = cell.getCurrentBackgroundRight() - cell.getCurrentBackgroundLeft() + dp(cell.pinnedBottom ? 6 : 0);
+        int seekBarWidth = backgroundWidth - dp(92 + (cell.hasLinkPreview ? 10 : 0) + 36);
+        ensureTranscribeButton();
         if (cell.drawSideButton != 0) {
             transcribeX = AndroidUtilities.lerp(
                 seekBarX + dp(13 + 8) + seekBarWidth,
@@ -373,9 +379,22 @@ class ChatMessageAudio {
         cell.durationLayout.draw(canvas);
         canvas.restore();
 
-        if (cell.currentMessageObject.type != MessageObject.TYPE_TEXT && cell.currentMessageObject.isContentUnread()) {
+        boolean unreadDot = cell.currentMessageObject.type != MessageObject.TYPE_TEXT && cell.currentMessageObject.isContentUnread();
+        if (unreadDot) {
             Theme.chat_docBackPaint.setColor(cell.getThemedColor(cell.currentMessageObject.isOutOwner() ? Theme.key_chat_outVoiceSeekbarFill : Theme.key_chat_inVoiceSeekbarFill));
             canvas.drawCircle(timeAudioX + cell.timeWidthAudio + dp(6), dp(51) + cell.namesOffset + cell.getMediaOffsetY(), dp(3), Theme.chat_docBackPaint);
+        }
+
+        // Nagram: ShowMediaSize (ported photo badge from entinyGram; voice size is drawn as plain
+        // text after the duration, same paint and baseline, so it reads as "0:12  45.3 KB")
+        if (cell.voiceSizeText != null && cell.durationLayout.getLineCount() > 0) {
+            float sizeX = timeAudioX + cell.timeWidthAudio + dp(unreadDot ? 14 : 8);
+            float sizeWidth = Theme.chat_audioTimePaint.measureText(cell.voiceSizeText);
+            // keep clear of the bubble's time and check marks
+            int timeReserve = cell.timeWidth + dp(cell.currentMessageObject.isOutOwner() ? 20.5f + 11 : 9) + dp(8);
+            if (sizeX + sizeWidth <= cell.getCurrentBackgroundRight() - timeReserve) {
+                canvas.drawText(cell.voiceSizeText, sizeX, dp(44) + cell.namesOffset + cell.getMediaOffsetY() + yoffset + cell.durationLayout.getLineBaseline(0), Theme.chat_audioTimePaint);
+            }
         }
     }
 }

@@ -124,6 +124,8 @@
     <string name="IgnoreFolderCount">Ignore Folder Count</string>
     <string name="SuggestFolderAfterJoin">Suggest a folder after joining</string>
     <string name="SuggestFolderAfterJoinInfo">Offer to add newly joined channels and groups to a folder.</string>
+    <string name="AddToFolderInFolder">Add to folder from any folder</string>
+    <string name="AddToFolderInFolderInfo">Show \"Add to folder\" in the chat selection menu inside folders, not only in All chats.</string>
     <string name="InuAddChannelToFolderSuggestion">You can add the channel to your folder</string>
     <string name="InuAddGroupToFolderSuggestion">You can add the group to your folder</string>
     <string name="SendWithoutMarkdown">Send without markdown</string>
@@ -868,7 +870,48 @@
     <string name="SaveVoiceMessages">Save voice messages</string>
     <string name="SaveVoiceMessagesNotice">Adds \"Save to Downloads\" to the long-press menu of voice and video messages, and a download button to the selection bar when only voice, video or audio messages are selected. Files are downloaded first if needed and copied to Downloads/Nagram.</string>
     <string name="MessageShot">Save as picture</string>
-    <string name="MessageShotDesc">Select up to 50 messages, then turn them into a picture on the chat wallpaper from the selection ⋮ menu.</string>
+    <string name="MessageShotDesc">Select up to 100 messages, then pick it in the selection ⋮ menu to share them as a picture: hide messages, text or names, switch the theme, then share, save, copy or send it.</string>
+    <!-- exteraGram message export ("Share it beautifully"), strings copied from exteraGram values/extera.xml -->
+    <string name="MessageExport">Export as Image</string>
+    <string name="MessageExportTitle">Share it beautifully</string>
+    <string name="MessageExportFailed">Couldn\'t create the image.</string>
+    <string name="MessageExportUnavailable">These messages cannot be exported.</string>
+    <string name="MessageExportNoSpace">Not enough storage.</string>
+    <string name="MessageExportChatTheme">As in chat</string>
+    <string name="MessageExportDarkMode">Dark image</string>
+    <string name="MessageExportLightMode">Light image</string>
+    <string name="MessageExportHideText">Hide Text</string>
+    <string name="MessageExportMessageHidden">Message hidden from the image.</string>
+    <string name="MessageExportTextHidden">Text hidden.</string>
+    <string name="MessageExportToSavedMessages">Image sent to **Saved Messages**.</string>
+    <string name="MessageExportToUser">Image sent to **%1$s**.</string>
+    <string name="MessageExportToChats">Image sent to **%1$s**.</string>
+    <string name="MessageExportScreenshotTaken">Screenshot taken</string>
+    <string name="MessageExportScreenshotHint">Hide messages or text.</string>
+    <string name="MessageExportCustomize">Customize</string>
+    <string name="MessageExportShowText">Show Text</string>
+    <string name="MessageExportCopied">Image copied to clipboard.</string>
+    <string name="MessageExportWatermark">Watermark</string>
+    <string name="MessageExportSource">Show Source</string>
+    <string name="MessageExportHideDate">Hide Date</string>
+    <string name="MessageExportHideMessage">Hide Message</string>
+    <string name="MessageExportDateHidden">Date hidden.</string>
+    <string name="MessageExportStandardTheme">Standard</string>
+    <string name="MessageExportSendAs">Send As…</string>
+    <string name="MessageExportAsPhoto">Photo</string>
+    <string name="MessageExportAsDocument">Document</string>
+    <string name="MessageExportAsSticker">Sticker</string>
+    <string name="MessageExportHideWatermark">Hide Watermark</string>
+    <string name="MessageExportWatermarkHidden">Watermark hidden.</string>
+    <string name="MessageExportAuthors">Show Authors</string>
+    <string name="MessageExportTime">Show Time</string>
+    <string name="MessageExportLimit">You can export up to %1$d messages at a time.</string>
+    <string name="MessageExportStickerToSavedMessages">Sticker sent to **Saved Messages**.</string>
+    <string name="MessageExportStickerToUser">Sticker sent to **%1$s**.</string>
+    <string name="MessageExportStickerToChats">Sticker sent to **%1$s**.</string>
+    <!-- Nagram: setting for exteraGram's screenshot hint -->
+    <string name="MessageExportScreenshotHintSetting">Offer after screenshots</string>
+    <string name="MessageExportScreenshotHintSettingDesc">After you take a screenshot in a chat (Android 14+), offer to turn the visible messages into a picture you can customize.</string>
     <string name="SearchFromGlobal">Pick sender globally in search</string>
     <string name="SearchFromGlobalNotice">When filtering chat search by sender (From:), also offer users found by a global search, not only chat members. Always on in groups that hide their members.</string>
     <string name="ChatSearchFilter">Filter by type</string>
@@ -996,4 +1039,16 @@
     <string name="ProxyConnectImmediately">Connect right away</string>
     <string name="ProxyCopyAllLinks">Copy all links</string>
     <string name="ProxyShareAllLinks">Share all links</string>
+    <!-- entinyGram E066 open-by-user-id -->
+    <string name="InuOpenAsUserId">Open as User ID</string>
+    <string name="OpenByUserId">Open by ID in messages</string>
+    <string name="OpenByUserIdInfo">Show a direct profile shortcut when tapping numbers in chats.</string>
+    <string name="ShowMediaSize">Show media size</string>
+    <string name="ShowMediaSizeDesc">File size on photos and next to the duration of voice messages</string>
+    <string name="SendAsSinglePhoto">Send as one photo</string>
+    <string name="SendAsSinglePhotoAlbum">Album layout</string>
+    <string name="SendAsSinglePhotoVertical">Vertical</string>
+    <string name="SendAsSinglePhotoHorizontal">Horizontal</string>
+    <string name="SendAsSinglePhotoGrid">Grid %1$s</string>
+    <string name="SendAsSinglePhotoTooLong">Too long for one photo, try another layout</string>
 </resources>

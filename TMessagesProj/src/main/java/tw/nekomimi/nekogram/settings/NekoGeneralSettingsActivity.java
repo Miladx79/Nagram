@@ -177,6 +177,7 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
     private final AbstractConfigCell ignoreMutedCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.ignoreMutedCount));
     private final AbstractConfigCell ignoreFolderCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getIgnoreFolderCount()));
     private final AbstractConfigCell suggestFolderAfterJoinRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSuggestFolderAfterJoin(), LocaleController.getString(R.string.SuggestFolderAfterJoinInfo)));
+    private final AbstractConfigCell addToFolderInFolderRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAddToFolderInFolder(), LocaleController.getString(R.string.AddToFolderInFolderInfo)));
     private final AbstractConfigCell tabsTitleTypeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.tabsTitleType,
             new String[]{
                     LocaleController.getString("TabTitleTypeText", R.string.TabTitleTypeText),
