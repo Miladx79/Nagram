@@ -99,7 +99,16 @@ jobs:
           mkdir -p out
           find TMessagesProj/build/outputs/apk \( -name '*arm64-v8a*.apk' -o -name '*armeabi-v7a*.apk' \) -exec cp {} out/ \;
           ls -l out
-          TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" out/*.apk --target "${{ github.sha }}" --title "Nagram personal build ${{ github.run_number }}" --notes "Built from ${{ github.sha }}. arm64-v8a = most phones, armeabi-v7a = old phones."
+          VER=$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          CODE=$(grep '^APP_BUILD_CODE=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          PATCH=$(grep '^APP_RELEASE_PATCH=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          TAG="v${VER}-${CODE}"; TITLE="Nagram ${VER} (${CODE})"
+          if [ -n "$PATCH" ] && [ "$PATCH" -gt 1 ]; then TAG="${TAG}.${PATCH}"; TITLE="Nagram ${VER} (${CODE}.${PATCH})"; fi
+          NOTES="docs/releases/${CODE}.en.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "$TAG" out/*.apk --target "${{ github.sha }}" --title "$TITLE" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" out/*.apk --target "${{ github.sha }}" --title "$TITLE" --notes "arm64-v8a = most phones, armeabi-v7a = old phones."
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
