@@ -1977,6 +1977,13 @@ object NaConfig {
             ConfigItem.configTypeInt,
             1
         )
+    // entinyGram DIALOG_AVATAR_OPENS_PROFILE: tapping a chat's avatar in the chat list opens the profile instead of the chat
+    val dialogAvatarOpensProfile =
+        addConfig(
+            "DialogAvatarOpensProfile",
+            ConfigItem.configTypeBool,
+            false
+        )
     val useSystemNotificationColor =
         addConfig(
             "UseSystemNotificationColor",
@@ -2543,6 +2550,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // entinyGram "voice skip in session": next / previous in the media session (lock screen, headset, car) for voice messages too
+    val voiceSkipInSession =
+        addConfig(
+            "VoiceSkipInSession",
+            ConfigItem.configTypeBool,
+            false
+        )
     // save every story you open to the gallery, once (own stories skipped)
     val autoSaveStories =
         addConfig(
@@ -2851,6 +2865,32 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // ghost mode extras ported from entinyGram (GhostHelper / StoryGhostAlert)
+    // keep chats read here after a sync while ghost mode keeps them unread on the server
+    val ghostMarkReadLocally =
+        addConfig(
+            "GhostMarkReadLocally",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val ghostHideSeenMentions =
+        addConfig(
+            "GhostHideSeenMentions",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val ghostStoryAlert =
+        addConfig(
+            "GhostStoryAlert",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val ghostChatHeaderIcon =
+        addConfig(
+            "GhostChatHeaderIcon",
+            ConfigItem.configTypeBool,
+            false
+        )
     // last message preview in the chat list under a spoiler
     val hideDialogPreview =
         addConfig(
@@ -3004,6 +3044,53 @@ object NaConfig {
             "ShowMediaSize",
             ConfigItem.configTypeBool,
             false
+        )
+    // entinyGram E079: send GIFs as video in chats that restrict GIFs (stickers) but allow videos
+    val bypassGifRestrictions =
+        addConfig(
+            "BypassGifRestrictions",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // entinyGram "Web preview replacements": regex rules applied to links when fetching web previews
+    val webPreviewReplacementsEnabled =
+        addConfig(
+            "WebPreviewReplacementsEnabled",
+            ConfigItem.configTypeBool,
+            true
+        )
+    // JSON array of {"p": pattern, "r": replacement}; empty = the built-in defaults
+    val webPreviewReplacements =
+        addConfig(
+            "WebPreviewReplacementsData",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val webPreviewReplaceOnPaste =
+        addConfig(
+            "WebPreviewReplaceOnPaste",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // entinyGram E484 / FE178: Saved Messages in the Files tab of the attach menu, sent without the forward header
+    val attachSavedMessages =
+        addConfig(
+            "AttachSavedMessages",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // entinyGram message bookmarks: master switch (entinyGram default off) and the message menu item
+    val bookmarksEnabled =
+        addConfig(
+            "BookmarksEnabled",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val showBookmarkMenu =
+        addConfig(
+            "ShowBookmarkMenu",
+            ConfigItem.configTypeBool,
+            true
         )
 
     private fun addConfig(

@@ -372,6 +372,10 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
             doOnAnimationReadyRunnables.clear();
             return;
         }
+        // ghost mode (entinyGram): ask before opening an unread story whose view ghost mode would still send
+        if (!isShowing && com.radolyn.ayugram.utils.AyuGhostExtras.interceptStoryOpen(this, account, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed)) {
+            return;
+        }
         if (openCloseAnimator != null) {
             openCloseAnimator.cancel();
             openCloseAnimator = null;

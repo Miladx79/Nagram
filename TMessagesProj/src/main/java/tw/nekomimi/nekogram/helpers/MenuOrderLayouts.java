@@ -255,6 +255,8 @@ public final class MenuOrderLayouts {
         l.add(e("permissions", R.drawable.msg_permissions, R.string.ChangePermissions, NekoConfig.showChangePermissions, ChatActivity.nkbtn_editPermission));
         l.add(e("hide", R.drawable.msg_disable, R.string.Hide, NekoConfig.showMessageHide, ChatActivity.nkbtn_hide));
         l.add(e("reminder", R.drawable.msg_calendar2, R.string.SetReminder, c.getShowSetReminder(), ChatActivity.nkbtn_setReminder));
+        // entinyGram message bookmarks: shown while Bookmarks is on (Settings > Chat > Bookmarks)
+        l.add(e("bookmark", R.drawable.msg_fave, R.string.InuBookmarkAdd, c.getShowBookmarkMenu(), ChatActivity.nkbtn_bookmark));
         l.add(e("open_profile", R.drawable.msg_openprofile, R.string.OpenProfile, ChatActivity.OPTION_OPEN_PROFILE));
         l.add(e("delete", R.drawable.msg_delete, R.string.Delete, ChatActivity.OPTION_DELETE));
         l.add(e("details", R.drawable.msg_info, R.string.MessageDetails, NekoConfig.showMessageDetails, ChatActivity.nkbtn_detail));

@@ -187,6 +187,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         if (getParentActivity() == null) return;
         presentFragment(new ReorderMenuActivity(tw.nekomimi.nekogram.helpers.MenuOrderLayouts.messageMenuSpec()));
     }).setLinkIcon(R.drawable.nk_message_menu));
+    // entinyGram message bookmarks: the manager screen, with the master switch on top
+    private final AbstractConfigCell bookmarksRow = cellGroup.appendCell(new ConfigCellSelectBox("InuBookmarks", null, null, () -> {
+        if (getParentActivity() == null) return;
+        presentFragment(new xyz.nextalone.nagram.ui.BookmarksManagerActivity());
+    }).setLinkIcon(R.drawable.msg_fave));
     private final AbstractConfigCell mediaViewerMenuRow = cellGroup.appendCell(new ConfigCellSelectBox("MediaViewerMenu", null, null, () -> {
         if (getParentActivity() == null) return;
         presentFragment(new ReorderMenuActivity(tw.nekomimi.nekogram.helpers.MenuOrderLayouts.mediaViewerSpec()));
@@ -235,6 +240,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell disableProximityEventsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableProximityEvents));
     // media buttons cannot play voice / round video messages while the phone is locked
     private final AbstractConfigCell quietVoiceWhenLockedRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getQuietVoiceWhenLocked(), LocaleController.getString(R.string.QuietVoiceWhenLockedDesc)));
+    // next / previous in the media session for voice messages (from entinyGram)
+    private final AbstractConfigCell voiceSkipInSessionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getVoiceSkipInSession(), LocaleController.getString(R.string.VoiceSkipInSessionDesc)));
     private final AbstractConfigCell disableTrendingRow = cellGroup.appendCell(new ConfigCellSelectBox("DisableTrending", null, null, () -> {
         if (getParentActivity() == null) return;
         showDialog(showConfigMenuAlert(getParentActivity(), "DisableTrending", new ArrayList<>() {{
@@ -304,6 +311,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         showDialog(showConfigMenuAlert(getParentActivity(), NaConfig.INSTANCE.getAttachMenuHidden().getKey(), tw.nekomimi.nekogram.helpers.AttachMenuHelper.getHideItems()));
     }));
     private final AbstractConfigCell attachMinimizeSelectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAttachMinimizeSelection(), LocaleController.getString(R.string.AttachMinimizeSelectionDesc)));
+    private final AbstractConfigCell attachSavedMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAttachSavedMessages(), LocaleController.getString(R.string.AttachSavedMessagesInfo)));
     private final AbstractConfigCell paintTextOutlineStyleRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPaintTextOutlineStyle(), LocaleController.getString(R.string.PaintTextOutlineStyleDesc)));
     private final AbstractConfigCell paintTextNoWrapButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPaintTextNoWrapButton(), LocaleController.getString(R.string.PaintTextNoWrapButtonDesc)));
     private final AbstractConfigCell cropSquareButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCropSquareButton(), LocaleController.getString(R.string.CropSquareButtonDesc)));

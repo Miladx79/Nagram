@@ -17,6 +17,7 @@ import org.telegram.messenger.FileLog
 import org.telegram.messenger.Utilities
 import org.telegram.ui.Components.URLSpanReplacement
 import xyz.nextalone.nagram.NaConfig
+import xyz.nextalone.nagram.helper.WebPreviewHelper
 
 /**
  * Strips tracking parameters (AdGuard URL Tracking filter, list 17) from links and unwraps
@@ -65,6 +66,16 @@ object LinkCleaner {
     private fun stripOnOpen(): Boolean = NaConfig.stripTrackingOnOpen.Bool()
 
     private fun stripOnPaste(): Boolean = NaConfig.stripTrackingOnPaste.Bool()
+
+    // entinyGram UrlCleanerHelper: pasted links also go through the web preview replacements ("Replace when pasting")
+    private fun isPasteTransformEnabled(): Boolean =
+        stripOnPaste() ||
+            NaConfig.webPreviewReplaceOnPaste.Bool() && NaConfig.webPreviewReplacementsEnabled.Bool()
+
+    private fun transformPastedUrl(url: String): String {
+        val cleaned = if (stripOnPaste()) cleanUrl(url) else url
+        return if (NaConfig.webPreviewReplaceOnPaste.Bool()) WebPreviewHelper.applyReplacements(cleaned) else cleaned
+    }
 
     @Synchronized
     private fun getCleaner(): UrlCleaner? {
@@ -126,9 +137,9 @@ object LinkCleaner {
 
     @JvmStatic
     fun cleanUrlString(url: CharSequence): CharSequence {
-        if (!stripOnPaste()) return url
+        if (!isPasteTransformEnabled()) return url
         val s = url.toString()
-        val cleaned = cleanUrl(s)
+        val cleaned = transformPastedUrl(s)
         return if (cleaned === s) url else cleaned
     }
 
@@ -137,7 +148,7 @@ object LinkCleaner {
 
     @JvmStatic
     fun cleanText(text: CharSequence?): CharSequence? {
-        if (text.isNullOrEmpty() || !stripOnPaste()) return text
+        if (text.isNullOrEmpty() || !isPasteTransformEnabled()) return text
         val matcher = AndroidUtilities.WEB_URL?.matcher(text) ?: return text
         var out: SpannableStringBuilder? = null
         var shift = 0
@@ -145,7 +156,7 @@ object LinkCleaner {
             val start = matcher.start()
             val end = matcher.end()
             val original = text.subSequence(start, end).toString()
-            val cleaned = cleanUrl(original)
+            val cleaned = transformPastedUrl(original)
             if (cleaned === original) continue
             if (out == null) out = SpannableStringBuilder(text)
             out.replace(start + shift, end + shift, cleaned)
@@ -162,7 +173,7 @@ object LinkCleaner {
 
     @JvmStatic
     fun handleContextMenuPaste(editText: EditText): Boolean {
-        if (!stripOnPaste()) return false
+        if (!isPasteTransformEnabled()) return false
         val context = editText.context ?: return false
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
         val clip = clipboard.primaryClip?.takeIf { it.itemCount >= 1 } ?: return false
@@ -197,10 +208,10 @@ object LinkCleaner {
 
     @JvmStatic
     fun cleanSpannedUrls(text: Spannable) {
-        if (!stripOnPaste()) return
+        if (!isPasteTransformEnabled()) return
         for (span in text.getSpans(0, text.length, URLSpan::class.java)) {
             val url = span.url ?: continue
-            val cleaned = cleanUrl(url)
+            val cleaned = transformPastedUrl(url)
             if (cleaned === url) continue
             val start = text.getSpanStart(span)
             val end = text.getSpanEnd(span)

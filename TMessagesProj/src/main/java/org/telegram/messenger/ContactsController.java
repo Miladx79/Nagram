@@ -2893,6 +2893,7 @@ public class ContactsController extends BaseController {
     }
 
     public void setPrivacyRules(ArrayList<TLRPC.PrivacyRule> rules, int type) {
+        com.radolyn.ayugram.utils.AyuGhostExtras.syncPresence(currentAccount);
         switch (type) {
             case PRIVACY_RULES_TYPE_LASTSEEN:
                 lastseenPrivacyRules = rules;

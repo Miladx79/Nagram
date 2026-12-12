@@ -225,6 +225,8 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                     LocaleController.getString(R.string.CommunityAvatarTapActionCommunity),
                     LocaleController.getString(R.string.CommunityAvatarTapActionArrow),
             }, null));
+    // tap a chat's avatar in the chat list to open the profile (from entinyGram)
+    private final AbstractConfigCell dialogAvatarOpensProfileRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDialogAvatarOpensProfile(), LocaleController.getString(R.string.DialogAvatarOpensProfileInfo)));
     private final AbstractConfigCell openArchiveOnPullRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.openArchiveOnPull));
     private final AbstractConfigCell hideFilterMuteAllRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideFilterMuteAll()));
     // last message preview under a spoiler

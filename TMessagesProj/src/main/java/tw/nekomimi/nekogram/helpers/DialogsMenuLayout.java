@@ -39,17 +39,19 @@ public final class DialogsMenuLayout {
     public static final String ACCOUNT = "account";
     public static final String NSETTINGS = "nsettings";
     public static final String MONEY = "money";
+    // entinyGram message bookmarks (its drawer / chat list menu item); shown while Bookmarks is on
+    public static final String BOOKMARKS = "bookmarks";
 
     public static final List<String> DEFAULT = Arrays.asList(
             THEME, GAP,
             CONTACTS, CALLS, GAP,
-            RECENT, NEW_GROUP, NEW_MESSAGE, SAVED, GHOST, BOTS, PROFILE, SETTINGS, NSETTINGS, MONEY, RESTART, FORCE_STOP, GAP,
+            RECENT, BOOKMARKS, NEW_GROUP, NEW_MESSAGE, SAVED, GHOST, BOTS, PROFILE, SETTINGS, NSETTINGS, MONEY, RESTART, FORCE_STOP, GAP,
             PROXY, GAP,
             ACCOUNT
     );
 
     private static final List<String> ALL_IDS = Arrays.asList(
-            THEME, CONTACTS, CALLS, RECENT, NEW_GROUP, NEW_MESSAGE, SAVED, GHOST, BOTS, PROFILE, SETTINGS, NSETTINGS, MONEY, RESTART, FORCE_STOP, PROXY, ACCOUNT
+            THEME, CONTACTS, CALLS, RECENT, BOOKMARKS, NEW_GROUP, NEW_MESSAGE, SAVED, GHOST, BOTS, PROFILE, SETTINGS, NSETTINGS, MONEY, RESTART, FORCE_STOP, PROXY, ACCOUNT
     );
 
     private DialogsMenuLayout() {
@@ -79,7 +81,7 @@ public final class DialogsMenuLayout {
         for (String id : ALL_IDS) {
             if (!result.contains(id)) {
                 // XF items new in this version sit with the other shortcuts, not after the accounts
-                int at = NSETTINGS.equals(id) ? result.indexOf(SETTINGS) + 1 : MONEY.equals(id) ? Math.max(result.indexOf(NSETTINGS), result.indexOf(SETTINGS)) + 1 : -1;
+                int at = NSETTINGS.equals(id) ? result.indexOf(SETTINGS) + 1 : MONEY.equals(id) ? Math.max(result.indexOf(NSETTINGS), result.indexOf(SETTINGS)) + 1 : BOOKMARKS.equals(id) ? result.indexOf(RECENT) + 1 : -1;
                 if (at > 0 && at <= result.size()) {
                     result.add(at, id);
                 } else {
@@ -174,6 +176,7 @@ public final class DialogsMenuLayout {
             case CONTACTS: return R.drawable.msg_contacts;
             case CALLS: return R.drawable.msg_calls;
             case RECENT: return R.drawable.msg_recent;
+            case BOOKMARKS: return R.drawable.msg_fave;
             case NEW_GROUP: return R.drawable.msg_groups;
             case NEW_MESSAGE: return R.drawable.msg_edit;
             case SAVED: return R.drawable.msg_saved;
@@ -197,6 +200,7 @@ public final class DialogsMenuLayout {
             case CONTACTS: return LocaleController.getString(R.string.Contacts);
             case CALLS: return LocaleController.getString(R.string.Calls);
             case RECENT: return LocaleController.getString(R.string.RecentChats);
+            case BOOKMARKS: return LocaleController.getString(R.string.InuBookmarks);
             case NEW_GROUP: return LocaleController.getString(R.string.NewGroup);
             case NEW_MESSAGE: return LocaleController.getString(R.string.NewMessageTitle);
             case SAVED: return LocaleController.getString(R.string.SavedMessages);

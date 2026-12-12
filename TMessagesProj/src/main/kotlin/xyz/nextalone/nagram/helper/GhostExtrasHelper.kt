@@ -122,20 +122,11 @@ object GhostExtrasHelper {
     private fun exclusionKey(dialogId: Long): Long =
         if (DialogObject.isEncryptedDialog(dialogId)) DialogObject.getEncryptedChatId(dialogId).toLong() else dialogId
 
-    // per-chat icons follow what is hidden in that chat; account-wide presence stays on the main title icon
+    // per-chat icons follow what is hidden in that chat; account-wide presence stays on the main title icon.
+    // Read / typing now have Default / Always hide / Never hide overrides (entinyGram), see AyuGhostExtras.
     @JvmStatic
-    fun isHidingActivityForDialog(account: Int, dialogId: Long): Boolean {
-        if (dialogId == 0L) return false
-        // Saved Messages is your own dialog -- there is no one to hide from, so no badge
-        if (dialogId == UserConfig.getInstance(account).clientUserId) return false
-        val isChat = dialogId < 0 && !DialogObject.isEncryptedDialog(dialogId)
-        if (isChat && shouldHideLive(account, dialogId)) return true
-        if (!isInGlobalScope(account, dialogId)) return false
-        val ghost = AyuGhostConfig.forAccount(account)
-        if (!ghost.sendReadMessagePackets && !isReadExcluded(dialogId)) return true
-        if (!ghost.sendUploadProgress && !isTypingExcluded(dialogId)) return true
-        return false
-    }
+    fun isHidingActivityForDialog(account: Int, dialogId: Long): Boolean =
+        com.radolyn.ayugram.utils.AyuGhostExtras.isHidingActivityForDialog(account, dialogId)
 
     // folded into the name text so the existing ellipsize/measure pass in DialogCell absorbs it
     // without touching its badge-reservation math

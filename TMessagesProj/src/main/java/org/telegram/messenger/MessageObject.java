@@ -12109,6 +12109,7 @@ public class MessageObject {
     }
 
     public boolean canForwardMessage() {
+        if (isSendError()) return false; // entinyGram select-failed-messages
         if (isQuickReply()) return false;
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;
         return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored() && (!messageOwner.noforwards || xyz.nextalone.nagram.NaConfig.INSTANCE.getForceCopy().Bool() && xyz.nextalone.nagram.NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool()) && !isAyuDeleted();

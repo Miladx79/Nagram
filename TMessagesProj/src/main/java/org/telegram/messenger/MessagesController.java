@@ -1189,7 +1189,7 @@ public class MessagesController extends BaseController implements NotificationCe
          */
         private static boolean isReadForFilter(MessagesController messagesController, TLRPC.Dialog d) {
             if (d instanceof TLRPC.TL_dialogCommunity) {
-                return messagesController.getDialogUnreadCount(d) == 0 && !d.unread_mark && d.unread_mentions_count == 0;
+                return messagesController.getDialogUnreadCount(d) == 0 && !d.unread_mark && com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(messagesController.currentAccount, d) == 0;
             }
             return !messagesController.isDialogUnreadForList(d);
         }
@@ -1210,7 +1210,7 @@ public class MessagesController extends BaseController implements NotificationCe
             ContactsController contactsController = accountInstance.getContactsController();
             boolean skip = false;
 
-            if ((flags & DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 && messagesController.isDialogMuted(d.id, 0) && d.unread_mentions_count == 0 ||
+            if ((flags & DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 && messagesController.isDialogMuted(d.id, 0) && com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(messagesController.currentAccount, d) == 0 ||
                     !ignoreRead && (flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0 && isReadForFilter(messagesController, d)) {
                 return false;
             }
@@ -1395,12 +1395,12 @@ public class MessagesController extends BaseController implements NotificationCe
             // like DialogCell: the forum's badge comes from its topics; until they load only the dialog's counter tells
             // (the lists are resorted once topics load, see DialogsActivity topicsDidLoaded)
             if (topicsController.getTopics(chat.id) == null) {
-                return d.unread_count > 0 || d.unread_mentions_count > 0 && !chat.monoforum;
+                return d.unread_count > 0 || com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(currentAccount, d) > 0 && !chat.monoforum;
             }
             final int[] counts = topicsController.getForumUnreadCount(chat.id);
             return counts[0] > 0 || counts[1] > 0 && !chat.monoforum;
         }
-        return d.unread_count > 0 || d.unread_mentions_count > 0 && !ChatObject.isMonoForum(chat);
+        return d.unread_count > 0 || com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(currentAccount, d) > 0 && !ChatObject.isMonoForum(chat);
     }
 
     /**
@@ -2102,6 +2102,7 @@ public class MessagesController extends BaseController implements NotificationCe
             for (int a = 0; a < pinnedDialogs.dialogs.size(); a++) {
                 TLRPC.Dialog d = pinnedDialogs.dialogs.get(a);
                 DialogObject.initDialog(d);
+                com.radolyn.ayugram.utils.AyuGhostExtras.preserveDialogRead(currentAccount, d);
                 if (d.id == 0) {
                     continue;
                 }
@@ -8268,7 +8269,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
 
             unreadCounts.unreadCount += dialog.unread_count;
-            unreadCounts.mentionCount += dialog.unread_mentions_count;
+            unreadCounts.mentionCount += com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(currentAccount, dialog);
             unreadCounts.reactionMentionCount += dialog.unread_reactions_count;
             unreadCounts.pollVotesMentionCount += dialog.unread_poll_votes_count;
             if (!unreadCounts.hasUnmutedUnreadDialogs && dialog.unread_count > 0) {
@@ -11494,6 +11495,7 @@ public class MessagesController extends BaseController implements NotificationCe
             for (int a = 0; a < resetDialogsAll.dialogs.size(); a++) {
                 TLRPC.Dialog d = resetDialogsAll.dialogs.get(a);
                 DialogObject.initDialog(d);
+                com.radolyn.ayugram.utils.AyuGhostExtras.preserveDialogRead(currentAccount, d);
                 if (d.id == 0) {
                     continue;
                 }
@@ -12044,6 +12046,7 @@ public class MessagesController extends BaseController implements NotificationCe
             for (int a = 0; a < dialogsRes.dialogs.size(); a++) {
                 TLRPC.Dialog d = dialogsRes.dialogs.get(a);
                 DialogObject.initDialog(d);
+                com.radolyn.ayugram.utils.AyuGhostExtras.preserveDialogRead(currentAccount, d);
                 if (d.id == 0) {
                     continue;
                 }
@@ -12681,6 +12684,7 @@ public class MessagesController extends BaseController implements NotificationCe
             for (int a = 0; a < dialogsRes.dialogs.size(); a++) {
                 TLRPC.Dialog d = dialogsRes.dialogs.get(a);
                 DialogObject.initDialog(d);
+                com.radolyn.ayugram.utils.AyuGhostExtras.preserveDialogRead(currentAccount, d);
                 if (promoDialogId == 0 || promoDialogId != d.id) {
                     if (DialogObject.isChannel(d)) {
                         TLRPC.Chat chat = chatsDict.get(-d.id);
@@ -13277,6 +13281,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
+        // ghost mode (entinyGram): "Mark as read locally" off keeps the chat unread here too; on, the local read survives a sync
+        if (com.radolyn.ayugram.utils.AyuGhostExtras.shouldSuppressLocalRead(currentAccount, dialogId)) {
+            return;
+        }
+        com.radolyn.ayugram.utils.AyuGhostExtras.rememberLocalRead(currentAccount, dialogId, threadId, maxPositiveId, countDiff);
         TopicNotificationsHelper.onMarkDialogAsRead(currentAccount, dialogId, maxPositiveId, threadId);
         boolean createReadTask;
 
@@ -13323,6 +13332,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                         }
                         getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_READ_DIALOG_MESSAGE);
+                        com.radolyn.ayugram.utils.AyuGhostExtras.onLocalRead(currentAccount, dialog);
                     }
                     if (!popup) {
                         getNotificationsController().processReadMessages(null, dialogId, 0, maxPositiveId, false);
@@ -13374,6 +13384,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             }
                         }
                         getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_READ_DIALOG_MESSAGE);
+                        com.radolyn.ayugram.utils.AyuGhostExtras.onLocalRead(currentAccount, dialog);
                     }
                     LongSparseIntArray dialogsToUpdate = new LongSparseIntArray(1);
                     dialogsToUpdate.put(dialogId, 0);
@@ -16112,6 +16123,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     TLRPC.Dialog d = newPinnedDialogs.get(a);
                     d.pinned = true;
                     DialogObject.initDialog(d);
+                    com.radolyn.ayugram.utils.AyuGhostExtras.preserveDialogRead(currentAccount, d);
                     if (DialogObject.isChannel(d)) {
                         TLRPC.Chat chat = chatsDict.get(-d.id);
                         if (chat != null && chat.left) {

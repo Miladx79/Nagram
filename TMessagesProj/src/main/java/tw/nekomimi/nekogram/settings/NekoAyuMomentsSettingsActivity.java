@@ -69,23 +69,7 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell regexFiltersEnabledRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "RegexFilters", null, R.drawable.menu_tag_filter, true, () -> presentFragment(new RegexFiltersSettingActivity())));
     private final AbstractConfigCell spySettingsRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "AyuSpySettings", null, R.drawable.msg_bot, true, () -> presentFragment(new NekoAyuSpySettingsActivity())));
     private final AbstractConfigCell customSectionDividerRow = cellGroup.appendCell(new ConfigCellDivider());
-    // ghost mode extras
-    private final AbstractConfigCell headerGhostScopeRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostScope)));
-    private final AbstractConfigCell ghostScopeUsersRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeUsers()));
-    private final AbstractConfigCell ghostScopeGroupsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeGroups()));
-    private final AbstractConfigCell ghostScopeChannelsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeChannels()));
-    private final AbstractConfigCell ghostScopeInfoRow = cellGroup.appendCell(new ConfigCellCustom("GhostScopeInfo", CellGroup.ITEM_TYPE_TEXT, false));
-    private final AbstractConfigCell ghostLiveAnonymousRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostLiveAnonymous()));
-    private final AbstractConfigCell ghostLiveFallbackRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getGhostLiveFallback(),
-            new String[]{
-                    getString(R.string.GhostLiveFallbackAsk),
-                    getString(R.string.GhostLiveFallbackJoin),
-                    getString(R.string.GhostLiveFallbackSkip),
-            }, null));
-    private final AbstractConfigCell ghostLiveInfoRow = cellGroup.appendCell(new ConfigCellCustom("GhostLiveInfo", CellGroup.ITEM_TYPE_TEXT, false));
-    private final AbstractConfigCell ghostChatListIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostChatListIcon(), getString(R.string.GhostChatListIconInfo)));
-    private final AbstractConfigCell ghostLauncherShortcutRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostLauncherShortcut(), getString(R.string.GhostLauncherShortcutInfo)));
-    private final AbstractConfigCell ghostExtrasDividerRow = cellGroup.appendCell(new ConfigCellDivider());
+    // ghost mode extras (chat types, live, indicators, shortcut) live on the Ghost Mode page now
     private final AbstractConfigCell customHeaderRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.AyuMomentsCustomHeader)));
     private final AbstractConfigCell deletedMessagesPreviewRow = cellGroup.appendCell(new ConfigCellCustom("DeletedMessagesAppearancePreviewRow", ConfigCellCustom.CUSTOM_ITEM_DeletedMessagesAppearanceCard, false));
     private final AbstractConfigCell translucentDeletedMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTranslucentDeletedMessages()));
@@ -463,10 +447,6 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXfSettingsActivity {
                 TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                 textCheckCell.setEnabled(true, null);
                 textCheckCell.setTextAndCheck(getString(R.string.GhostModeStatusIndicator), NekoConfig.showGhostModeStatus, cellGroup.needSetDivider(row));
-            } else if (row == ghostScopeInfoRow) {
-                bindInfoCell((TextInfoPrivacyCell) holder.itemView, getString(R.string.GhostScopeInfo));
-            } else if (row == ghostLiveInfoRow) {
-                bindInfoCell((TextInfoPrivacyCell) holder.itemView, getString(R.string.GhostLiveInfo));
             } else if (row == showGhostToggleInDrawerRow) {
                 TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                 textCheckCell.setEnabled(true, null);

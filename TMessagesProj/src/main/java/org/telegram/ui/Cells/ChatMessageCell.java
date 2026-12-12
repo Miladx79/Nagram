@@ -1793,6 +1793,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private int lastRepliesCount;
     private float selectedBackgroundProgress;
     private boolean lastTranslated;
+    private int lastBookmarkHash; // Nagram: entinyGram message bookmarks (lastTimeAdditionsHash there)
 
     public float viewTop;
     public int backgroundHeight;
@@ -6364,7 +6365,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 lastPostAuthor != messageObject.messageOwner.post_author ||
                 wasPinned != isPinned ||
                 newReply != lastReplyMessage ||
-                messageObject.translated != lastTranslated;
+                messageObject.translated != lastTranslated ||
+                xyz.nextalone.nagram.helper.BookmarksChatHelper.timeAdditionsHash(messageObject) != lastBookmarkHash;
         boolean groupChanged = groupedMessages != currentMessagesGroup;
         boolean pollChanged = false;
 
@@ -6518,6 +6520,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             linkPreviewY = 0;
             factCheckY = 0;
             lastTranslated = messageObject.translated;
+            lastBookmarkHash = xyz.nextalone.nagram.helper.BookmarksChatHelper.timeAdditionsHash(messageObject);
             lastSendState = messageObject.messageOwner.send_state;
             lastDeleteDate = messageObject.messageOwner.destroyTime;
             lastViewsCount = messageObject.messageOwner.views;
@@ -16026,16 +16029,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             timeString = "";
             drawEditedIcon = false;
         }
+        // Nagram: entinyGram message bookmarks, a star right before the time (after the deleted mark, as there)
+        CharSequence timeStringBookmarked = TextUtils.isEmpty(timeString) ? timeString : xyz.nextalone.nagram.helper.BookmarksChatHelper.timePrefix(currentMessageObject, timeString);
+        boolean drawBookmarkMark = timeStringBookmarked != timeString;
         // --- AyuGram: deleted mark in the time label
         boolean showAyuDeletedMark = ayuDeleted && shouldShowAyuDeletedMark(currentMessageObject) && !TextUtils.isEmpty(timeString);
         boolean drawAyuDeletedIcon = false;
-        CharSequence timeStringWithMark = timeString;
+        CharSequence timeStringWithMark = timeStringBookmarked;
         if (showAyuDeletedMark) {
             if (TimeStringHelper.isDeletedIconEnabled() && TimeStringHelper.getDeletedSpan() != null) {
                 drawAyuDeletedIcon = true;
-                timeStringWithMark = TextUtils.concat(TimeStringHelper.getDeletedSpan(), " ", timeString);
+                timeStringWithMark = TextUtils.concat(TimeStringHelper.getDeletedSpan(), " ", timeStringBookmarked);
             } else {
-                timeStringWithMark = TimeStringHelper.getDeletedMarkText() + " " + timeString;
+                timeStringWithMark = TextUtils.concat(TimeStringHelper.getDeletedMarkText() + " ", timeStringBookmarked);
             }
         }
         // --- AyuGram
@@ -16082,6 +16088,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
         if (drawAyuDeletedIcon && TimeStringHelper.deletedDrawable != null) {
             timeTextWidth = timeWidth += TimeStringHelper.deletedDrawable.getIntrinsicWidth();
+        }
+        if (drawBookmarkMark) {
+            timeTextWidth = timeWidth += xyz.nextalone.nagram.helper.BookmarksChatHelper.extraTimeWidth(currentMessageObject);
         }
         if (currentMessageObject.scheduled && currentMessageObject.messageOwner.date == 0x7FFFFFFE || currentMessageObject.notime) {
             timeWidth -= dp(8);
@@ -17708,7 +17717,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return;
         }
 
-        if (currentMessageObject != null && !currentMessageObject.isSending() && currentMessageObject.type != MessageObject.TYPE_JOINED_CHANNEL && !currentMessageObject.isSendError() && checkBox != null && (checkBoxVisible || checkBoxAnimationInProgress) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_BOTTOM) != 0 && (currentPosition.flags & MessageObject.POSITION_FLAG_LEFT) != 0)) {
+        if (currentMessageObject != null && !currentMessageObject.isSending() && currentMessageObject.type != MessageObject.TYPE_JOINED_CHANNEL && checkBox != null && (checkBoxVisible || checkBoxAnimationInProgress) && (currentPosition == null || (currentPosition.flags & MessageObject.POSITION_FLAG_BOTTOM) != 0 && (currentPosition.flags & MessageObject.POSITION_FLAG_LEFT) != 0)) {
             canvas.save();
             float y = getY() + getPaddingTop();
             if (currentMessagesGroup != null && currentMessagesGroup.messages.size() > 1) {

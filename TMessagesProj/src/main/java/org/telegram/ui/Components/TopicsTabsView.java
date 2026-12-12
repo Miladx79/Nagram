@@ -1485,7 +1485,7 @@ public class TopicsTabsView extends FrameLayout implements NotificationCenter.No
             setCounter(
                 MessagesController.getInstance(currentAccount).isDialogMuted(dialogId, topic.id),
                 topic.unread_count,
-                topic.unread_mentions_count > 0,
+                com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(currentAccount, topic) > 0,
                 topic.unread_reactions_count > 0,
                 animated
             );

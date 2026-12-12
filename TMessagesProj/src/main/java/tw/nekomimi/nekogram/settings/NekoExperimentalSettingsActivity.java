@@ -121,6 +121,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell disableSecondAddressRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableSecondAddress()));
     private final AbstractConfigCell forceCopyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceCopy()));
     private final AbstractConfigCell disableFlagSecureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableFlagSecure()));
+    private final AbstractConfigCell bypassGifRestrictionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassGifRestrictions(), LocaleController.getString(R.string.BypassGifRestrictionsInfo)));
     private final AbstractConfigCell audioEnhanceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNoiseSuppressAndVoiceEnhance()));
     private final AbstractConfigCell showRPCErrorRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowRPCError()));
     private final AbstractConfigCell customArtworkApiRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomArtworkApi(), "", null));
@@ -152,6 +153,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             }));
     private final AbstractConfigCell useSystemAiServiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemAiService(), LocaleController.getString(R.string.UseSystemAiServiceDesc)));
     private final AbstractConfigCell fixUrlPagePreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFixUrlPagePreview()));
+    // entinyGram: the user's own web preview replacement rules (count of rules, or Off)
+    private final ConfigCellText webPreviewReplacementsRow = (ConfigCellText) cellGroup.appendCell(new ConfigCellText("WebPreviewReplacements", webPreviewReplacementsValue(), () -> presentFragment(new xyz.nextalone.nagram.ui.WebPreviewReplacementsActivity())));
     private final AbstractConfigCell forceTelegraphInstantViewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceTelegraphInstantView(), LocaleController.getString(R.string.ForceTelegraphInstantViewDesc)));
     private final AbstractConfigCell forceVideoNewRewindMethodRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceVideoNewRewindMethod()));
     private final AbstractConfigCell useSystemNotificationColorRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemNotificationColor()));
@@ -389,11 +392,18 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         }
     }
 
+    private static String webPreviewReplacementsValue() {
+        return NaConfig.INSTANCE.getWebPreviewReplacementsEnabled().Bool()
+                ? String.valueOf(xyz.nextalone.nagram.helper.WebPreviewHelper.load().size())
+                : LocaleController.getString(R.string.SlowmodeOff);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
         if (listAdapter != null) {
             checkSensitive();
+            webPreviewReplacementsRow.setValue(webPreviewReplacementsValue());
             listAdapter.notifyDataSetChanged();
         }
     }

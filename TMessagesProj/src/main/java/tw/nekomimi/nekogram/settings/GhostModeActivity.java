@@ -54,8 +54,12 @@ import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.config.cell.AbstractConfigCell;
 import tw.nekomimi.nekogram.config.cell.ConfigCellCheckBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellCustom;
+import tw.nekomimi.nekogram.config.cell.ConfigCellDivider;
 import tw.nekomimi.nekogram.config.cell.ConfigCellHeader;
+import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
+import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck2;
+import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import xyz.nextalone.nagram.NaConfig;
 
 public class GhostModeActivity extends BaseNekoXfSettingsActivity {
@@ -94,7 +98,18 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
             () -> currentSettings.sendOfflinePacketAfterOnline,
             v -> { currentSettings.sendOfflinePacketAfterOnline = v; currentSettings.save(); });
 
+    // entinyGram ghost mode: played marks and post views as their own options
+    private final ConfigItem sendVoicePlayedItem = ghostBoolItem("sendVoicePlayed",
+            () -> currentSettings.sendVoicePlayed,
+            v -> { currentSettings.sendVoicePlayed = v; currentSettings.save(); });
+
+    private final ConfigItem sendPostViewsItem = ghostBoolItem("sendPostViews",
+            () -> currentSettings.sendPostViews,
+            v -> { currentSettings.sendPostViews = v; currentSettings.save(); });
+
     private final ConfigItem invSendReadMessagePackets = inverted("inv_sendReadMessagePackets", sendReadMessagePacketsItem);
+    private final ConfigItem invSendVoicePlayed = inverted("inv_sendVoicePlayed", sendVoicePlayedItem);
+    private final ConfigItem invSendPostViews = inverted("inv_sendPostViews", sendPostViewsItem);
     private final ConfigItem invSendReadStoriesPackets = inverted("inv_sendReadStoriesPackets", sendReadStoriesPacketsItem);
     private final ConfigItem invSendOnlinePackets = inverted("inv_sendOnlinePackets", sendOnlinePacketsItem);
     private final ConfigItem invSendUploadProgress = inverted("inv_sendUploadProgress", sendUploadProgressItem);
@@ -109,6 +124,8 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell ghostModeToggleRow = cellGroup.appendCell(
             new ConfigCellTextCheck2("GhostMode", getString(R.string.GhostMode), new ArrayList<>() {{
                 add(new ConfigCellCheckBox(invSendReadMessagePackets, "DontSendReadMessagePackets", getString(R.string.DontSendReadMessagePackets), 0, true));
+                add(new ConfigCellCheckBox(invSendVoicePlayed, "DontSendVoicePlayed", getString(R.string.DontSendVoicePlayed), 0, true));
+                add(new ConfigCellCheckBox(invSendPostViews, "DontSendPostViews", getString(R.string.DontSendPostViews), 0, true));
                 add(new ConfigCellCheckBox(invSendReadStoriesPackets, "DontReadStoriesPackets", getString(R.string.DontReadStoriesPackets), 0, true));
                 add(new ConfigCellCheckBox(invSendOnlinePackets, "DontSendOnlinePackets", getString(R.string.DontSendOnlinePackets), 0, true));
                 add(new ConfigCellCheckBox(invSendUploadProgress, "DontSendUploadProgress", getString(R.string.DontSendUploadProgress), 0, true));
@@ -180,6 +197,36 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell sendWithoutSoundNoticeRow = cellGroup.appendCell(new ConfigCellCustom("SendWithoutSoundRowNotice", CellGroup.ITEM_TYPE_TEXT, false));
     private final AbstractConfigCell suggestGhostBeforeStoryRow = cellGroup.appendCell(new ConfigCellCustom("SuggestGhostModeBeforeViewingStory", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     private final AbstractConfigCell suggestGhostBeforeStoryNoticeRow = cellGroup.appendCell(new ConfigCellCustom("SuggestGhostModeBeforeViewingStoryDescription", CellGroup.ITEM_TYPE_TEXT, false));
+
+    // ghost mode extras (entinyGram): local reads, seen mentions, story prompt
+    private final AbstractConfigCell headerGhostReadRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostOverrideReadTitle)));
+    private final AbstractConfigCell ghostMarkReadLocallyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostMarkReadLocally(), getString(R.string.GhostMarkReadLocallyInfo)));
+    private final AbstractConfigCell ghostHideSeenMentionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostHideSeenMentions(), getString(R.string.GhostHideSeenMentionsInfo)));
+    private final AbstractConfigCell ghostStoryAlertRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostStoryAlert(), getString(R.string.GhostStoryAlertInfo)));
+    private final AbstractConfigCell ghostReadDividerRow = cellGroup.appendCell(new ConfigCellDivider());
+    // per-chat overrides (read / typing / live), also in the chat and profile menus
+    private final AbstractConfigCell ghostOverridesRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "GhostOverrides", getString(R.string.GhostOverrides), R.drawable.msg_customize, false, () -> presentFragment(new GhostChatOverridesActivity())));
+    private final AbstractConfigCell ghostOverridesHintRow = cellGroup.appendCell(new ConfigCellCustom("GhostOverridesHint", CellGroup.ITEM_TYPE_TEXT, false));
+    // which chat types the global ghost mode covers (moved here from the AyuGram moments page)
+    private final AbstractConfigCell headerGhostScopeRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostScope)));
+    private final AbstractConfigCell ghostScopeUsersRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeUsers()));
+    private final AbstractConfigCell ghostScopeGroupsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeGroups()));
+    private final AbstractConfigCell ghostScopeChannelsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeChannels()));
+    private final AbstractConfigCell ghostScopeInfoRow = cellGroup.appendCell(new ConfigCellCustom("GhostScopeInfo", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell ghostLiveAnonymousRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostLiveAnonymous()));
+    private final AbstractConfigCell ghostLiveFallbackRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getGhostLiveFallback(),
+            new String[]{
+                    getString(R.string.GhostLiveFallbackAsk),
+                    getString(R.string.GhostLiveFallbackJoin),
+                    getString(R.string.GhostLiveFallbackSkip),
+            }, null));
+    private final AbstractConfigCell ghostLiveInfoRow = cellGroup.appendCell(new ConfigCellCustom("GhostLiveInfo", CellGroup.ITEM_TYPE_TEXT, false));
+    // indicators
+    private final AbstractConfigCell headerGhostIndicatorsRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostIndicatorsHeader)));
+    private final AbstractConfigCell ghostChatHeaderIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostChatHeaderIcon(), getString(R.string.GhostChatHeaderIconInfo)));
+    private final AbstractConfigCell ghostChatListIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostChatListIcon(), getString(R.string.GhostChatListIconInfo)));
+    private final AbstractConfigCell ghostLauncherShortcutRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostLauncherShortcut(), getString(R.string.GhostLauncherShortcutInfo)));
+    private final AbstractConfigCell ghostExtrasDividerRow = cellGroup.appendCell(new ConfigCellDivider());
 
 
     private ActionBarMenuItem switchItem;
@@ -300,6 +347,21 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
         listView.setAdapter(listAdapter);
         setupDefaultListeners();
         setupAccountSelector(context);
+        cellGroup.callBackSettingsChanged = (key, newValue) -> {
+            if (key.equals(NaConfig.INSTANCE.getGhostScopeUsers().getKey())
+                    || key.equals(NaConfig.INSTANCE.getGhostScopeGroups().getKey())
+                    || key.equals(NaConfig.INSTANCE.getGhostScopeChannels().getKey())
+                    || key.equals(NaConfig.INSTANCE.getGhostLiveAnonymous().getKey())
+                    || key.equals(NaConfig.INSTANCE.getGhostChatListIcon().getKey())
+                    || key.equals(NaConfig.INSTANCE.getGhostChatHeaderIcon().getKey())
+                    || key.equals(NaConfig.INSTANCE.getGhostHideSeenMentions().getKey())) {
+                // the main title listens for mainUserInfoChanged, chat list rows rebind their ghost icon and badges on updateInterfaces
+                NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+                xyz.nextalone.nagram.helper.GhostExtrasHelper.notifyGhostChanged();
+            } else if (key.equals(NaConfig.INSTANCE.getGhostLauncherShortcut().getKey())) {
+                xyz.nextalone.nagram.helper.GhostShortcutHelper.sync(getParentActivity());
+            }
+        };
         return view;
     }
 
@@ -446,6 +508,16 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
                     () -> currentSettings.sendReadMessagePacketsLocked,
                     v -> { currentSettings.sendReadMessagePacketsLocked = v; currentSettings.save(); });
         }
+        if (bindConfig == invSendVoicePlayed) {
+            return ghostBoolItem("sendVoicePlayedLocked",
+                    () -> currentSettings.sendVoicePlayedLocked,
+                    v -> { currentSettings.sendVoicePlayedLocked = v; currentSettings.save(); });
+        }
+        if (bindConfig == invSendPostViews) {
+            return ghostBoolItem("sendPostViewsLocked",
+                    () -> currentSettings.sendPostViewsLocked,
+                    v -> { currentSettings.sendPostViewsLocked = v; currentSettings.save(); });
+        }
         if (bindConfig == invSendReadStoriesPackets) {
             return ghostBoolItem("sendReadStoriesPacketsLocked",
                     () -> currentSettings.sendReadStoryPacketsLocked,
@@ -476,7 +548,7 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
             ConfigItem lockedItem = getGhostModeLockedItem(checkBox);
             if (lockedItem != null && lockedItem.Bool()) return;
             checkBox.onClick((CheckBoxCell) view);
-            if (checkBox.getBindConfig() == invSendReadMessagePackets) {
+            if (checkBox.getBindConfig() == invSendReadMessagePackets || checkBox.getBindConfig() == invSendVoicePlayed) {
                 AyuState.setAllowReadPacket(false, -1);
             }
             if (checkBox.getBindConfig() == sendOfflinePacketAfterOnlineItem && currentViewingAccount >= 0) {
@@ -529,7 +601,8 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
 
         if (lockedItem != null) {
             boolean currentLocked = lockedItem.Bool();
-            if (!currentLocked && currentSettings.getLockedCount() >= 4) {
+            // at least one option must stay free to change, or the master switch would do nothing
+            if (!currentLocked && currentSettings.getLockedCount() >= ghostModeCheckBoxRows.size() - 1) {
                 AndroidUtilities.shakeViewSpring(view, -4);
                 return true;
             }
@@ -619,6 +692,12 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
                 textCheckCell.setTextAndCheck(getString(R.string.SuggestGhostModeBeforeViewingStory), currentSettings.suggestGhostModeBeforeViewingStory, cellGroup.needSetDivider(row));
             } else if (row == suggestGhostBeforeStoryNoticeRow) {
                 bindInfoCell((TextInfoPrivacyCell) holder.itemView, getString(R.string.SuggestGhostModeBeforeViewingStoryDescription));
+            } else if (row == ghostOverridesHintRow) {
+                bindInfoCell((TextInfoPrivacyCell) holder.itemView, getString(R.string.GhostOverridesHint));
+            } else if (row == ghostScopeInfoRow) {
+                bindInfoCell((TextInfoPrivacyCell) holder.itemView, getString(R.string.GhostScopeInfo));
+            } else if (row == ghostLiveInfoRow) {
+                bindInfoCell((TextInfoPrivacyCell) holder.itemView, getString(R.string.GhostLiveInfo));
             }
         }
 

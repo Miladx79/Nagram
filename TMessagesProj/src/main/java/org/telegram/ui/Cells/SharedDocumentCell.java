@@ -314,6 +314,20 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         setWillNotDraw(!needDivider);
     }
 
+    public void inu_setPhoto(MessageObject messageObject, boolean divider) {
+        setDocument(messageObject, divider);
+        nameTextView.setText(LocaleController.getString(R.string.AttachPhoto));
+        TLRPC.PhotoSize full = FileLoader.getClosestPhotoSizeWithSize(messageObject.photoThumbs, AndroidUtilities.getPhotoSize());
+        TLRPC.PhotoSize big = FileLoader.getClosestPhotoSizeWithSize(messageObject.photoThumbs, 320);
+        TLRPC.PhotoSize small = FileLoader.getClosestPhotoSizeWithSize(messageObject.photoThumbs, 40);
+        Date date = new Date((long) messageObject.messageOwner.date * 1000);
+        dateTextView.setText(String.format("%s, %s", AndroidUtilities.formatFileSize(full == null ? 0 : full.size), LocaleController.formatString("formatDateAtTime", R.string.formatDateAtTime, LocaleController.getInstance().getFormatterYear().format(date), LocaleController.getInstance().getFormatterDay().format(date))));
+        placeholderImageView.setVisibility(INVISIBLE);
+        extTextView.setVisibility(INVISIBLE);
+        thumbImageView.setVisibility(VISIBLE);
+        thumbImageView.setImage(ImageLocation.getForObject(big, messageObject.photoThumbsObject), "40_40", ImageLocation.getForObject(small, messageObject.photoThumbsObject), "40_40_b", null, 0, 1, messageObject);
+    }
+
     public void setPhotoEntry(MediaController.PhotoEntry entry) {
         String path;
         if (entry.thumbPath != null) {

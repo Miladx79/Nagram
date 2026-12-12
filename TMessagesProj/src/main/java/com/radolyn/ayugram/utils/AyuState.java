@@ -52,6 +52,18 @@ public class AyuState {
         return request != null && forcedReads.remove(request);
     }
 
+    /** Let exactly this read request through ghost mode (entinyGram GhostHelper.allowedRequests). */
+    public static void allowRead(Object request) {
+        if (request != null) {
+            forcedReads.add(request);
+        }
+    }
+
+    /** The one-shot "allow the next read" counter alone, without the account's global read setting. */
+    public static boolean consumeAllowReadPacket() {
+        return allowReadPacket.process();
+    }
+
     public static boolean getAllowReadPacket() {
         return com.radolyn.ayugram.AyuGhostConfig.cur().sendReadMessagePackets || allowReadPacket.process();
     }

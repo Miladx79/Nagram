@@ -953,6 +953,10 @@ public class ConnectionsManager extends BaseController {
             getInstance(currentAccount).connectionState = state;
             FeedReports.connectionChanged(currentAccount, state); // reads in flight at a drop (O7)
             AccountInstance.getInstance(currentAccount).getNotificationCenter().postNotificationName(NotificationCenter.didUpdateConnectionState);
+            // ghost mode (entinyGram): re-assert offline on reconnect, a new connection can make the account look online
+            if (state == ConnectionStateConnected) {
+                com.radolyn.ayugram.utils.AyuGhostExtras.syncPresence(currentAccount);
+            }
         });
     }
 

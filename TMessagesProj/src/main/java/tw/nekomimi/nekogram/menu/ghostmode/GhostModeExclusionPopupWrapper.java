@@ -2,25 +2,35 @@ package tw.nekomimi.nekogram.menu.ghostmode;
 
 import static org.telegram.messenger.LocaleController.getString;
 
+import com.radolyn.ayugram.utils.AyuGhostExtras;
 import com.radolyn.ayugram.utils.AyuGhostPreferences;
 
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
 import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.PopupSwipeBackLayout;
 
 import xyz.nextalone.nagram.helper.GhostExtrasHelper;
 
+/**
+ * Per-chat ghost mode overrides in the profile ⋮ menu: read receipts and typing (Default / Always hide /
+ * Never hide, as in entinyGram's per-chat overrides; "Never hide" is the old "exclude" switch), the Live
+ * override for groups and channels, and "Mark as read" while reads are hidden in the chat.
+ */
 public class GhostModeExclusionPopupWrapper {
 
+    private static final int[] STATES = {AyuGhostPreferences.OVERRIDE_DEFAULT, AyuGhostPreferences.OVERRIDE_ALWAYS, AyuGhostPreferences.OVERRIDE_NEVER};
+
     private final long chatId;
-    private final ActionBarMenuSubItem defaultItem;
-    private final ActionBarMenuSubItem readExclusionItem;
-    private final ActionBarMenuSubItem typingExclusionItem;
+    private final ActionBarMenuSubItem[] readItems = new ActionBarMenuSubItem[3];
+    private final ActionBarMenuSubItem[] typingItems = new ActionBarMenuSubItem[3];
     // per-chat "Live" exception for anonymous video chat / live stream viewing
     private final ActionBarMenuSubItem[] liveItems = new ActionBarMenuSubItem[3];
     public ActionBarPopupWindow.ActionBarPopupWindowLayout windowLayout;
@@ -29,11 +39,17 @@ public class GhostModeExclusionPopupWrapper {
         this(fragment, swipeBackLayout, chatId, resourcesProvider, false, false);
     }
 
-    /**
-     * @param withLive  add the Live exception rows (group / channel chats)
-     * @param liveOnly  only the Live rows (channels, where read/typing exceptions are not offered)
-     */
     public GhostModeExclusionPopupWrapper(BaseFragment fragment, PopupSwipeBackLayout swipeBackLayout, long chatId, Theme.ResourcesProvider resourcesProvider, boolean withLive, boolean liveOnly) {
+        this(fragment, swipeBackLayout, chatId, 0, resourcesProvider, withLive, liveOnly);
+    }
+
+    /**
+     * @param chatId    the key the overrides are stored under (user id, chat id, or secret chat id)
+     * @param dialogId  the chat itself, for "Mark as read" (0 = no such row)
+     * @param withLive  add the Live override rows (group / channel chats)
+     * @param liveOnly  only the Live rows
+     */
+    public GhostModeExclusionPopupWrapper(BaseFragment fragment, PopupSwipeBackLayout swipeBackLayout, long chatId, long dialogId, Theme.ResourcesProvider resourcesProvider, boolean withLive, boolean liveOnly) {
         var context = fragment.getParentActivity();
         windowLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(context, 0, resourcesProvider, ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
         windowLayout.setFitItems(true);
@@ -42,82 +58,82 @@ public class GhostModeExclusionPopupWrapper {
         if (swipeBackLayout != null) {
             var backItem = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_arrow_back, getString(R.string.Back), false, resourcesProvider);
             backItem.setOnClickListener(view -> swipeBackLayout.closeForeground());
-            windowLayout.addView(new ActionBarPopupWindow.GapView(windowLayout.getContext(), resourcesProvider), org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 8));
+            addGap(resourcesProvider);
         }
 
-        if (liveOnly) {
-            defaultItem = null;
-            readExclusionItem = null;
-            typingExclusionItem = null;
-            addLiveItems(resourcesProvider, chatId, false);
-            return;
+        if (!liveOnly) {
+            for (int i = 0; i < STATES.length; i++) {
+                final int state = STATES[i];
+                ActionBarMenuSubItem item = ActionBarMenuItem.addItem(windowLayout, 0, LocaleController.formatString(R.string.GhostOverrideRead, AyuGhostExtras.overrideLabel(state)), true, resourcesProvider);
+                item.setOnClickListener(view -> {
+                    AyuGhostPreferences.setReadOverride(chatId, state);
+                    updateItems();
+                });
+                readItems[i] = item;
+            }
+            addGap(resourcesProvider);
+            for (int i = 0; i < STATES.length; i++) {
+                final int state = STATES[i];
+                ActionBarMenuSubItem item = ActionBarMenuItem.addItem(windowLayout, 0, LocaleController.formatString(R.string.GhostOverrideTyping, AyuGhostExtras.overrideLabel(state)), true, resourcesProvider);
+                item.setOnClickListener(view -> {
+                    AyuGhostPreferences.setTypingOverride(chatId, state);
+                    updateItems();
+                });
+                typingItems[i] = item;
+            }
         }
-
-        defaultItem = ActionBarMenuItem.addItem(windowLayout, 0, getString(R.string.Default), true, resourcesProvider);
-        defaultItem.setChecked(!AyuGhostPreferences.getGhostModeTypingExclusion(chatId) && !AyuGhostPreferences.getGhostModeReadExclusion(chatId));
-        defaultItem.setOnClickListener(view -> {
-            AyuGhostPreferences.setGhostModeTypingExclusion(chatId, false);
-            AyuGhostPreferences.setGhostModeReadExclusion(chatId, false);
-            updateItems();
-        });
-
-        readExclusionItem = ActionBarMenuItem.addItem(windowLayout, 0, getString(R.string.GhostModeExcludeRead), true, resourcesProvider);
-        readExclusionItem.setChecked(AyuGhostPreferences.getGhostModeReadExclusion(chatId));
-        readExclusionItem.setOnClickListener(view -> {
-            AyuGhostPreferences.setGhostModeReadExclusion(chatId, !AyuGhostPreferences.getGhostModeReadExclusion(chatId));
-            updateItems();
-        });
-
-        typingExclusionItem = ActionBarMenuItem.addItem(windowLayout, 0, getString(R.string.GhostModeExcludeTyping), true, resourcesProvider);
-        typingExclusionItem.setChecked(AyuGhostPreferences.getGhostModeTypingExclusion(chatId));
-        typingExclusionItem.setOnClickListener(view -> {
-            AyuGhostPreferences.setGhostModeTypingExclusion(chatId, !AyuGhostPreferences.getGhostModeTypingExclusion(chatId));
-            updateItems();
-        });
 
         if (withLive) {
-            addLiveItems(resourcesProvider, chatId, true);
-        }
-    }
-
-    private void addLiveItems(Theme.ResourcesProvider resourcesProvider, long chatId, boolean gap) {
-        if (gap) {
-            windowLayout.addView(new ActionBarPopupWindow.GapView(windowLayout.getContext(), resourcesProvider), org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 8));
-        }
-        final int[] states = {GhostExtrasHelper.OVERRIDE_DEFAULT, GhostExtrasHelper.OVERRIDE_ALWAYS, GhostExtrasHelper.OVERRIDE_NEVER};
-        for (int i = 0; i < states.length; i++) {
-            final int state = states[i];
-            ActionBarMenuSubItem item = ActionBarMenuItem.addItem(windowLayout, 0, LocaleController.formatString(R.string.GhostOverrideLive, GhostExtrasHelper.overrideLabel(state)), true, resourcesProvider);
-            item.setOnClickListener(view -> {
-                GhostExtrasHelper.setLiveOverride(chatId, state);
-                updateItems();
-            });
-            liveItems[i] = item;
-        }
-        updateLiveItems();
-    }
-
-    private void updateLiveItems() {
-        int current = GhostExtrasHelper.getLiveOverride(chatId);
-        final int[] states = {GhostExtrasHelper.OVERRIDE_DEFAULT, GhostExtrasHelper.OVERRIDE_ALWAYS, GhostExtrasHelper.OVERRIDE_NEVER};
-        for (int i = 0; i < liveItems.length; i++) {
-            if (liveItems[i] != null) {
-                liveItems[i].setChecked(states[i] == current);
+            if (!liveOnly) {
+                addGap(resourcesProvider);
             }
+            for (int i = 0; i < STATES.length; i++) {
+                final int state = STATES[i];
+                ActionBarMenuSubItem item = ActionBarMenuItem.addItem(windowLayout, 0, LocaleController.formatString(R.string.GhostOverrideLive, GhostExtrasHelper.overrideLabel(state)), true, resourcesProvider);
+                item.setOnClickListener(view -> {
+                    GhostExtrasHelper.setLiveOverride(chatId, state);
+                    updateItems();
+                });
+                liveItems[i] = item;
+            }
+        }
+
+        if (dialogId != 0 && !DialogObject.isEncryptedDialog(dialogId)) {
+            final int account = fragment.getCurrentAccount();
+            if (AyuGhostExtras.isReadHidden(account, dialogId)) {
+                addGap(resourcesProvider);
+                ActionBarMenuSubItem markRead = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_markread, getString(R.string.GhostMarkChatAsRead), false, resourcesProvider);
+                markRead.setOnClickListener(view -> {
+                    AyuGhostExtras.markDialogAsRead(account, dialogId);
+                    BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check, getString(R.string.GhostMarkChatAsReadDone)).show();
+                    if (swipeBackLayout != null) {
+                        swipeBackLayout.closeForeground();
+                    }
+                });
+            }
+        }
+        updateChecks();
+    }
+
+    private void addGap(Theme.ResourcesProvider resourcesProvider) {
+        windowLayout.addView(new ActionBarPopupWindow.GapView(windowLayout.getContext(), resourcesProvider), org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 8));
+    }
+
+    private void updateChecks() {
+        int read = AyuGhostPreferences.getReadOverride(chatId);
+        int typing = AyuGhostPreferences.getTypingOverride(chatId);
+        int live = GhostExtrasHelper.getLiveOverride(chatId);
+        for (int i = 0; i < STATES.length; i++) {
+            if (readItems[i] != null) readItems[i].setChecked(STATES[i] == read);
+            if (typingItems[i] != null) typingItems[i].setChecked(STATES[i] == typing);
+            if (liveItems[i] != null) liveItems[i].setChecked(STATES[i] == live);
         }
     }
 
     public void updateItems() {
-        boolean readExcluded = AyuGhostPreferences.getGhostModeReadExclusion(chatId);
-        boolean typingExcluded = AyuGhostPreferences.getGhostModeTypingExclusion(chatId);
-
-        if (defaultItem != null) {
-            defaultItem.setChecked(!typingExcluded && !readExcluded);
-            readExclusionItem.setChecked(readExcluded);
-            typingExclusionItem.setChecked(typingExcluded);
-        }
-        updateLiveItems();
-        // chat list ghost marks follow the per-chat exceptions
-        GhostExtrasHelper.notifyGhostChanged();
+        updateChecks();
+        com.radolyn.ayugram.utils.AyuState.setAllowReadPacket(false, -1);
+        // chat list / header ghost marks follow the per-chat overrides
+        AyuGhostExtras.notifyGhostChanged(UserConfig.selectedAccount);
     }
 }

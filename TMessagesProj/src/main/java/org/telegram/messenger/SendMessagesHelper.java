@@ -2093,6 +2093,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (document == null) {
             return;
         }
+        // entinyGram: send GIFs as video in chats that ban GIFs/stickers but allow videos
+        if (xyz.nextalone.nagram.helper.GifBypassHelper.shouldBypass(currentAccount, peer, document)) {
+            if (xyz.nextalone.nagram.helper.GifBypassHelper.sendAsVideo(getAccountInstance(), document, peer, caption, replyToMsg, replyToTopMsg, storyItem, quote, notify, scheduleDate, scheduleRepeatPeriod, sendMessageChatArguments, stars, monoForumPeerId, suggestionParams)) {
+                return;
+            }
+        }
         if (DialogObject.isEncryptedDialog(peer)) {
             int encryptedId = DialogObject.getEncryptedChatId(peer);
             TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(encryptedId);
@@ -2262,7 +2268,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     ) {
         // Ghost Mode (Nagram XF) "Schedule Messages": forwards go out as scheduled (~12s) so we never look online
         int effectiveScheduleDate = scheduleDate;
-        if (effectiveScheduleDate == 0 && !DialogObject.isEncryptedDialog(peer) && com.radolyn.ayugram.AyuGhostConfig.isUseScheduledMessages(currentAccount)) {
+        // entinyGram guards: not for bots, Saved Messages, chats ghost mode does not cover, paid or suggested posts, repeats
+        if (effectiveScheduleDate == 0 && !DialogObject.isEncryptedDialog(peer) && com.radolyn.ayugram.AyuGhostConfig.isUseScheduledMessages(currentAccount)
+                && com.radolyn.ayugram.utils.AyuGhostExtras.canAutoScheduleForward(currentAccount, peer, scheduleRepeatPeriod, payStars, monoForumPeerId, suggestionParams)) {
             effectiveScheduleDate = getConnectionsManager().getCurrentTime() + 12;
             com.radolyn.ayugram.utils.AyuState.setAutomaticallyScheduled(true, 1);
         }
@@ -4117,11 +4125,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             req.big = true;
         }
         // --- Ghost Mode: reacting counts as "reading" when read-after-send is on ---
-        if (req.msg_id != 0 && com.radolyn.ayugram.AyuGhostConfig.forAccount(currentAccount).markReadAfterSend && !com.radolyn.ayugram.AyuGhostConfig.forAccount(currentAccount).sendReadMessagePackets) {
-            if (!com.radolyn.ayugram.utils.AyuGhostPreferences.getGhostModeReadExclusion(com.radolyn.ayugram.utils.AyuGhostUtils.getDialogId(req.peer))
-                    && xyz.nextalone.nagram.helper.GhostExtrasHelper.isInGlobalScope(currentAccount, com.radolyn.ayugram.utils.AyuGhostUtils.getDialogId(req.peer))) {
-                com.radolyn.ayugram.utils.AyuGhostUtils.markReadOnServer(req.msg_id, req.peer, false);
-            }
+        if (req.msg_id != 0 && req.peer != null && com.radolyn.ayugram.AyuGhostConfig.forAccount(currentAccount).markReadAfterSend
+                && com.radolyn.ayugram.utils.AyuGhostExtras.isReadHidden(currentAccount, com.radolyn.ayugram.utils.AyuGhostUtils.getDialogId(req.peer))) {
+            com.radolyn.ayugram.utils.AyuGhostUtils.markReadOnServer(currentAccount, req.msg_id, req.peer, false);
         }
         // --- Ghost Mode ---
         getConnectionsManager().sendRequest(req, (response, error) -> {
@@ -4560,8 +4566,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         HashMap<String, String> params = sendMessageParams.params;
         boolean notify = sendMessageParams.notify;
         // Ghost Mode (Nagram XF) "Schedule Messages": outgoing messages go out as scheduled (~12s+) so we never look online
+        // entinyGram guards: not for bots, Saved Messages, chats ghost mode does not cover, paid messages, invoices, games, stories
         if (sendMessageParams.scheduleDate == 0 && retryMessageObject == null && sendMessageParams.quick_reply_shortcut == null
-                && !DialogObject.isEncryptedDialog(peer) && com.radolyn.ayugram.AyuGhostConfig.isUseScheduledMessages(currentAccount)) {
+                && !DialogObject.isEncryptedDialog(peer) && com.radolyn.ayugram.AyuGhostConfig.isUseScheduledMessages(currentAccount)
+                && com.radolyn.ayugram.utils.AyuGhostExtras.canAutoSchedule(currentAccount, sendMessageParams)) {
             sendMessageParams.scheduleDate = getConnectionsManager().getCurrentTime() + com.radolyn.ayugram.proprietary.AyuMessageUtils.getScheduleTime(photo, document);
             com.radolyn.ayugram.utils.AyuState.setAutomaticallyScheduled(true, 1);
         }
@@ -7877,6 +7885,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     protected void performSendMessageRequestMulti(final TLObject request, final ArrayList<MessageObject> msgObjs, final ArrayList<String> originalPaths, final ArrayList<Object> parentObjects, DelayedMessage delayedMessage, boolean scheduled) {
+        com.radolyn.ayugram.utils.AyuGhostExtras.keepScheduledAhead(currentAccount, request, scheduled);
         for (int a = 0, size = msgObjs.size(); a < size; a++) {
             putToSendingMessages(msgObjs.get(a).messageOwner, scheduled);
         }
@@ -8216,6 +8225,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     protected void performSendMessageRequest(final TLObject req, final MessageObject msgObj, final String originalPath, DelayedMessage parentMessage, boolean check, DelayedMessage delayedMessage, Object parentObject, HashMap<String, String> params, boolean scheduled) {
+        com.radolyn.ayugram.utils.AyuGhostExtras.keepScheduledAhead(currentAccount, req, scheduled);
         if (req instanceof TLRPC.TL_messages_addPollAnswer) {
             TLRPC.TL_messages_addPollAnswer r = (TLRPC.TL_messages_addPollAnswer) req;
             if (r.answer.input_media instanceof TLRPC.TL_inputMediaUploadedDocument || r.answer.input_media instanceof TLRPC.TL_inputMediaUploadedPhoto) {

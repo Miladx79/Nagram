@@ -141,6 +141,15 @@ public abstract class AyuGhostConfig {
         return getGhostModeSettingsForAccount(account).sendUploadProgress;
     }
 
+    // entinyGram ghost mode: voice/video "played" marks and channel post views as their own options
+    public static boolean isSendVoicePlayed(int account) {
+        return getGhostModeSettingsForAccount(account).sendVoicePlayed;
+    }
+
+    public static boolean isSendPostViews(int account) {
+        return getGhostModeSettingsForAccount(account).sendPostViews;
+    }
+
     public static boolean isSendOfflinePacketAfterOnline(int account) {
         return getGhostModeSettingsForAccount(account).sendOfflinePacketAfterOnline;
     }
@@ -317,6 +326,11 @@ public abstract class AyuGhostConfig {
             global.markReadAfterSend = nekoPrefs.getBoolean("markReadAfterSend", true);
             global.useScheduledMessages = nekoPrefs.getBoolean("useScheduledMessages", false);
             global.suggestGhostModeBeforeViewingStory = nekoPrefs.getBoolean("suggestGhostModeBeforeViewingStory", true);
+            // played marks and post views used to follow "don't read messages"
+            global.sendVoicePlayed = global.sendReadMessagePackets;
+            global.sendVoicePlayedLocked = global.sendReadMessagePacketsLocked;
+            global.sendPostViews = global.sendReadMessagePackets;
+            global.sendPostViewsLocked = global.sendReadMessagePacketsLocked;
             global.save();
             FileLog.d("AyuGhostConfig: migrated settings from nkmrcfg");
         } catch (Exception e) {
@@ -353,6 +367,12 @@ public abstract class AyuGhostConfig {
         public boolean sendUploadProgressLocked;
         public boolean sendOfflinePacketAfterOnline;
         public boolean sendOfflinePacketAfterOnlineLocked;
+        // entinyGram ghost mode: "Do not mark voice and video messages as played" and "Do not send post views".
+        // Until this update both followed "don't read messages", so their stored default is that value.
+        public boolean sendVoicePlayed;
+        public boolean sendVoicePlayedLocked;
+        public boolean sendPostViews;
+        public boolean sendPostViewsLocked;
         public boolean markReadAfterSend;
         public boolean useScheduledMessages;
         public boolean suggestGhostModeBeforeViewingStory;
@@ -372,6 +392,10 @@ public abstract class AyuGhostConfig {
             sendUploadProgressLocked = preferences.getBoolean("sendUploadProgressLocked" + s, false);
             sendOfflinePacketAfterOnline = preferences.getBoolean("sendOfflinePacketAfterOnline" + s, false);
             sendOfflinePacketAfterOnlineLocked = preferences.getBoolean("sendOfflinePacketAfterOnlineLocked" + s, false);
+            sendVoicePlayed = preferences.getBoolean("sendVoicePlayed" + s, sendReadMessagePackets);
+            sendVoicePlayedLocked = preferences.getBoolean("sendVoicePlayedLocked" + s, sendReadMessagePacketsLocked);
+            sendPostViews = preferences.getBoolean("sendPostViews" + s, sendReadMessagePackets);
+            sendPostViewsLocked = preferences.getBoolean("sendPostViewsLocked" + s, sendReadMessagePacketsLocked);
             markReadAfterSend = preferences.getBoolean("markReadAfterSend" + s, true);
             useScheduledMessages = preferences.getBoolean("useScheduledMessages" + s, false);
             suggestGhostModeBeforeViewingStory = preferences.getBoolean(KEY_SUGGEST_GHOST_BEFORE_STORY + s, true);
@@ -394,6 +418,10 @@ public abstract class AyuGhostConfig {
             editor.putBoolean("sendUploadProgressLocked" + s, sendUploadProgressLocked).apply();
             editor.putBoolean("sendOfflinePacketAfterOnline" + s, sendOfflinePacketAfterOnline).apply();
             editor.putBoolean("sendOfflinePacketAfterOnlineLocked" + s, sendOfflinePacketAfterOnlineLocked).apply();
+            editor.putBoolean("sendVoicePlayed" + s, sendVoicePlayed).apply();
+            editor.putBoolean("sendVoicePlayedLocked" + s, sendVoicePlayedLocked).apply();
+            editor.putBoolean("sendPostViews" + s, sendPostViews).apply();
+            editor.putBoolean("sendPostViewsLocked" + s, sendPostViewsLocked).apply();
             editor.putBoolean("markReadAfterSend" + s, markReadAfterSend).apply();
             editor.putBoolean("useScheduledMessages" + s, useScheduledMessages).apply();
             editor.putBoolean(KEY_SUGGEST_GHOST_BEFORE_STORY + s, suggestGhostModeBeforeViewingStory).apply();
@@ -402,6 +430,8 @@ public abstract class AyuGhostConfig {
 
         public boolean isGhostModeActive() {
             if (sendReadMessagePackets && !sendReadMessagePacketsLocked) return false;
+            if (sendVoicePlayed && !sendVoicePlayedLocked) return false;
+            if (sendPostViews && !sendPostViewsLocked) return false;
             if (sendReadStoryPackets && !sendReadStoryPacketsLocked) return false;
             if (sendOnlinePackets && !sendOnlinePacketsLocked) return false;
             if (!sendUploadProgress || sendUploadProgressLocked) {
@@ -412,6 +442,8 @@ public abstract class AyuGhostConfig {
 
         public void setGhostMode(boolean enabled) {
             if (!sendReadMessagePacketsLocked) sendReadMessagePackets = !enabled;
+            if (!sendVoicePlayedLocked) sendVoicePlayed = !enabled;
+            if (!sendPostViewsLocked) sendPostViews = !enabled;
             if (!sendReadStoryPacketsLocked) sendReadStoryPackets = !enabled;
             if (!sendOnlinePacketsLocked) sendOnlinePackets = !enabled;
             if (!sendUploadProgressLocked) sendUploadProgress = !enabled;
@@ -422,6 +454,8 @@ public abstract class AyuGhostConfig {
         public int getSelectedCount() {
             int c = 0;
             if (!sendReadMessagePackets) c++;
+            if (!sendVoicePlayed) c++;
+            if (!sendPostViews) c++;
             if (!sendReadStoryPackets) c++;
             if (!sendOnlinePackets) c++;
             if (!sendUploadProgress) c++;
@@ -432,6 +466,8 @@ public abstract class AyuGhostConfig {
         public int getLockedCount() {
             int c = 0;
             if (sendReadMessagePacketsLocked) c++;
+            if (sendVoicePlayedLocked) c++;
+            if (sendPostViewsLocked) c++;
             if (sendReadStoryPacketsLocked) c++;
             if (sendOnlinePacketsLocked) c++;
             if (sendUploadProgressLocked) c++;

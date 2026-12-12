@@ -3480,7 +3480,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             hasUnmutedCommunityDialogs = unreadCounts.hasUnmutedUnreadDialogs;
                         } else {
                             unreadCount = dialog.unread_count;
-                            mentionCount = dialog.unread_mentions_count;
+                            mentionCount = com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(currentAccount, dialog);
                             reactionMentionCount = dialog.unread_reactions_count;
                             pollVotesMentionCount = dialog.unread_poll_votes_count;
                         }
@@ -3515,7 +3515,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             if (forumTopic != null) {
                 unreadCount = forumTopic.unread_count;
-                mentionCount = forumTopic.unread_mentions_count;
+                mentionCount = com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(currentAccount, forumTopic);
                 reactionMentionCount = forumTopic.unread_reactions_count;
                 pollVotesMentionCount = forumTopic.unread_poll_votes_count;
             }
@@ -3658,7 +3658,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                             hasUnmutedCommunityDialogs = unreadCounts.hasUnmutedUnreadDialogs;
                         } else if (dialog != null) {
                             newCount = dialog.unread_count;
-                            newMentionCount = dialog.unread_mentions_count;
+                            newMentionCount = com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(currentAccount, dialog);
                             newReactionCout = dialog.unread_reactions_count;
                             newPollVotesCount = dialog.unread_poll_votes_count;
                         } else {
@@ -6590,7 +6590,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             Integer printingType = null;
             long readHash = dialog.read_inbox_max_id + ((long) dialog.read_outbox_max_id << 8) + ((long) (dialog.unread_count + (dialog.unread_mark ? -1 : 0)) << 16) +
                     (dialog.unread_reactions_count > 0 ? (1 << 18) : 0) +
-                    (dialog.unread_mentions_count > 0 ? (1 << 19) : 0) +
+                    (com.radolyn.ayugram.utils.AyuGhostExtras.effectiveMentions(currentAccount, dialog) > 0 ? (1 << 19) : 0) +
                     (dialog.unread_poll_votes_count > 0 ? (1 << 21) : 0);
 
             if (isForumCell()) {

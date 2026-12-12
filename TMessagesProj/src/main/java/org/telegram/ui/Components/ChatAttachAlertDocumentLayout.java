@@ -155,6 +155,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
     private HashMap<String, ListItem> selectedFiles = new HashMap<>();
     public ArrayList<String> selectedFilesOrder = new ArrayList<>();
     private HashMap<FilteredSearchView.MessageHashId, MessageObject> selectedMessages = new HashMap<>();
+    private xyz.nextalone.nagram.helper.SavedMessagesPicker.Adapter inu_savedAdapter;
     private boolean scrolling;
     private int maxSelectedFiles = -1;
     private boolean canSelectOnlyImageFiles;
@@ -436,6 +437,11 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         });
 
         listView.setOnItemClickListener((view, position) -> {
+            if (inu_savedAdapter != null && listView.getAdapter() == inu_savedAdapter) {
+                if (position == 0) inu_closeSaved();
+                else onItemClick(view, inu_savedAdapter.getItem(position));
+                return;
+            }
             Object object;
             if (listView.getAdapter() == listAdapter) {
                 object = listAdapter.getItem(position);
@@ -496,6 +502,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
                         fragment.setMaxSelectedPhotos(maxSelectedFiles, false);
                         parentAlert.presentFragment(fragment);
                         parentAlert.dismiss(true);
+                    } else if (item.icon == R.drawable.msg_saved) {
+                        inu_openSaved();
                     } else if (item.icon == R.drawable.files_music) {
                         if (delegate != null) {
                             delegate.startMusicSelectActivity();
@@ -543,6 +551,9 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         });
 
         listView.setOnItemLongClickListener((view, position) -> {
+            if (inu_savedAdapter != null && listView.getAdapter() == inu_savedAdapter) {
+                return onItemClick(view, inu_savedAdapter.getItem(position));
+            }
             Object object;
             if (listView.getAdapter() == listAdapter) {
                 object = listAdapter.getItem(position);
@@ -822,14 +833,16 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             fmessages.add(selectedMessages.get(hashId));
         }
         final ArrayList<String> files = new ArrayList<>(selectedFilesOrder);
+        final boolean inu_saved = fmessages.stream().anyMatch(message ->
+                xyz.nextalone.nagram.helper.SavedMessagesPicker.isOwnSaved(parentAlert.currentAccount, message));
 
         final CharSequence[] message = new CharSequence[]{ parentAlert.getCommentView().getText() };
         final ArrayList<TLRPC.MessageEntity> captionEntities = MediaDataController.getInstance(parentAlert.currentAccount).getEntities(message, true);
         final String caption = message[0].toString();
 
-        return AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), (!TextUtils.isEmpty(caption) ? 1 : 0) + files.size() + parentAlert.getAdditionalMessagesCount(), payStars -> {
+        return AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), (!TextUtils.isEmpty(caption) ? 1 : 0) + files.size() + (inu_saved ? fmessages.size() : 0) + parentAlert.getAdditionalMessagesCount(), payStars -> {
             sendPressed = true;
-            delegate.didSelectFiles(files, caption, captionEntities, fmessages, notify, scheduleDate, 0, effectId, invertMedia, payStars);
+            delegate.didSelectFiles(files, caption, captionEntities, fmessages, notify, scheduleDate, inu_saved ? scheduleRepeatPeriod : 0, effectId, invertMedia, payStars);
             parentAlert.dismiss(true);
         });
     }
@@ -1148,6 +1161,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         searchAdapter.currentSearchFilters.clear();
         selectedFilesOrder.clear();
         listAdapter.history.clear();
+        if (inu_savedAdapter != null && listView.getAdapter() == inu_savedAdapter) listView.setAdapter(listAdapter);
         listRoots();
         updateSearchButton();
         updateEmptyView();
@@ -1186,6 +1200,8 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         boolean visible;
         if (listView.getAdapter() == searchAdapter) {
             visible = searchAdapter.searchResult.isEmpty() && searchAdapter.sections.isEmpty();
+        } else if (inu_savedAdapter != null && listView.getAdapter() == inu_savedAdapter) {
+            visible = false;
         } else {
             visible = listAdapter.getItemCount() == 1;
         }
@@ -1212,7 +1228,39 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         return top;
     }
 
+    private boolean inu_canPickSaved() {
+        return xyz.nextalone.nagram.NaConfig.INSTANCE.getAttachSavedMessages().Bool() && parentAlert != null && parentAlert.baseFragment instanceof ChatActivity
+                && !isSoundPicker && !isEmojiPicker && !allowMusic && !canSelectOnlyImageFiles && !parentAlert.isPollAttach && maxSelectedFiles < 0 && parentAlert.getEditingMessageObject() == null;
+    }
+
+    private void inu_openSaved() {
+        if (inu_savedAdapter == null) {
+            inu_savedAdapter = new xyz.nextalone.nagram.helper.SavedMessagesPicker.Adapter(getContext(), resourcesProvider, parentAlert.currentAccount,
+                    message -> selectedMessages.containsKey(new FilteredSearchView.MessageHashId(message.getId(), message.getDialogId())));
+        }
+        listView.setAdapter(inu_savedAdapter);
+        inu_savedAdapter.open();
+        setHeaderTitle(LocaleController.getString(R.string.SavedMessages));
+        searchItem.setVisibility(GONE);
+        sortItem.setVisibility(GONE);
+        emptyView.setVisibility(GONE);
+        layoutManager.scrollToPositionWithOffset(0, 0);
+    }
+
+    private void inu_closeSaved() {
+        listView.setAdapter(listAdapter);
+        setHeaderTitle(LocaleController.getString(R.string.SelectFile));
+        sortItem.setVisibility(headerOwned ? VISIBLE : GONE);
+        updateSearchButton();
+        updateEmptyView();
+        layoutManager.scrollToPositionWithOffset(0, 0);
+    }
+
     private boolean canClosePicker() {
+        if (inu_savedAdapter != null && listView.getAdapter() == inu_savedAdapter) {
+            inu_closeSaved();
+            return false;
+        }
         if (listAdapter.history.size() > 0) {
             prepareAnimation();
             HistoryEntry he = listAdapter.history.remove(listAdapter.history.size() - 1);
@@ -1465,6 +1513,14 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
             fs.title = LocaleController.getString(R.string.AttachMusic);
             fs.subtitle = LocaleController.getString(R.string.MusicInfo);
             fs.icon = R.drawable.files_music;
+            fs.file = null;
+            listAdapter.items.add(fs);
+        }
+        if (inu_canPickSaved()) {
+            fs = new ListItem();
+            fs.title = LocaleController.getString(R.string.SavedMessages);
+            fs.subtitle = LocaleController.getString(R.string.AttachSavedMessagesInfo);
+            fs.icon = R.drawable.msg_saved;
             fs.file = null;
             listAdapter.items.add(fs);
         }

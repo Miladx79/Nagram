@@ -56,6 +56,10 @@ public class AyuGhostUtils {
     }
 
     public static void markReadOnServer(int messageId, TLRPC.InputPeer peer, boolean internal) {
+        markReadOnServer(UserConfig.selectedAccount, messageId, peer, internal);
+    }
+
+    public static void markReadOnServer(int account, int messageId, TLRPC.InputPeer peer, boolean internal) {
         TLObject req;
         if (peer instanceof TLRPC.TL_inputPeerChannel) {
             TLRPC.TL_channels_readHistory request = new TLRPC.TL_channels_readHistory();
@@ -70,15 +74,15 @@ public class AyuGhostUtils {
         }
 
         AyuState.setAllowReadPacket(true, 1);
-        getConnectionsManager().sendRequest(req, (response, error) -> {
+        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
             if (error == null) {
                 if (response instanceof TLRPC.TL_messages_affectedMessages res) {
-                    getMessagesController().processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
+                    MessagesController.getInstance(account).processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
                 }
                 if (internal) FileLog.d("GhostMode: Read-after-send request completed.");
                 // Go offline after sending
-                if (com.radolyn.ayugram.AyuGhostConfig.cur().sendOfflinePacketAfterOnline && !internal) {
-                    Utilities.globalQueue.postRunnable(() -> performStatusRequest(true), OFFLINE_DELAY_MS);
+                if (com.radolyn.ayugram.AyuGhostConfig.forAccount(account).sendOfflinePacketAfterOnline && !internal) {
+                    Utilities.globalQueue.postRunnable(() -> performStatusRequest(account, true), OFFLINE_DELAY_MS);
                 }
             }
         });
@@ -190,53 +194,89 @@ public class AyuGhostUtils {
 
     public static InterceptResult interceptRequest(int account, TLObject object, RequestDelegate onCompleteOrig) {
         com.radolyn.ayugram.AyuGhostConfig.GhostModeSettings ghost = com.radolyn.ayugram.AyuGhostConfig.forAccount(account);
-        // Send without sound (Never / In ghost mode / Always): mark every outgoing message silent
-        if (com.radolyn.ayugram.AyuGhostConfig.isSendWithoutSound(account)) {
-            applySilent(object);
-        }
         Long dialogId = extractDialogId(object);
-        boolean readExcluded = dialogId != null && AyuGhostPreferences.getGhostModeReadExclusion(dialogId);
-        boolean typingExcluded = dialogId != null && AyuGhostPreferences.getGhostModeTypingExclusion(dialogId);
-        // global ghost mode applies only to the chosen chat types (private / groups / channels)
-        if (dialogId != null && !xyz.nextalone.nagram.helper.GhostExtrasHelper.isInGlobalScope(account, dialogId)) {
-            readExcluded = true;
-            typingExcluded = true;
+        // 0 = no chat known: the global settings decide (per-chat overrides and chat types need a chat)
+        long did = dialogId != null ? dialogId : 0L;
+
+        // Send without sound (Never / In ghost mode / Always): in ghost mode only for the chats it covers
+        if (isSilenceable(object) && AyuGhostExtras.shouldSendSilently(account, did)) {
+            applySilent(object);
         }
 
         // "speaking" in a video chat goes out as setTyping without send_as, so it would name the real account
-        if (object instanceof TLRPC.TL_messages_setTyping && dialogId != null
+        boolean speaking = object instanceof TLRPC.TL_messages_setTyping
+                && ((TLRPC.TL_messages_setTyping) object).action instanceof TLRPC.TL_speakingInGroupCallAction;
+        if (speaking && dialogId != null
                 && xyz.nextalone.nagram.helper.LiveGhostHelper.isSpeakingAction(account, object, dialogId)) {
             FileLog.d("GhostMode: Blocking speaking action in anonymous live.");
             return InterceptResult.Blocked(onCompleteOrig);
         }
 
-        // Block typing if disabled
-        if (!ghost.sendUploadProgress && (object instanceof TLRPC.TL_messages_setTyping || object instanceof TLRPC.TL_messages_setEncryptedTyping)) {
-            if (!typingExcluded) {
-                FileLog.d("GhostMode: Blocking typing status request.");
-                return InterceptResult.Blocked(onCompleteOrig);
-            }
+        // Block typing if hidden; the speaking indicator is not typing, it only follows anonymous live joins (above)
+        if (!speaking && (object instanceof TLRPC.TL_messages_setTyping || object instanceof TLRPC.TL_messages_setEncryptedTyping)
+                && AyuGhostExtras.isTypingHidden(account, did)) {
+            FileLog.d("GhostMode: Blocking typing status request.");
+            return InterceptResult.Blocked(onCompleteOrig);
         }
 
-        // Block read receipts if disabled
-        if (!ghost.sendReadMessagePackets && (isReadMessageRequest(object))) {
-            if (!AyuState.isForcedRead(object) && !AyuState.getAllowReadPacket() && !readExcluded) {
+        // Block read receipts if hidden (globally, or "Always hide" for this chat)
+        if (isReadMessageRequest(object) && AyuGhostExtras.isReadHidden(account, did)) {
+            if (!AyuState.isForcedRead(object) && !AyuState.consumeAllowReadPacket()) {
                 FileLog.d("GhostMode: Blocking read status request and sending fake response.");
                 sendFakeReadResponse(onCompleteOrig);
                 return InterceptResult.Blocked(onCompleteOrig);
             }
         }
-        if (!ghost.sendReadStoryPackets && isReadStoriesRequest(object)) {
-            if (!readExcluded) {
-                FileLog.d("GhostMode: Blocking story read request.");
+        // channel direct messages: reading them shows the channel that you read (no fake reply, the result is a Bool)
+        if (object instanceof TLRPC.TL_messages_readSavedHistory && AyuGhostExtras.isReadHidden(account, did)) {
+            if (!AyuState.isForcedRead(object) && !AyuState.consumeAllowReadPacket()) {
+                FileLog.d("GhostMode: Blocking saved history read request.");
                 return InterceptResult.Blocked(onCompleteOrig);
             }
         }
+        // Voice / video "played" marks (also one-time media and mention content reads)
+        if (isReadContentsRequest(object) && AyuGhostExtras.isVoiceHidden(account, did)) {
+            if (!AyuState.isForcedRead(object) && !AyuState.consumeAllowReadPacket()) {
+                FileLog.d("GhostMode: Blocking read contents request and sending fake response.");
+                sendFakeReadResponse(onCompleteOrig);
+                return InterceptResult.Blocked(onCompleteOrig);
+            }
+        }
+        // Channel post views: keep loading the counters, just don't count this view
+        if (object instanceof TLRPC.TL_messages_getMessagesViews && ((TLRPC.TL_messages_getMessagesViews) object).increment
+                && AyuGhostExtras.isPostViewHidden(account, did)) {
+            FileLog.d("GhostMode: Not counting post views.");
+            ((TLRPC.TL_messages_getMessagesViews) object).increment = false;
+        }
+        if (isReadStoriesRequest(object) && AyuGhostExtras.isStoryHidden(account, did)) {
+            FileLog.d("GhostMode: Blocking story read request.");
+            return InterceptResult.Blocked(onCompleteOrig);
+        }
 
         // Force offline if online status sending disabled
-        if (!ghost.sendOnlinePackets && object instanceof TL_account.updateStatus updateStatus) {
-            FileLog.d("GhostMode: Forcing offline status in updateStatus request.");
-            updateStatus.offline = true;
+        if (object instanceof TL_account.updateStatus updateStatus) {
+            if (!ghost.sendOnlinePackets) {
+                FileLog.d("GhostMode: Forcing offline status in updateStatus request.");
+                updateStatus.offline = true;
+            } else if (!updateStatus.offline && ghost.sendOfflinePacketAfterOnline) {
+                // "Go offline after going online": the periodic online status goes back offline shortly after
+                if (onCompleteOrig == null) {
+                    AyuGhostExtras.scheduleOffline(account);
+                    return InterceptResult.Proceed(null);
+                }
+                return InterceptResult.Proceed((response, error) -> {
+                    onCompleteOrig.run(response, error);
+                    if (error == null) AyuGhostExtras.scheduleOffline(account);
+                });
+            }
+        }
+        // entiny: optional ack that flips the caller's screen from "Waiting" to "Ringing", i.e. tells them this device is online
+        if (!ghost.sendOnlinePackets && object instanceof org.telegram.tgnet.tl.TL_phone.receivedCall) {
+            FileLog.d("GhostMode: Blocking receivedCall.");
+            if (onCompleteOrig != null) {
+                Utilities.stageQueue.postRunnable(() -> onCompleteOrig.run(null, null));
+            }
+            return InterceptResult.Blocked(onCompleteOrig);
         }
 
         // Handle Mark read after sending
@@ -249,39 +289,44 @@ public class AyuGhostUtils {
     }
 
     private static void handleReadAfterSend(int account, com.radolyn.ayugram.AyuGhostConfig.GhostModeSettings ghost, TLObject object) {
-        if (ghost.markReadAfterSend && !ghost.sendReadMessagePackets) {
-            TLRPC.InputPeer peer = extractPeerFromSendObject(object);
-
-            if (peer != null) {
-                var dialogId = AyuGhostUtils.getDialogId(peer);
-                if (AyuGhostPreferences.getGhostModeReadExclusion(dialogId)
-                        || !xyz.nextalone.nagram.helper.GhostExtrasHelper.isInGlobalScope(account, dialogId)) {
-                    return;
-                }
-                getMessagesStorage().getStorageQueue().postRunnable(() ->
-                    getMessagesStorage().getDialogMaxMessageId(dialogId, maxId ->
-                        markReadOnServer(maxId, peer, true)
-                    )
-                );
-            }
+        if (!ghost.markReadAfterSend) {
+            return;
         }
+        TLRPC.InputPeer peer = extractPeerForReadAfterSend(object);
+        if (peer == null) {
+            return;
+        }
+        long dialogId = AyuGhostUtils.getDialogId(peer);
+        if (!AyuGhostExtras.isReadHidden(account, dialogId)) {
+            return;
+        }
+        MessagesStorage storage = MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() ->
+                storage.getDialogMaxMessageId(dialogId, maxId ->
+                        markReadOnServer(account, maxId, peer, true)
+                )
+        );
     }
 
     private static RequestDelegate handleOfflineAfterSend(int account, com.radolyn.ayugram.AyuGhostConfig.GhostModeSettings ghost, TLObject object, RequestDelegate onCompleteOrig) {
-        if (ghost.sendOfflinePacketAfterOnline && isMessageSendRequest(object)) {
-            TLRPC.InputPeer peer = extractPeerFromSendObject(object);
-            if (peer != null && AyuGhostPreferences.getGhostModeTypingExclusion(getDialogId(peer))) {
+        if ((ghost.sendOfflinePacketAfterOnline || !ghost.sendOnlinePackets) && AyuGhostExtras.isActivityRequest(object)) {
+            Long dialogId = extractDialogId(object);
+            if (dialogId != null && AyuGhostPreferences.getTypingOverride(dialogId) == AyuGhostPreferences.OVERRIDE_NEVER) {
                 return onCompleteOrig;
+            }
+            if (onCompleteOrig == null) {
+                // no callback to wrap (a wrapper would hide the plain Updates handling and timestamp callbacks)
+                AyuGhostExtras.scheduleOffline(account);
+                return null;
             }
             FileLog.d("GhostMode: Wrapping callback for offline-after-send.");
 
             return (response, error) -> {
-                if (onCompleteOrig != null) {
-                    Utilities.stageQueue.postRunnable(() -> onCompleteOrig.run(response, error));
+                Utilities.stageQueue.postRunnable(() -> onCompleteOrig.run(response, error));
+                if (error == null) {
+                    FileLog.d("GhostMode: Scheduling delayed offline status update.");
+                    AyuGhostExtras.scheduleOffline(account);
                 }
-
-                FileLog.d("GhostMode: Scheduling delayed offline status update.");
-                Utilities.globalQueue.postRunnable(() -> performStatusRequest(account, true), OFFLINE_DELAY_MS);
             };
         }
         return onCompleteOrig;
@@ -314,6 +359,22 @@ public class AyuGhostUtils {
             return getDialogId(obj.channel);
         } else if (object instanceof TLRPC.TL_messages_getMessagesViews obj) {
             return getDialogId(obj.peer);
+        } else if (object instanceof TLRPC.TL_messages_readSavedHistory obj) {
+            if (obj.parent_peer != null) {
+                long parent = getDialogId(obj.parent_peer);
+                if (parent != 0) return parent;
+            }
+            return obj.peer != null ? getDialogId(obj.peer) : null;
+        } else if (object instanceof TLRPC.TL_messages_forwardMessages obj) {
+            return obj.to_peer != null ? getDialogId(obj.to_peer) : null;
+        } else if (object instanceof TLRPC.TL_messages_sendInlineBotResult obj) {
+            return obj.peer != null ? getDialogId(obj.peer) : null;
+        } else if (object instanceof TLRPC.TL_messages_sendReaction obj) {
+            return obj.peer != null ? getDialogId(obj.peer) : null;
+        } else if (object instanceof TLRPC.TL_messages_sendVote obj) {
+            return obj.peer != null ? getDialogId(obj.peer) : null;
+        } else if (object instanceof TLRPC.TL_messages_sendQuickReplyMessages obj) {
+            return obj.peer != null ? getDialogId(obj.peer) : null;
         } else if (object instanceof TLRPC.TL_messages_readMessageContents) {
             // private / basic group content reads carry no peer; the sender tags the chat
             return xyz.nextalone.nagram.helper.GhostExtrasHelper.getTaggedReadContentsDialog(object);
@@ -351,10 +412,33 @@ public class AyuGhostUtils {
         return object instanceof TLRPC.TL_messages_readHistory ||
                 object instanceof TLRPC.TL_messages_readEncryptedHistory ||
                 object instanceof TLRPC.TL_messages_readDiscussion ||
-                object instanceof TLRPC.TL_messages_readMessageContents ||
-                object instanceof TLRPC.TL_channels_readMessageContents ||
-                object instanceof TLRPC.TL_channels_readHistory ||
-                object instanceof TLRPC.TL_messages_getMessagesViews obj && obj.increment;
+                object instanceof TLRPC.TL_channels_readHistory;
+    }
+
+    // voice / round "played", one-time media views and mention content reads (entinyGram: VOICE_READ)
+    private static boolean isReadContentsRequest(TLObject object) {
+        return object instanceof TLRPC.TL_messages_readMessageContents ||
+                object instanceof TLRPC.TL_channels_readMessageContents;
+    }
+
+    // "Read on interact": sends and reactions read the chat (reactions: SendMessagesHelper.sendReaction)
+    private static TLRPC.InputPeer extractPeerForReadAfterSend(TLObject object) {
+        if (object instanceof TLRPC.TL_messages_forwardMessages) {
+            return ((TLRPC.TL_messages_forwardMessages) object).to_peer;
+        } else if (object instanceof TLRPC.TL_messages_sendInlineBotResult) {
+            return ((TLRPC.TL_messages_sendInlineBotResult) object).peer;
+        } else if (object instanceof TLRPC.TL_messages_sendVote) {
+            return ((TLRPC.TL_messages_sendVote) object).peer;
+        }
+        return extractPeerFromSendObject(object);
+    }
+
+    private static boolean isSilenceable(TLObject object) {
+        return object instanceof TLRPC.TL_messages_sendMessage ||
+                object instanceof TLRPC.TL_messages_sendMedia ||
+                object instanceof TLRPC.TL_messages_sendMultiMedia ||
+                object instanceof TLRPC.TL_messages_forwardMessages ||
+                object instanceof TLRPC.TL_messages_sendInlineBotResult;
     }
 
     private static boolean isReadStoriesRequest(TLObject object) {
@@ -374,12 +458,6 @@ public class AyuGhostUtils {
         } else if (object instanceof TLRPC.TL_messages_sendInlineBotResult obj) {
             obj.silent = true;
         }
-    }
-
-    private static boolean isMessageSendRequest(TLObject object) {
-        return object instanceof TLRPC.TL_messages_sendMessage ||
-                object instanceof TLRPC.TL_messages_sendMedia ||
-                object instanceof TLRPC.TL_messages_sendMultiMedia;
     }
 
     public static final class InterceptResult {

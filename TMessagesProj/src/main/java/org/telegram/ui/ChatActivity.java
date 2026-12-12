@@ -487,6 +487,8 @@ public class ChatActivity extends BaseFragment implements
     // export the whole chat (HTML with media / JSON) and messages as a picture
     private final static int nkheaderbtn_export_chat = 2037;
     private final static int nkbtn_message_shot = 2038;
+    // ghost mode per-chat overrides (entinyGram chat menu "Ghost Mode")
+    private final static int nkheaderbtn_ghost_mode = 2040;
     // admin shortcuts (ported from NagramX)
     private final static int nkheaderbtn_shortcut_admins = 2110;
     private final static int nkheaderbtn_shortcut_recent_actions = 2111;
@@ -522,6 +524,8 @@ public class ChatActivity extends BaseFragment implements
     public final static int nkbtn_setReminder = 2029;
     public final static int nkbtn_sticker_copy = 2031;
     public final static int nkbtn_sticker_copy_png = 2032;
+    // entinyGram message bookmarks (ChatHelper.OPTION_BOOKMARK there)
+    public final static int nkbtn_bookmark = 2039;
 
 
     public int shareAlertDebugMode = DEBUG_SHARE_ALERT_MODE_NORMAL;
@@ -5092,6 +5096,14 @@ public class ChatActivity extends BaseFragment implements
                     LocaleController.getString(UserObject.isBotForum(currentUser) ? R.string.ClearAllHistory : R.string.ClearHistory));
             }
             boolean addedSettings = false;
+            // ghost mode: per-chat read / typing / live overrides and mark as read (entinyGram), once ghost mode is in use
+            if (dialog_id != 0 && dialog_id != getUserConfig().getClientUserId() && (NekoConfig.showGhostToggleInDrawer
+                    || com.radolyn.ayugram.AyuGhostConfig.isGhostModeActive(currentAccount)
+                    || !com.radolyn.ayugram.AyuGhostConfig.forAccount(currentAccount).sendReadMessagePackets
+                    || !com.radolyn.ayugram.AyuGhostConfig.forAccount(currentAccount).sendUploadProgress
+                    || com.radolyn.ayugram.utils.AyuGhostPreferences.hasAnyOverride(com.radolyn.ayugram.utils.AyuGhostExtras.overrideKey(dialog_id)))) {
+                headerItem.lazilyAddSubItem(nkheaderbtn_ghost_mode, R.drawable.ayu_ghost, LocaleController.getString(R.string.GhostMode));
+            }
             // NagramXTurbo hidden chats: only once a zone password is set
             if (HiddenChatsHelper.isFeatureAvailable(currentAccount)) {
                 headerItem.lazilyAddSubItem(nkbtn_hide_chat, R.drawable.msg_secret, getString(HiddenChatsHelper.isHidden(currentAccount, dialog_id) ? R.string.HiddenChatsUnhideChat : R.string.HiddenChatsHideChat));
@@ -11987,6 +11999,7 @@ public class ChatActivity extends BaseFragment implements
                             messageObject = group.findPrimaryMessageObject();
                             if (messageObject == null) continue;
                         }
+                        if (messageObject.getId() < 0) continue;
                         if (messageObject.hasReaction(visibleReaction) == remove) {
                             selectReaction(findMessageCell(messageObject.getId(), false), messageObject, null, null, 0, 0, visibleReaction, false, false, false, true);
                             if (!remove) {
@@ -14029,7 +14042,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean canSaveSelectedMessage(MessageObject messageObject) {
-        return !isPeerNoForwards() && !nkNoforwards(messageObject.messageOwner) && !messageObject.isRoundOnce() && !messageObject.isVoiceOnce();
+        return !messageObject.isSendError() && !isPeerNoForwards() && !nkNoforwards(messageObject.messageOwner) && !messageObject.isRoundOnce() && !messageObject.isVoiceOnce();
     }
 
     private boolean hasSelectedNoforwardsMessage() {
@@ -16181,8 +16194,18 @@ public class ChatActivity extends BaseFragment implements
     public void didSelectFiles(ArrayList<String> files, String caption, ArrayList<TLRPC.MessageEntity> captionEntities, ArrayList<MessageObject> fmessages, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long effectId, boolean invertMedia, long payStars) {
         fillEditingMediaWithCaption(caption, null);
         if (checkSlowModeAlert()) {
+            final ArrayList<MessageObject> inu_savedMessages = new ArrayList<>();
+            if (xyz.nextalone.nagram.NaConfig.INSTANCE.getAttachSavedMessages().Bool()) {
+                for (MessageObject message : fmessages) {
+                    if (xyz.nextalone.nagram.helper.SavedMessagesPicker.isOwnSaved(currentAccount, message)) {
+                        inu_savedMessages.add(message);
+                    }
+                }
+            }
+            final boolean inu_saved = !inu_savedMessages.isEmpty();
+            final MessageObject inu_topic = inu_saved ? getThreadMessage() : null;
             if (!fmessages.isEmpty() && !TextUtils.isEmpty(caption)) {
-                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(caption, dialog_id, null, null, null, true, captionEntities, null, null, true, 0, 0, null, false);
+                SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(caption, dialog_id, inu_topic, inu_topic, null, true, captionEntities, null, null, !inu_saved || notify, inu_saved ? scheduleDate : 0, inu_saved ? scheduleRepeatPeriod : 0, null, false);
                 params.sendMessageChatArguments = getMessageChatSendParams();
                 params.invert_media = invertMedia;
                 params.payStars = payStars;
@@ -16191,7 +16214,13 @@ public class ChatActivity extends BaseFragment implements
                 SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
                 caption = null;
             }
-            getSendMessagesHelper().sendMessage(fmessages, dialog_id, false, false, true, 0, 0, null, -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+            if (inu_saved) {
+                fmessages = new ArrayList<>(fmessages);
+                fmessages.removeAll(inu_savedMessages);
+                xyz.nextalone.nagram.helper.SavedMessagesPicker.sortForSend(inu_savedMessages);
+                getSendMessagesHelper().sendMessage(inu_savedMessages, dialog_id, true, false, notify, scheduleDate, scheduleRepeatPeriod, inu_topic, -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+            }
+            getSendMessagesHelper().sendMessage(fmessages, dialog_id, false, false, !inu_saved || notify, inu_saved ? scheduleDate : 0, inu_saved ? scheduleRepeatPeriod : 0, inu_topic, -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
             SendMessagesHelper.prepareSendingDocuments(getAccountInstance(), files, files, null, caption, captionEntities, null, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, null, getMessageChatSendParams(), effectId, invertMedia, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
             afterMessageSend();
         }
@@ -16443,15 +16472,14 @@ public class ChatActivity extends BaseFragment implements
             }
 
             final TL_account.getWebPagePreview req = new TL_account.getWebPagePreview();
+            // entinyGram: the user's web preview replacements run first, so an edited rule always wins;
+            // Nagram's cloud page preview rules below still cover the links the user's rules leave alone
+            final String replacedTextToCheck = xyz.nextalone.nagram.helper.WebPreviewHelper.applyReplacements(textToCheck.toString());
             // na: page preview rules
             try {
-                req.message = PagePreviewRulesHelper.getInstance().doRegex(textToCheck);
+                req.message = PagePreviewRulesHelper.getInstance().doRegex(replacedTextToCheck);
             } catch (Exception ignored) {
-                if (textToCheck instanceof String) {
-                    req.message = (String) textToCheck;
-                } else {
-                    req.message = textToCheck.toString();
-                }
+                req.message = replacedTextToCheck;
             }
             if (foundWebPage != null && req.message.equals(foundWebPage.displayedText)) {
                 return;
@@ -19777,6 +19805,10 @@ public class ChatActivity extends BaseFragment implements
         if (sideControlsButtonsLayout == null) {
             return;
         }
+        // ghost mode "Hide seen mentions": no jump button for mentions in a chat already read here
+        if (show && com.radolyn.ayugram.utils.AyuGhostExtras.areMentionsSeen(currentAccount, dialog_id, getTopicId())) {
+            show = false;
+        }
 
         sideControlsButtonsLayout.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_MENTION, show && !ChatObject.isMonoForum(currentChat), animated);
         if (!show) {
@@ -21885,7 +21917,7 @@ public class ChatActivity extends BaseFragment implements
                     if ((messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji() || messageObject.caption != null) && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards && !NekoXConfig.disableFlagSecure)) {
                         selectedMessagesCanCopyIds[index].put(messageObject.getId(), messageObject);
                     }
-                    if (!messageObject.isAnimatedEmoji() && (messageObject.isSticker() || messageObject.isAnimatedSticker()) && MessageObject.isStickerHasSet(messageObject.getDocument())) {
+                    if (!messageObject.isSendError() && !messageObject.isAnimatedEmoji() && (messageObject.isSticker() || messageObject.isAnimatedSticker()) && MessageObject.isStickerHasSet(messageObject.getDocument())) {
                         selectedMessagesCanStarIds[index].put(messageObject.getId(), messageObject);
                     }
                     if (messageObject.canEditMessage(currentChat)) {
@@ -21944,6 +21976,16 @@ public class ChatActivity extends BaseFragment implements
                     starItem = actionModeOtherItem.getSubItem(star);
                 }
 
+                // entinyGram select-failed-messages: messages that failed to send can be selected (to delete them together)
+                boolean hasSendError = false;
+                for (int a = 0; a < 2 && !hasSendError; a++) {
+                    for (int b = 0, N = selectedMessagesIds[a].size(); b < N; b++) {
+                        if (selectedMessagesIds[a].valueAt(b).isSendError()) {
+                            hasSendError = true;
+                            break;
+                        }
+                    }
+                }
                 boolean hasSelectedAyuDeletedMessage = hasSelectedAyuDeletedMessage();
                 boolean noforwards = isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage;
                 boolean canForwardProtected = noforwards && !hasSelectedAyuDeletedMessage && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool();
@@ -21996,6 +22038,9 @@ public class ChatActivity extends BaseFragment implements
                         actionsButtonsLayout.setForwardButtonEnabled(cantForwardMessagesCount == 0 || noforwards, false);
                     }
                 }
+                if (forwardItem != null) {
+                    forwardItem.setVisibility(hasSendError || !showForward ? View.GONE : View.VISIBLE);
+                }
                 // test24: the icon replaces the ⋮ item while it is shown (switched off in Action bar buttons -> ⋮ item again)
                 boolean showSaveIcon = canShowSaveToDownloadsButton();
                 if (saveToDownloadsItem != null) {
@@ -22023,7 +22068,7 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 if (replyItem != null) {
-                    boolean showReplyItem = !hasSelectedAyuDeletedMessage && chatMode != MODE_SCHEDULED && ChatObject.canSendMessages(currentChat) && selectedCount == 1 && !NaConfig.INSTANCE.getDisableActionBarButtonReply().Bool();
+                    boolean showReplyItem = !hasSendError && !hasSelectedAyuDeletedMessage && chatMode != MODE_SCHEDULED && ChatObject.canSendMessages(currentChat) && selectedCount == 1 && !NaConfig.INSTANCE.getDisableActionBarButtonReply().Bool();
                     boolean doShrinkActionBarItems = isActionBarTooNarrow && newCopyVisible == View.VISIBLE && canForward && canEditMessagesCount == 1 && selectedCount == 1;
                     replyItem.setVisibility(!doShrinkActionBarItems && showReplyItem);
                 }
@@ -22128,7 +22173,11 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
                     }
+                    if (hasSendError) {
+                        newVisibility = View.GONE;
+                    }
                     actionsButtonsLayout.showReplyButton(newVisibility == View.VISIBLE, true);
+                    actionsButtonsLayout.showForwardButton(!hasSendError, true);
                 }
 
                 if (editItem != null) {
@@ -22184,7 +22233,7 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 if (tagItem != null) {
-                    tagItem.setVisibility(getUserConfig().isPremium() && (
+                    tagItem.setVisibility(!hasSendError && getUserConfig().isPremium() && (
                         (editItem != null && editItem.getVisibility() == View.VISIBLE ? 1 : 0) +
                         (forwardItem != null && forwardItem.getVisibility() == View.VISIBLE ? 1 : 0) +
 //                        (saveItem != null && saveItem.getVisibility() == View.VISIBLE ? 1 : 0) +
@@ -22262,7 +22311,7 @@ public class ChatActivity extends BaseFragment implements
         if (message != null && message.isAnyGift()) {
             return;
         }
-        if (type < 2 || type == 20 || type == MessageObject.TYPE_SUGGEST_PHOTO || message != null && (message.type == MessageObject.TYPE_JOINED_CHANNEL || message.type == MessageObject.TYPE_GIFT_STARS) || (message != null && message.isWallpaperAction())) {
+        if ((type < 2 || type == 20) && (message == null || !message.isSendError() || isReport()) || type == MessageObject.TYPE_SUGGEST_PHOTO || message != null && (message.type == MessageObject.TYPE_JOINED_CHANNEL || message.type == MessageObject.TYPE_GIFT_STARS) || (message != null && message.isWallpaperAction())) {
             return;
         }
         if (message != null && (message.isSponsored() || message.isEphemeral())) {
@@ -27311,6 +27360,9 @@ public class ChatActivity extends BaseFragment implements
             long topicId = (Long) args[1];
             if (dialog_id == dialogId && this.getTopicId() == topicId) {
                 int count = (int) args[2];
+                if (com.radolyn.ayugram.utils.AyuGhostExtras.areMentionsSeen(currentAccount, dialog_id, getTopicId())) {
+                    count = 0;
+                }
                 if (newMentionsCount > count) {
                     newMentionsCount = count;
                     if (newMentionsCount <= 0) {
@@ -34600,7 +34652,7 @@ public class ChatActivity extends BaseFragment implements
 
         // an on-chain offer's card has its Decline in this menu: a long press opens it too, not the selection mode
         final boolean onchainOfferCard = message.messageOwner != null && message.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftOnchainOffer;
-        if (single || type < 2 || type == 20 || onchainOfferCard) {
+        if (single || (type < 2 || type == 20) && !(longpress && message != null && message.isSendError()) || onchainOfferCard) {
             if (getParentActivity() == null) {
                 return false;
             }
@@ -34773,11 +34825,10 @@ public class ChatActivity extends BaseFragment implements
             }
             // Ghost mode: "Read message" — send a read receipt for this one message while read packets are blocked
             if (message != null && !isAyuDeleted) {
-                if (!com.radolyn.ayugram.AyuGhostConfig.forAccount(currentAccount).sendReadMessagePackets
-                        && message.messageOwner.from_id != null
+                // reads hidden here: globally (chat type in scope, not "Never hide") or by a per-chat "Always hide"
+                if (message.messageOwner.from_id != null
                         && message.messageOwner.from_id.user_id != getAccountInstance().getUserConfig().getClientUserId()
-                        && !AyuGhostPreferences.getGhostModeReadExclusion(getDialogId())
-                        && xyz.nextalone.nagram.helper.GhostExtrasHelper.isInGlobalScope(currentAccount, getDialogId())
+                        && com.radolyn.ayugram.utils.AyuGhostExtras.isReadHidden(currentAccount, getDialogId())
                 ) {
                     int idx = options.isEmpty() ? 0 : options.size() - 1;
                     items.add(idx, LocaleController.getString(R.string.GhostReadMessage));
@@ -48697,6 +48748,12 @@ public class ChatActivity extends BaseFragment implements
             if (button != null) {
                 button.setTextColor(Theme.getColor(Theme.key_dialogTextRed));
             }
+        } else if (id == nkheaderbtn_ghost_mode) {
+            com.radolyn.ayugram.utils.AyuGhostExtras.showChatOverridesDialog(ChatActivity.this, currentAccount, dialog_id, () -> {
+                if (avatarContainer != null) {
+                    com.radolyn.ayugram.utils.AyuGhostExtras.applyChatTitleGhost(ChatActivity.this, avatarContainer.getTitleTextView());
+                }
+            });
         } else if (id == nkbtn_hide_chat) {
             boolean unhide = HiddenChatsHelper.isHidden(currentAccount, dialog_id);
             HiddenChatsHelper.setHidden(dialog_id, !unhide);
@@ -49130,6 +49187,10 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
 
+            }
+            case nkbtn_bookmark: {
+                xyz.nextalone.nagram.helper.BookmarksChatHelper.onMenuOption(this, selectedObject, selectedObjectGroup);
+                break;
             }
             case nkbtn_setReminder: {
                 ArrayList<MessageObject> messages =  new ArrayList<>();
@@ -51137,6 +51198,9 @@ public class ChatActivity extends BaseFragment implements
                 options.add(nkbtn_detail);
                 icons.add(R.drawable.msg_info);
             }
+            if (!selectedObject.isSponsored() && chatMode != MODE_QUICK_REPLIES && chatMode != MODE_SCHEDULED) {
+                xyz.nextalone.nagram.helper.BookmarksChatHelper.addMenuItem(selectedObject, items, options, icons, nkbtn_bookmark);
+            }
         } else if (type == 20) {
             items.add(LocaleController.getString(R.string.Retry));
             options.add(OPTION_RETRY);
@@ -51504,6 +51568,9 @@ public class ChatActivity extends BaseFragment implements
                         items.add(LocaleController.getString(R.string.SetReminder));
                         options.add(nkbtn_setReminder);
                         icons.add(R.drawable.msg_calendar2);
+                    }
+                    if (!selectedObject.isSponsored() && chatMode != MODE_QUICK_REPLIES) {
+                        xyz.nextalone.nagram.helper.BookmarksChatHelper.addMenuItem(selectedObject, items, options, icons, nkbtn_bookmark);
                     }
                     if (!UserObject.isUserSelf(currentUser) && NekoConfig.showAddToSavedMessages.Bool()) {
                         if (!noforwardOverride && !isAyuDeleted) {
@@ -52550,7 +52617,8 @@ public class ChatActivity extends BaseFragment implements
             onRead = () -> {
                 for (int a = 0; a < messages.size(); a++) {
                     MessageObject messageObject = messages.get(a);
-                    if (messageObject.messageOwner.mentioned && !messageObject.isContentUnread()) {
+                    // entinyGram: clear the unread mention flags (the stock check skipped exactly those)
+                    if (messageObject.messageOwner.mentioned && messageObject.isContentUnread()) {
                         messageObject.setContentIsRead();
                     }
                 }

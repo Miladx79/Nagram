@@ -932,7 +932,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private String rightDrawable2ContentDescription = null;
 
     public void setTitleIcons(Drawable leftIcon, Drawable mutedIcon) {
-        titleTextView.setLeftDrawable(leftIcon);
+        // entinyGram: a null leftIcon would otherwise clobber the ghost mode icon applyChatTitleGhost set in setTitle()
+        if (leftIcon != null) {
+            titleTextView.setLeftDrawable(leftIcon);
+        } else {
+            titleTextView.setLeftDrawable((Drawable) null);
+            com.radolyn.ayugram.utils.AyuGhostExtras.applyChatTitleGhost(parentFragment, titleTextView);
+        }
         if (!rightDrawableIsScamOrVerified && !rightDrawableIsScam) {
             if (mutedIcon != null) {
                 rightDrawable2ContentDescription = getString(R.string.NotificationsMuted);
@@ -1016,6 +1022,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             titleTextView.setRightDrawable(null);
             rightDrawableContentDescription = null;
         }
+        com.radolyn.ayugram.utils.AyuGhostExtras.applyChatTitleGhost(parentFragment, titleTextView);
         checkActionBar(animated);
     }
 

@@ -4658,6 +4658,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             dialogCell.avatarImage.getImageX(), dialogCell.avatarImage.getImageY(),
                             dialogCell.avatarImage.getImageX2(), dialogCell.avatarImage.getImageY2()
                     );
+                    // entinyGram DIALOG_AVATAR_OPENS_PROFILE (dialogs/chat-list-and-glass-fixes): a tap on the avatar opens the profile.
+                    // An avatar with stories or a community avatar never gets here: DialogCell.storyParams takes those taps first.
+                    long dialogId = dialogCell.getDialogId();
+                    if (NaConfig.INSTANCE.getDialogAvatarOpensProfile().Bool() && !onlySelect && dialogId != 0 && !DialogObject.isEncryptedDialog(dialogId) && !DialogObject.isFolderDialogId(dialogId) && AndroidUtilities.rectTmp.contains(x, y)) {
+                        Bundle args = new Bundle();
+                        if (dialogId < 0) {
+                            args.putLong("chat_id", -dialogId);
+                        } else {
+                            args.putLong("user_id", dialogId);
+                        }
+                        presentFragment(new ProfileActivity(args));
+                        return;
+                    }
                 }
                 onItemClick(view, position, viewPage.dialogsAdapter, x, y);
             });
@@ -9384,13 +9397,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     newPinnedCount++;
                 }
-                if (filter != null && filter.alwaysShow.contains(dialogId)) {
+                if (filterAlwaysShowsDialog(filter, dialogId)) {
                     alreadyAdded++;
                 }
             }
             int maxPinnedCount;
             if (containsFilter && filter != null) {
-                maxPinnedCount = 100 - filter.alwaysShow.size();
+                // entinyGram (correct-folder-pin-count): a folder's pins live in its chat list, so the cap is the folder chats limit, not 100 - included chats
+                maxPinnedCount = getFilterChatsServerLimit();
             } else if (folderId != 0 || filter != null) {
                 if (getUserConfig().isPremium()) {
                     maxPinnedCount = getMessagesController().maxFolderPinnedDialogsCountPremium;
@@ -9404,7 +9418,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     maxPinnedCount = getMessagesController().config.maxPinnedDialogsCountDefault.get();
                 }
             }
-            hasPinAction[0] = !(newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount);
+            int newFilterAlwaysShowCount = newPinnedCount + newPinnedSecretCount - alreadyAdded;
+            boolean secretLimitReached = containsFilter && filter != null ? false : newPinnedSecretCount + pinnedSecretCount > maxPinnedCount;
+            boolean dialogsLimitReached = containsFilter && filter != null ? newFilterAlwaysShowCount > 0 && filter.alwaysShow.size() + newFilterAlwaysShowCount > maxPinnedCount : newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount;
+            hasPinAction[0] = !(secretLimitReached || dialogsLimitReached);
         }
 
         if (hasPinAction[0]) {
@@ -9987,6 +10004,27 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return dialog.pinned;
     }
 
+    // entinyGram (bugfix/correct-folder-pin-count): a pinned secret chat is kept in alwaysShow by its user id
+    private boolean filterAlwaysShowsDialog(MessagesController.DialogFilter filter, long dialogId) {
+        if (filter == null) {
+            return false;
+        }
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
+            return encryptedChat != null && filter.alwaysShow.contains(encryptedChat.user_id);
+        }
+        return filter.alwaysShow.contains(dialogId);
+    }
+
+    // Folder pins are synced through messages.updateDialogFilter, where the server counts include + pinned peers
+    // against dialog_filters_chats_limit. Use the account's real Premium flag (not Nagram's local Premium) so the
+    // client never lets through a folder the server would reject.
+    private int getFilterChatsServerLimit() {
+        TLRPC.User self = getUserConfig().getCurrentUser();
+        boolean serverPremium = self != null && self.premium;
+        return serverPremium ? getMessagesController().config.dialogFiltersChatsLimitPremium.get() : getMessagesController().config.dialogFiltersChatsLimitDefault.get();
+    }
+
     private void performSelectedDialogsAction(ArrayList<Long> selectedDialogs, int action, boolean alert, boolean longPress) {
         performSelectedDialogsAction(selectedDialogs, action, alert, longPress, null);
     }
@@ -10066,13 +10104,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     newPinnedCount++;
                 }
-                if (filter != null && filter.alwaysShow.contains(selectedDialog)) {
+                if (filterAlwaysShowsDialog(filter, selectedDialog)) {
                     alreadyAdded++;
                 }
             }
             int maxPinnedCount;
-            if (containsFilter) {
-                maxPinnedCount = 100 - filter.alwaysShow.size();
+            if (containsFilter && filter != null) {
+                // entinyGram (correct-folder-pin-count): a folder's pins live in its chat list, so the cap is the folder chats limit, not 100 - included chats
+                maxPinnedCount = getFilterChatsServerLimit();
             } else if (NekoConfig.unlimitedPinnedDialogs.Bool() || folderId != 0 || filter != null) {
                 if (UserConfig.getInstance(currentAccount).isPremium()) {
                     maxPinnedCount = getMessagesController().maxFolderPinnedDialogsCountPremium;
@@ -10082,7 +10121,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 maxPinnedCount = getUserConfig().isPremium() ? getMessagesController().config.dialogFiltersPinnedLimitPremium.get() : getMessagesController().config.dialogFiltersPinnedLimitDefault.get();
             }
-            if (newPinnedSecretCount + pinnedSecretCount > maxPinnedCount || newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount) {
+            int newFilterAlwaysShowCount = newPinnedCount + newPinnedSecretCount - alreadyAdded;
+            boolean secretLimitReached = containsFilter && filter != null ? false : newPinnedSecretCount + pinnedSecretCount > maxPinnedCount;
+            boolean dialogsLimitReached = containsFilter && filter != null ? newFilterAlwaysShowCount > 0 && filter.alwaysShow.size() + newFilterAlwaysShowCount > maxPinnedCount : newPinnedCount + pinnedCount - alreadyAdded > maxPinnedCount;
+            if (secretLimitReached || dialogsLimitReached) {
                 if (folderId != 0 || filter != null) {
                     AlertsCreator.showSimpleAlert(DialogsActivity.this, LocaleController.formatString("PinFolderLimitReached", R.string.PinFolderLimitReached, LocaleController.formatPluralString("Chats", maxPinnedCount)));
                 } else {
@@ -14497,6 +14539,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         nkMenuVisible.put(DialogsMenuLayout.RECENT, DialogsMenuLayout.isEnabled(DialogsMenuLayout.RECENT));
         nkMenuAdders.put(DialogsMenuLayout.RECENT, () -> io.add(R.drawable.msg_recent, LocaleController.getString(R.string.RecentChats), () -> {
             presentFragment(new tw.nekomimi.nekogram.ChatHistoryActivity());
+        }));
+        // entinyGram message bookmarks: only while the feature is on (MenuOrderConfig isFeatureOn there)
+        nkMenuVisible.put(DialogsMenuLayout.BOOKMARKS, NaConfig.INSTANCE.getBookmarksEnabled().Bool() && DialogsMenuLayout.isEnabled(DialogsMenuLayout.BOOKMARKS));
+        nkMenuAdders.put(DialogsMenuLayout.BOOKMARKS, () -> io.add(R.drawable.msg_fave, getString(R.string.InuBookmarks), () -> {
+            if (NaConfig.INSTANCE.getBookmarksEnabled().Bool()) presentFragment(new xyz.nextalone.nagram.ui.BookmarksManagerActivity());
         }));
         nkMenuVisible.put(DialogsMenuLayout.NEW_GROUP, DialogsMenuLayout.isEnabled(DialogsMenuLayout.NEW_GROUP));
         nkMenuAdders.put(DialogsMenuLayout.NEW_GROUP, () -> io.add(R.drawable.msg_groups, getString(R.string.NewGroup), () -> {

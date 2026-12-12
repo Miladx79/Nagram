@@ -560,6 +560,7 @@ public class TelegramMediaSession {
             if (playing.isMusic()) {
                 actions |= PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_SKIP_TO_NEXT;
             }
+            actions |= xyz.nextalone.nagram.helper.VoiceSkipHelper.actions(playing);
         }
         return actions;
     }
@@ -633,7 +634,7 @@ public class TelegramMediaSession {
         @Override
         public void onSkipToNext() {
             MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-            if (playing != null && playing.isMusic()) {
+            if (playing != null && (playing.isMusic() || xyz.nextalone.nagram.helper.VoiceSkipHelper.allows(playing))) {
                 MediaController.getInstance().playNextMessage();
             }
         }
@@ -641,7 +642,7 @@ public class TelegramMediaSession {
         @Override
         public void onSkipToPrevious() {
             MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-            if (playing != null && playing.isMusic()) {
+            if (playing != null && (playing.isMusic() || xyz.nextalone.nagram.helper.VoiceSkipHelper.allows(playing))) {
                 MediaController.getInstance().playPreviousMessage();
             }
         }

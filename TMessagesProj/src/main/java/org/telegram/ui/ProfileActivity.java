@@ -14135,14 +14135,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         boolean isGroupOrChannel = currentChat != null && currentEncryptedChat == null;
         boolean liveInUse = isGroupOrChannel && (NaConfig.INSTANCE.getGhostLiveAnonymous().Bool()
                 || xyz.nextalone.nagram.helper.GhostExtrasHelper.getLiveOverride(-currentChat.id) != xyz.nextalone.nagram.helper.GhostExtrasHelper.OVERRIDE_DEFAULT);
-        boolean isChannel = ChatObject.isChannelAndNotMegaGroup(currentChat);
-        if (isChannel ? !liveInUse : !(ghostInUse || liveInUse)) {
-            return;
-        }
         if (currentEncryptedChat instanceof TLRPC.TL_encryptedChat) {
             chatId = currentEncryptedChat.id;
         }
-        var ghostModePopupWrapper = new GhostModeExclusionPopupWrapper(ProfileActivity.this, otherItem.getPopupLayout().getSwipeBack(), chatId, getResourceProvider(), liveInUse, isChannel);
+        // entinyGram: per-chat overrides work without the global mode (Always hide), so a chat that has one keeps the entry;
+        // channels get read / typing overrides too ("including from the channel menu")
+        boolean hasOverride = com.radolyn.ayugram.utils.AyuGhostPreferences.hasAnyOverride(chatId);
+        if (!(ghostInUse || liveInUse || hasOverride)) {
+            return;
+        }
+        long markReadDialogId = currentEncryptedChat == null ? getDialogId() : 0;
+        var ghostModePopupWrapper = new GhostModeExclusionPopupWrapper(ProfileActivity.this, otherItem.getPopupLayout().getSwipeBack(), chatId, markReadDialogId, getResourceProvider(), liveInUse, false);
         otherItem.addSwipeBackItem(R.drawable.ayu_ghost, null, getString(R.string.GhostMode), ghostModePopupWrapper.windowLayout);
     }
 
