@@ -1,33 +1,60 @@
 package xyz.nextalone.nagram.helper.export
 
-import org.json.JSONArray
 import org.json.JSONObject
 import org.telegram.messenger.MessagesController
 import org.telegram.tgnet.TLRPC
+import java.io.BufferedWriter
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
 internal object ExportJson {
-    internal fun build(session: ExportSession, controller: MessagesController, title: String): String {
-        val root = JSONObject()
-        root.put("nagram_export", 1)
-        root.put("type", "chat_export")
-        root.put("dialog_id", session.dialogId)
-        root.put("title", title)
-        root.put(
-            "export_date",
-            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+    const val FILENAME_SUFFIX = ".nagram-chat.json"
+
+    /**
+     * Streams the export to [file] one message at a time (oldest first), so the size of the chat
+     * does not matter. Same top-level shape as before, plus range / partial / message_count.
+     */
+    internal fun write(
+        file: File,
+        controller: MessagesController,
+        dialogId: Long,
+        title: String,
+        rangeLabel: String,
+        partial: Boolean,
+        spool: ExportSpool,
+        onProgress: (Int) -> Unit,
+        isCancelled: () -> Boolean,
+    ) {
+        BufferedWriter(OutputStreamWriter(FileOutputStream(file), Charsets.UTF_8), 64 * 1024).use { out ->
+            out.write("{\n")
+            out.write("  \"nagram_export\": 1,\n")
+            out.write("  \"type\": \"chat_export\",\n")
+            out.write("  \"dialog_id\": $dialogId,\n")
+            out.write("  \"title\": ${JSONObject.quote(title)},\n")
+            val exportDate = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
                 .apply { timeZone = TimeZone.getTimeZone("UTC") }
                 .format(Date())
-        )
-        val arr = JSONArray()
-        for (message in session.collected.sortedBy { it.date }) {
-            arr.put(messageJson(controller, message))
+            out.write("  \"export_date\": ${JSONObject.quote(exportDate)},\n")
+            out.write("  \"range\": ${JSONObject.quote(rangeLabel)},\n")
+            out.write("  \"partial\": $partial,\n")
+            out.write("  \"message_count\": ${spool.count},\n")
+            out.write("  \"messages\": [")
+            var written = 0
+            spool.forEachOldestFirst { m ->
+                out.write(if (written == 0) "\n    " else ",\n    ")
+                out.write(messageJson(controller, m).toString())
+                written++
+                if (written % 500 == 0) onProgress(written)
+                !isCancelled()
+            }
+            out.write(if (written == 0) "]\n}\n" else "\n  ]\n}\n")
+            onProgress(written)
         }
-        root.put("messages", arr)
-        return root.toString(2)
     }
 
     private fun messageJson(controller: MessagesController, m: TLRPC.Message): JSONObject {

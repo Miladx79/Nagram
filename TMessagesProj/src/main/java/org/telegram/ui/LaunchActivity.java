@@ -1686,6 +1686,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 return false;
             }
         }
+        // Nagram: taps on the chat export notifications (progress sheet, result, view, show folder)
+        if (xyz.nextalone.nagram.helper.export.ChatExportManager.handleIntent(intent)) {
+            return true;
+        }
         boolean pushOpened = false;
         long push_user_id = 0;
         long push_chat_id = 0;

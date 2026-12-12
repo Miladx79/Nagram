@@ -3194,14 +3194,23 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         }
                         ArrayList<String> paths = new ArrayList<>(List.of(sendingFile));
                         if (sendFileAsPhoto()) {
-                            SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
-                            info.path = sendingFile;
-                            info.caption = caption;
-                            info.entities = caption == null ? null : entities;
-                            info.highQuality = sendFileAsHighQualityPhoto();
+                            // Nagram: a tall message export is sent as several full-width photos (an album)
+                            ArrayList<String> photoPaths = sendFilePhotoPaths();
+                            if (photoPaths == null || photoPaths.isEmpty()) {
+                                photoPaths = paths;
+                            }
                             ArrayList<SendMessagesHelper.SendingMediaInfo> infos = new ArrayList<>();
-                            infos.add(info);
-                            SendMessagesHelper.prepareSendingMedia(AccountInstance.getInstance(currentAccount), infos, key, replyTopMsg, replyTopMsg, null, null, false, false, null, withSound, 0, 0, 0, false, null, null, 0, false, payStars, monoForumPeerId, null);
+                            for (int p = 0; p < photoPaths.size(); p++) {
+                                SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
+                                info.path = photoPaths.get(p);
+                                if (p == 0) {
+                                    info.caption = caption;
+                                    info.entities = caption == null ? null : entities;
+                                }
+                                info.highQuality = sendFileAsHighQualityPhoto();
+                                infos.add(info);
+                            }
+                            SendMessagesHelper.prepareSendingMedia(AccountInstance.getInstance(currentAccount), infos, key, replyTopMsg, replyTopMsg, null, null, false, infos.size() > 1, null, withSound, 0, 0, 0, false, null, null, 0, false, payStars, monoForumPeerId, null);
                         } else {
                             SendMessagesHelper.prepareSendingDocuments(AccountInstance.getInstance(currentAccount), paths, paths, null, caption, caption == null ? null : entities, null, key, replyTopMsg, replyTopMsg, null, null, null, withSound, 0, 0, null, null, 0, false, payStars, monoForumPeerId, null);
                         }
@@ -3232,6 +3241,11 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
     protected boolean sendFileAsPhoto() {
         return false;
+    }
+
+    // Nagram: when sending the file as a photo, send these images instead (in order, grouped)
+    protected ArrayList<String> sendFilePhotoPaths() {
+        return null;
     }
 
     protected void onSend(LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {

@@ -936,6 +936,13 @@
             android:exported="true"
             android:foregroundServiceType="dataSync"
         />
+        <!-- Nagram: a chat export running in the background (Export chat > Continue in background) -->
+        <service
+            android:name="xyz.nextalone.nagram.helper.export.ChatExportService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+        />
         <service
             android:name=".LocationSharingService"
             android:enabled="true"

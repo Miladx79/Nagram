@@ -8,6 +8,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
+import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -15,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -23,11 +25,13 @@ import androidx.core.graphics.ColorUtils
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
+import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BottomSheet
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Cells.CheckBoxCell
 import org.telegram.ui.Cells.TextCheckCell2
 import org.telegram.ui.Components.CubicBezierInterpolator
+import org.telegram.ui.Components.EditTextBoldCursor
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.SeekBar
 
@@ -48,6 +52,14 @@ internal class ChatExportSheet(
     private val tonal = ColorUtils.blendARGB(sheetColor, accent, 0.16f)
 
     private val mediaRows = ArrayList<CheckRow>()
+    private lateinit var rangePill: TextView
+    private lateinit var rangeInfo: TextView
+    private lateinit var countRow: View
+    private lateinit var datesCard: View
+    private lateinit var fromValue: TextView
+    private lateinit var toValue: TextView
+    private val countChips = ArrayList<Pair<TextView, Int>>()
+    private lateinit var customChip: TextView
     private lateinit var formatPill: TextView
     private lateinit var mediaPill: TextView
     private lateinit var limitPill: TextView
@@ -71,6 +83,8 @@ internal class ChatExportSheet(
         }
         content.addView(buildHeader(context, chatTitle), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
 
+        buildRange(context, content)
+
         content.addView(sectionTitle(context, R.string.ChatExportSectionFormat, null), sectionParams())
         val formatCard = card(context)
         formatCard.addView(
@@ -84,6 +98,10 @@ internal class ChatExportSheet(
         content.addView(formatCard, cardParams())
         formatInfo = infoText(context)
         content.addView(formatInfo, infoParams())
+
+        val serviceCard = card(context)
+        serviceCard.addView(ServiceRow(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+        content.addView(serviceCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 14f, 0f, 0f))
 
         val mediaCard = card(context)
         mediaHeader = MediaHeader(context) {
@@ -157,7 +175,188 @@ internal class ChatExportSheet(
         root.addView(buildActions(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
 
         applyFormat(options.html)
+        applyRange(options.rangeKind)
         setCustomView(root)
+    }
+
+    private fun buildRange(context: Context, content: LinearLayout) {
+        // dates default to the last 30 days
+        val today = ExportDatePicker.startOfDay((System.currentTimeMillis() / 1000L).toInt())
+        options.rangeTo = today
+        options.rangeFrom = ExportDatePicker.startOfDay(today - 29 * 86400 + 43200)
+
+        content.addView(sectionTitle(context, R.string.ChatExportSectionRange, null), sectionParams())
+        val rangeCard = card(context)
+        rangeCard.addView(
+            Segmented(
+                context,
+                listOf(
+                    LocaleController.getString(R.string.ChatExportRangeAll),
+                    LocaleController.getString(R.string.ChatExportRangeLast),
+                    LocaleController.getString(R.string.ChatExportRangeFirst),
+                    LocaleController.getString(R.string.ChatExportRangeDates),
+                ),
+                options.rangeKind.ordinal,
+            ) { applyRange(ExportRangeKind.entries[it]) },
+            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 8f, 8f, 8f, 8f),
+        )
+
+        // how many messages: presets and a custom number
+        val chips = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8f), 0, dp(8f), 0)
+        }
+        for (preset in COUNT_PRESETS) {
+            val chip = chip(context, ExportFormat.num(preset.toLong())) {
+                options.rangeCount = preset
+                updateRange()
+            }
+            countChips.add(chip to preset)
+            chips.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36, 0f, 0f, 8f, 0f))
+        }
+        customChip = chip(context, LocaleController.getString(R.string.ChatExportRangeCustom)) { askCustomCount(context) }
+        chips.addView(customChip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36))
+        countRow = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(chips)
+        }
+        rangeCard.addView(countRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 10f))
+
+        // from / to days
+        val dates = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fromValue = dateRow(context, dates, R.string.ChatExportRangeFrom) { pickDate(context, true) }
+        dates.addView(divider(context))
+        toValue = dateRow(context, dates, R.string.ChatExportRangeTo) { pickDate(context, false) }
+        datesCard = dates
+        rangeCard.addView(dates, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+
+        content.addView(rangeCard, cardParams())
+        rangeInfo = infoText(context)
+        content.addView(rangeInfo, infoParams())
+    }
+
+    private fun applyRange(kind: ExportRangeKind) {
+        options.rangeKind = kind
+        countRow.visibility = if (kind == ExportRangeKind.LAST || kind == ExportRangeKind.FIRST) View.VISIBLE else View.GONE
+        datesCard.visibility = if (kind == ExportRangeKind.DATES) View.VISIBLE else View.GONE
+        rangeInfo.text = LocaleController.getString(
+            when (kind) {
+                ExportRangeKind.ALL -> R.string.ChatExportRangeInfoAll
+                ExportRangeKind.LAST -> R.string.ChatExportRangeInfoLast
+                ExportRangeKind.FIRST -> R.string.ChatExportRangeInfoFirst
+                ExportRangeKind.DATES -> R.string.ChatExportRangeInfoDates
+            }
+        )
+        updateRange()
+    }
+
+    private fun updateRange() {
+        val custom = COUNT_PRESETS.none { it == options.rangeCount }
+        for ((chip, value) in countChips) styleChip(chip, value == options.rangeCount)
+        styleChip(customChip, custom)
+        customChip.text = if (custom) ExportFormat.num(options.rangeCount.toLong()) else LocaleController.getString(R.string.ChatExportRangeCustom)
+        fromValue.text = ExportFormat.date(options.rangeFrom)
+        toValue.text = ExportFormat.date(options.rangeTo)
+        if (::rangePill.isInitialized) rangePill.text = options.rangeLabel()
+    }
+
+    private fun askCustomCount(context: Context) {
+        val input = EditTextBoldCursor(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f)
+            setTextColor(textColor)
+            setHintTextColor(grayColor)
+            setCursorColor(accent)
+            setCursorSize(dp(20f))
+            setCursorWidth(1.5f)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            isSingleLine = true
+            filters = arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(8))
+            setHintText(ExportFormat.num(options.rangeCount.toLong()))
+            background = null
+            setPadding(0, dp(8f), 0, dp(8f))
+        }
+        val wrap = FrameLayout(context).apply { setPadding(dp(24f), dp(4f), dp(24f), 0) }
+        wrap.addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat()))
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(LocaleController.getString(R.string.ChatExportRangeCustomTitle))
+            .setView(wrap)
+            .setPositiveButton(LocaleController.getString(R.string.OK)) { _, _ ->
+                // digits typed with a Persian keyboard come in as Persian/Arabic numerals
+                val typed = input.text?.toString()?.filter { it.isDigit() }?.map { Character.getNumericValue(it) }?.joinToString("") ?: ""
+                val n = typed.toLongOrNull()
+                if (n != null && n > 0) {
+                    options.rangeCount = n.coerceAtMost(MAX_COUNT.toLong()).toInt()
+                    updateRange()
+                }
+            }
+            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+            .create()
+        dialog.setOnShowListener {
+            input.requestFocus()
+            AndroidUtilities.showKeyboard(input)
+        }
+        dialog.show()
+    }
+
+    private fun pickDate(context: Context, from: Boolean) {
+        val now = (System.currentTimeMillis() / 1000L).toInt()
+        ExportDatePicker.show(
+            context,
+            LocaleController.getString(if (from) R.string.ChatExportRangeFrom else R.string.ChatExportRangeTo),
+            if (from) options.rangeFrom else options.rangeTo,
+            0,
+            ExportDatePicker.startOfDay(now),
+        ) { day ->
+            if (from) {
+                options.rangeFrom = day
+                if (options.rangeTo < day) options.rangeTo = day
+            } else {
+                options.rangeTo = day
+                if (options.rangeFrom > day) options.rangeFrom = day
+            }
+            updateRange()
+        }
+    }
+
+    private fun dateRow(context: Context, parent: LinearLayout, label: Int, click: () -> Unit): TextView {
+        val row = FrameLayout(context).apply {
+            background = Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2)
+            setOnClickListener { click() }
+        }
+        row.addView(TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+            setTextColor(textColor)
+            text = LocaleController.getString(label)
+        }, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, -2f, Gravity.START or Gravity.CENTER_VERTICAL, 16f, 0f, 16f, 0f))
+        val value = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+            typeface = AndroidUtilities.bold()
+            setTextColor(accent)
+            isSingleLine = true
+        }
+        row.addView(value, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, -2f, Gravity.END or Gravity.CENTER_VERTICAL, 16f, 0f, 16f, 0f))
+        parent.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50))
+        return value
+    }
+
+    private fun chip(context: Context, label: String, click: () -> Unit) = TextView(context).apply {
+        text = label
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        typeface = AndroidUtilities.bold()
+        gravity = Gravity.CENTER
+        isSingleLine = true
+        setPadding(dp(14f), 0, dp(14f), 0)
+        setOnClickListener { click() }
+    }
+
+    private fun styleChip(chip: TextView, selected: Boolean) {
+        chip.setTextColor(if (selected) onAccent else textColor)
+        chip.background = ripple(
+            if (selected) accent else ColorUtils.blendARGB(surface, textColor, 0.06f),
+            18f,
+            ColorUtils.setAlphaComponent(if (selected) onAccent else textColor, 40),
+        )
     }
 
     private fun applyFormat(html: Boolean) {
@@ -280,13 +479,20 @@ internal class ChatExportSheet(
         header.addView(top)
 
         val pills = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        rangePill = pill(context)
         formatPill = pill(context)
         mediaPill = pill(context)
         limitPill = pill(context)
+        pills.addView(rangePill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 8f, 0f))
         pills.addView(formatPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 8f, 0f))
         pills.addView(mediaPill, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 8f, 0f))
         pills.addView(limitPill)
-        header.addView(pills, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 14f, 0f, 0f))
+        // four pills can be wider than the screen (long date ranges, Persian labels)
+        header.addView(HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(pills)
+        }, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 14f, 0f, 0f))
         return header
     }
 
@@ -329,6 +535,7 @@ internal class ChatExportSheet(
         typeface = AndroidUtilities.bold()
         setTextColor(accent)
         gravity = Gravity.CENTER
+        isSingleLine = true
         setPadding(dp(14f), dp(7f), dp(14f), dp(7f))
         background = rounded(ColorUtils.blendARGB(tonal, accent, 0.14f), 100f)
     }
@@ -443,6 +650,25 @@ internal class ChatExportSheet(
         }
     }
 
+    // include service messages (joins, pins, title changes); applies to both formats
+    private inner class ServiceRow(context: Context) : TextCheckCell2(context, resourcesProvider) {
+        init {
+            checkBox.setColors(Theme.key_switchTrack, Theme.key_switchTrackChecked, Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundWhite)
+            foreground = Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2)
+            setTextAndValueAndCheck(
+                LocaleController.getString(R.string.ChatExportServiceTitle),
+                LocaleController.getString(R.string.ChatExportServiceInfo),
+                options.serviceMessages,
+                true,
+                false,
+            )
+            setOnClickListener {
+                options.serviceMessages = !options.serviceMessages
+                setChecked(options.serviceMessages)
+            }
+        }
+    }
+
     private inner class Segmented(
         context: Context,
         private val labels: List<String>,
@@ -506,6 +732,9 @@ internal class ChatExportSheet(
         }
     }
 }
+
+private val COUNT_PRESETS = intArrayOf(1_000, 5_000, 20_000, 50_000, 100_000)
+private const val MAX_COUNT = 10_000_000
 
 // log scale: progress 0..1 -> 1..1024 MB
 private fun mbForProgress(p: Float): Int =

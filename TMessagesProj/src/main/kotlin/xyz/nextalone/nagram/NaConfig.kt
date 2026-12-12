@@ -2759,6 +2759,13 @@ object NaConfig {
             ConfigItem.configTypeInt,
             100
         )
+    // include service messages (joins, pins, title changes...) in a chat export
+    val chatExportServiceMessages =
+        addConfig(
+            "ChatExportServiceMessages",
+            ConfigItem.configTypeBool,
+            true
+        )
     // selected messages (up to 100) as one picture, exteraGram's "share it beautifully" export sheet
     val messageShot =
         addConfig(

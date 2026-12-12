@@ -33,10 +33,12 @@ final class MessageExportJob {
     interface Callback {
         void onDone(File file);
 
-        void onError(boolean noSpace);
+        // Nagram: outOfMemory lets MessageExporter retry the export at a smaller output width
+        void onError(boolean noSpace, boolean outOfMemory);
     }
 
     private static final int STRIP_HEIGHT = 1024;
+    private static final int MIN_STRIP_HEIGHT = 128;
     private static final int OVERDRAW = 64;
     private static final long CONTENT_WAIT_MS = 8000;
     private static final long CONTENT_RETRY_MS = 50;
@@ -87,15 +89,32 @@ final class MessageExportJob {
             fail(new IllegalStateException("Image is too tall: " + outputHeight), false);
             return;
         }
-        try {
-            int stripHeight = (int) Math.min(STRIP_HEIGHT, outputHeight);
-            for (int i = 0; i < strips.length; i++) {
-                strips[i] = Bitmap.createBitmap(outputWidth, stripHeight, Bitmap.Config.ARGB_8888);
-                freeStrips.add(strips[i]);
+        // Nagram: the export is rendered at a high output width, so on a low-memory device the
+        // strips are made shorter before giving up (the PNG is streamed, strip height only changes speed)
+        int stripHeight = (int) Math.min(STRIP_HEIGHT, outputHeight);
+        while (true) {
+            try {
+                for (int i = 0; i < strips.length; i++) {
+                    strips[i] = Bitmap.createBitmap(outputWidth, stripHeight, Bitmap.Config.ARGB_8888);
+                }
+                break;
+            } catch (Throwable e) {
+                for (int i = 0; i < strips.length; i++) {
+                    if (strips[i] != null) {
+                        strips[i].recycle();
+                        strips[i] = null;
+                    }
+                }
+                if (e instanceof OutOfMemoryError && stripHeight > MIN_STRIP_HEIGHT) {
+                    stripHeight = Math.max(MIN_STRIP_HEIGHT, stripHeight / 4);
+                    continue;
+                }
+                fail(e, false);
+                return;
             }
-        } catch (Throwable e) {
-            fail(e, false);
-            return;
+        }
+        for (Bitmap strip : strips) {
+            freeStrips.add(strip);
         }
         int height = (int) outputHeight;
         writerQueue.postRunnable(() -> {
@@ -293,7 +312,7 @@ final class MessageExportJob {
             return;
         }
         cancel();
-        callback.onError(noSpace);
+        callback.onError(noSpace, error instanceof OutOfMemoryError);
     }
 
     private static boolean isNoSpace(Throwable error) {

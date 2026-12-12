@@ -29,6 +29,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -98,6 +99,7 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
     private final MessageExportAppearance appearance;
     private final MessageExporter exporter;
     private final MessageExportWatermark watermark;
+    private boolean preparingPhotos;
     private final FrameLayout card;
     private final View backgroundView;
     private final TextView subtitleView;
@@ -448,7 +450,7 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
     }
 
     private void showShareOptions() {
-        if (exporter.isBusy() || listWidth <= 0 || session.document.getIncludedCount() == 0) {
+        if (exporter.isBusy() || preparingPhotos || listWidth <= 0 || session.document.getIncludedCount() == 0) {
             return;
         }
         selectionHelper.clear(true);
@@ -457,7 +459,7 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
             .add(R.drawable.ic_ab_back, getString(R.string.Back), options::closeSwipeback)
             .addGap()
             .add(R.drawable.msg_photos, getString(R.string.MessageExportAsPhoto), () -> share(ACTION_SEND_PHOTO))
-            .add(R.drawable.msg_filehq, getString(R.string.MessageExportAsDocument), () -> share(ACTION_SEND_FILE))
+            .add(R.drawable.msg_filehq, getString(R.string.MessageExportAsFileFullQuality), () -> share(ACTION_SEND_FILE))
             .add(R.drawable.msg_sticker, getString(R.string.MessageExportAsSticker), () -> share(ACTION_SEND_STICKER));
         options.add(R.drawable.msg_send, getString(R.string.MessageExportSendAs), () -> options.openSwipeback(sendOptions));
         if (options.getLastView() instanceof ActionBarMenuSubItem item) {
@@ -637,7 +639,7 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
     }
 
     private void share(int action) {
-        if (exporter.isBusy() || listWidth <= 0 || session.document.getIncludedCount() == 0) {
+        if (exporter.isBusy() || preparingPhotos || listWidth <= 0 || session.document.getIncludedCount() == 0) {
             return;
         }
         if (action == ACTION_SAVE && !MessageExportDelivery.ensureSavePermission(fragment.getParentActivity())) {
@@ -646,7 +648,7 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
         shareButton.setLoading(true);
         exporter.export(listWidth, cardHeight, action == ACTION_SEND_STICKER, new MessageExporter.Callback() {
             @Override
-            public void onExported(File file) {
+            public void onExported(File file, int[] breakRows) {
                 listView.reclaimSharedLayouts();
                 if (action == ACTION_SEND_STICKER) {
                     MessageExportDelivery.createSticker(file, sticker -> {
@@ -655,6 +657,24 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
                             BulletinFactory.of(container, resourcesProvider).createErrorBulletin(getString(R.string.MessageExportFailed)).show();
                         } else if (isShowing()) {
                             MessageExportDelivery.shareInApp(fragment, sticker, false, true, dialogs -> onSent(dialogs, true));
+                        }
+                    });
+                    return;
+                }
+                if (action == ACTION_SEND_PHOTO) {
+                    // Nagram: a tall image is cut into full-width photos so Telegram's photo size
+                    // limit does not shrink it; far too tall for that, it goes as a file
+                    preparingPhotos = true;
+                    MessageExportDelivery.splitForPhotos(file, breakRows, parts -> {
+                        preparingPhotos = false;
+                        shareButton.setLoading(false);
+                        if (!isShowing()) {
+                            return;
+                        }
+                        if (parts == null) {
+                            MessageExportDelivery.shareInApp(fragment, file, false, false, dialogs -> onSent(dialogs, false, getString(R.string.MessageExportTooLongForPhotos)));
+                        } else {
+                            MessageExportDelivery.shareInApp(fragment, file, parts, true, false, dialogs -> onSent(dialogs, false));
                         }
                     });
                     return;
@@ -689,6 +709,11 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
     }
 
     private void onSent(LongSparseArray<TLRPC.Dialog> dialogs, boolean sticker) {
+        onSent(dialogs, sticker, null);
+    }
+
+    // Nagram: note is an extra line under the "sent" text (why a photo was sent as a file)
+    private void onSent(LongSparseArray<TLRPC.Dialog> dialogs, boolean sticker, CharSequence note) {
         dismiss();
         if (dialogs == null || dialogs.size() == 0) {
             return;
@@ -704,18 +729,21 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
         } else {
             text = AndroidUtilities.replaceTags(formatString(sticker ? R.string.MessageExportStickerToChats : R.string.MessageExportToChats, LocaleController.formatPluralString("Chats", dialogs.size())));
         }
-        showSentBulletin(fragment, text, 0);
+        if (note != null) {
+            text = new SpannableStringBuilder(text).append('\n').append(note);
+        }
+        showSentBulletin(fragment, text, 0, note != null ? 4 : 2);
     }
 
-    private static void showSentBulletin(BaseFragment fragment, CharSequence text, int attempt) {
+    private static void showSentBulletin(BaseFragment fragment, CharSequence text, int attempt, int maxLines) {
         if (fragment.getParentActivity() == null || attempt > 40) {
             return;
         }
         if (fragment.getVisibleDialog() != null || !BulletinFactory.canShowBulletin(fragment)) {
-            AndroidUtilities.runOnUIThread(() -> showSentBulletin(fragment, text, attempt + 1), 50);
+            AndroidUtilities.runOnUIThread(() -> showSentBulletin(fragment, text, attempt + 1, maxLines), 50);
             return;
         }
-        BulletinFactory.of(fragment).createSimpleBulletin(R.raw.forward, text, 2).show();
+        BulletinFactory.of(fragment).createSimpleBulletin(R.raw.forward, text, maxLines).show();
     }
 
     private Bitmap snapshotCard() {
