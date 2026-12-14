@@ -10392,7 +10392,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         videoEditedInfo.end = videoCutEnd;
         videoEditedInfo.compressQuality = selectedCompression;
         videoEditedInfo.na_originalQuality = na_isOriginalVideoQuality();
-        videoEditedInfo.na_originalQualityNeedsConvert = videoEditedInfo.na_originalQuality && !na_canSendVideoAsIs();
         videoEditedInfo.na_preferHevc = na_encodesToHevc();
         videoEditedInfo.rotationValue = rotationValue;
         videoEditedInfo.originalWidth = originalWidth;
@@ -15765,6 +15764,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         animateCaption = false;
                     }
                     isCurrentVideo = false;
+                    cropItem.setEnabled(true);
+                    cropItem.setAlpha(1f);
                     if (object instanceof MediaController.PhotoEntry && !((MediaController.PhotoEntry) object).isVideo) {
                         final MediaController.PhotoEntry entry = (MediaController.PhotoEntry) object;
                         if (!entry.isVideo && sendPhotoType != SELECT_TYPE_STICKER && sendPhotoType != SELECT_TYPE_QR && (currentIndex == index ? getCurrentVideoEditedInfo() : entry.editedInfo) == null) {
@@ -21868,10 +21869,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         return na_originalQualitySelected && na_originalVideoQualityAvailable();
     }
 
-    private boolean na_canSendVideoAsIs() {
-        return na_isOriginalVideoQuality() && xyz.nextalone.nagram.helper.OriginalVideoQualityHelper.canSendAsIs(currentPathObject, na_videoCodecMime);
-    }
-
     private boolean na_encodesToHevc() {
         return na_isOriginalVideoQuality() && xyz.nextalone.nagram.helper.OriginalVideoQualityHelper.isHevc(na_videoCodecMime);
     }
@@ -22125,7 +22122,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 ? (editState.croppedMediaEntities != null && !editState.croppedMediaEntities.isEmpty() ? editState.croppedMediaEntities : null)
                 : (editState.mediaEntities != null && !editState.mediaEntities.isEmpty() ? editState.mediaEntities : null);
         Object paintPath = editState.croppedPaintPath != null ? editState.croppedPaintPath : editState.paintPath;
-        return !isH264Video && !na_canSendVideoAsIs() || videoCutStart != 0 || rotationValue != 0 || resultWidth != originalWidth || resultHeight != originalHeight
+        return !isH264Video && !na_isOriginalVideoQuality() || videoCutStart != 0 || rotationValue != 0 || resultWidth != originalWidth || resultHeight != originalHeight
                 || editState.cropState != null || mediaEntities != null || paintPath != null || editState.savedFilterState != null || sendPhotoType == SELECT_TYPE_AVATAR;
     }
 
@@ -22562,6 +22559,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
 
                     updateVideoInfo();
+                    cropItem.setEnabled(videoConvertSupported);
+                    cropItem.setAlpha(videoConvertSupported ? 1f : 0.5f);
                     updateMuteButton();
                 });
             }
