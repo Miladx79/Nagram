@@ -12,6 +12,7 @@ import android.widget.TextView;
 import com.exteragram.messenger.ai.data.Role;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.Emoji;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.BackupImageView;
@@ -97,12 +98,19 @@ public class RoleCell extends FrameLayout {
 
     public void set(Role role, int currentAccount, boolean checked, boolean divider) {
         needDivider = divider;
-        titleView.setText(role.getName());
+        titleView.setText(role.getDisplayName());
         subtitleView.setText(role.getPrompt());
         subtitleView.setVisibility(View.VISIBLE);
         radioButton.setChecked(checked, true);
 
-        AnimatedEmojiDrawable drawable = new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW, currentAccount, role.getEmojiId() != 0 ? role.getEmojiId() : DEFAULT_EMOJI_ID);
+        long emojiId = role.getEmojiId();
+        if (emojiId == 0 && role.getEmoji() != null) {
+            // animated emoji set not loaded yet: show the standard emoji
+            emojiView.setAnimatedEmojiDrawable(null);
+            emojiView.setImageDrawable(Emoji.getEmojiBigDrawable(role.getEmoji()));
+            return;
+        }
+        AnimatedEmojiDrawable drawable = new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW, currentAccount, emojiId != 0 ? emojiId : DEFAULT_EMOJI_ID);
         drawable.setColorFilter(Theme.getAnimatedEmojiColorFilter(resourcesProvider));
         emojiView.setAnimatedEmojiDrawable(drawable);
     }
@@ -142,6 +150,7 @@ public class RoleCell extends FrameLayout {
             return a.checked == b.checked
                     && role.getEmojiId() == other.getEmojiId()
                     && TextUtils.equals(role.getName(), other.getName())
+                    && TextUtils.equals(role.getDisplayName(), other.getDisplayName())
                     && TextUtils.equals(role.getPrompt(), other.getPrompt());
         }
 

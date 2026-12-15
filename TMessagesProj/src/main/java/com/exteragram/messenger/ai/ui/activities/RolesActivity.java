@@ -151,7 +151,7 @@ public class RolesActivity extends BasePreferencesActivity {
         ItemOptions.makeOptions(this, view)
                 .add(R.drawable.msg_edit, LocaleController.getString(R.string.Edit), () -> showRoleEditor(role))
                 .add(R.drawable.msg_copy, LocaleController.getString(R.string.Copy), () -> {
-                    if (AndroidUtilities.addToClipboard(role.getName() + "\n" + role.getPrompt())) {
+                    if (AndroidUtilities.addToClipboard(role.getDisplayName() + "\n" + role.getPrompt())) {
                         BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
                     }
                 })
@@ -176,7 +176,7 @@ public class RolesActivity extends BasePreferencesActivity {
             return;
         }
         new AIEditorAlert.CreateAiStyleAlert(getParentActivity(), getResourceProvider())
-                .setLocalStylePreview(role.getName(), role.getPrompt(), role.getEmojiId(), ROLE_NAME_MAX_LENGTH, ROLE_PROMPT_MAX_LENGTH)
+                .setLocalStylePreview(role.getDisplayName(), role.getPrompt(), role.getEmojiId(), ROLE_NAME_MAX_LENGTH, ROLE_PROMPT_MAX_LENGTH)
                 .show();
     }
 
@@ -223,7 +223,7 @@ public class RolesActivity extends BasePreferencesActivity {
         }
         AlertDialog dialog = new AlertDialog.Builder(parentActivity)
                 .setTitle(LocaleController.getString(R.string.Delete))
-                .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.AIChatDeleteRoleInfo, role.getName())))
+                .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.AIChatDeleteRoleInfo, role.getDisplayName())))
                 .setPositiveButton(LocaleController.getString(R.string.Delete), (d, which) -> deleteRole(role))
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .create();
