@@ -1,6 +1,7 @@
 package tw.nekomimi.nekogram.llm.utils
 
 import org.json.JSONObject
+import xyz.nextalone.nagram.NaConfig
 
 // Ported from Nagram XF (GPL-3.0). The preset registry of XF is replaced by the base URLs our
 // LLM translator uses for the same providers (see LLMTranslator.providerUrls).
@@ -87,21 +88,59 @@ object LlmModelUtil {
         }
     }
 
+    const val THINKING_OFF = 0
+    const val THINKING_LOW = 1
+    const val THINKING_DEFAULT = 2
+
+    @JvmStatic
+    fun getThinkingLevel(): Int = NaConfig.llmThinkingLevel.Int().coerceIn(THINKING_OFF, THINKING_DEFAULT)
+
+    private fun isGeminiFamily(model: String?): Boolean = getBaseModelName(model).lowercase().startsWith("gemini")
+
+    /**
+     * Thinking makes Gemini 3.x flash answer in tens of seconds (it thinks before the first token);
+     * the "thinking" setting trades depth for speed: Off asks for the least reasoning the model
+     * allows (none / minimal), Low asks Gemini for a small budget, Default sends nothing.
+     */
     @JvmStatic
     fun applyReasoningParameters(requestJson: JSONObject, url: String?, model: String?) {
-        if (!isReasoning(model)) {
+        val level = getThinkingLevel()
+        if (level == THINKING_DEFAULT) {
             return
         }
-        val providerPreset = when (url) {
+        val providerPreset = when (url?.trim()?.removeSuffix("/")) {
             GEMINI_BASE_URL -> PRESET_GEMINI
             OPENROUTER_BASE_URL -> PRESET_OPENROUTER
             VERCEL_AI_GATEWAY_BASE_URL -> PRESET_VERCEL_AI_GATEWAY
             else -> null
         }
+        // flash-lite does not think unless asked to; a "low" budget would only make it slower
+        if (level == THINKING_LOW && isGeminiFamily(model) && !getBaseModelName(model).lowercase().contains("lite")) {
+            applyGeminiLow(requestJson, providerPreset, model)
+            return
+        }
+        if (!isReasoning(model)) {
+            return
+        }
         if (isGemma4(model) && providerPreset != PRESET_GEMINI) {
             return
         }
         applyReasoningParametersInternal(requestJson, providerPreset, model)
+    }
+
+    private fun applyGeminiLow(requestJson: JSONObject, providerPreset: Int?, model: String?) {
+        when (providerPreset) {
+            PRESET_OPENROUTER -> requestJson.put("reasoning", JSONObject().put("effort", "low"))
+            PRESET_VERCEL_AI_GATEWAY -> {
+                val thinkingConfig = if (isGemini3(model)) {
+                    JSONObject().put("thinkingLevel", "low")
+                } else {
+                    JSONObject().put("thinkingBudget", 1024)
+                }
+                putProviderOptions(requestJson, "google", JSONObject().put("thinkingConfig", thinkingConfig))
+            }
+            else -> requestJson.put("reasoning_effort", "low")
+        }
     }
 
     private fun applyReasoningParametersInternal(requestJson: JSONObject, providerPreset: Int?, model: String?) {

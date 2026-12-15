@@ -1,6 +1,10 @@
 package tw.nekomimi.nekogram.utils
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -11,6 +15,7 @@ import org.telegram.tgnet.ConnectionsManager
 import tw.nekomimi.nekogram.NekoConfig
 import xyz.nextalone.nagram.network.NetworkRequestBuilder
 import java.net.InetAddress
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 
@@ -28,7 +33,7 @@ object DnsFactory {
         "https://8.8.8.8/resolve",
     )
 
-    private val cache = mutableMapOf<String, List<InetAddress>>()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, List<InetAddress>>()
     private val txtCache = mutableMapOf<String, List<String>>()
 
     class CustomException(message: String) : Exception(message)
@@ -54,81 +59,87 @@ object DnsFactory {
                 if (ConnectionsManager.hasIpv4) "A" else "AAAA"
             } else if (!fallback) "A" else "AAAA"
 
-            val counterAll = AtomicInteger(0)
-            val counterGood = AtomicInteger(0)
-
-            val ret = runBlocking {
-                val ret: List<InetAddress>? = suspendCancellableCoroutine {
-                    for (provider in providers()) {
-                        launch(Dispatchers.IO) {
-                            try {
-                                val response = makeDohJsonRequest(provider, domain, recordType)
-
-                                if (response.statusCode !in 200..299) {
-                                    throw CustomException("$provider not successful: ${response.statusCode}")
-                                }
-
-                                val jsonResponse = JSONObject(response.body)
-                                val status = jsonResponse.optInt("Status", -1)
-
-                                if (status != STATUS_NOERROR && status != STATUS_NXDOMAIN) {
-                                    throw CustomException("$provider DNS error: status=$status")
-                                }
-
-                                if (status == STATUS_NXDOMAIN) {
-                                    throw CustomException("$provider NXDOMAIN")
-                                }
-
-                                val answers = jsonResponse.optJSONArray("Answer")
-                                if (answers == null || answers.length() == 0) {
-                                    if (!noFallback && !fallback) {
-                                        val aaaaResult = lookup(domain, true)
-                                        if (aaaaResult.isNotEmpty()) {
-                                            cache[domain] = aaaaResult
-                                            counterGood.incrementAndGet()
-                                            it.resume(aaaaResult)
-                                        }
-                                    }
-                                    throw CustomException("$provider no answer")
-                                }
-
-                                val addresses = mutableListOf<InetAddress>()
-                                for (i in 0 until answers.length()) {
-                                    val answer = answers.getJSONObject(i)
-                                    val data = answer.optString("data", "")
-                                    if (data.isNotBlank()) {
-                                        try {
-                                            addresses.add(InetAddress.getByName(data))
-                                        } catch (e: Exception) {
-                                            FileLog.w("Failed to parse address: $data")
-                                        }
-                                    }
-                                }
-
-                                if (addresses.isNotEmpty() && counterGood.incrementAndGet() == 1) {
-                                    cache[domain] = addresses
-                                    FileLog.d("DNS Result $domain: $addresses")
-                                    it.resume(addresses)
-                                }
-                            } catch (e: Exception) {
-                                if (e is CustomException) {
-                                    FileLog.e(e)
-                                } else {
-                                    FileLog.w(e.stackTraceToString())
-                                }
+            // All DoH providers are asked at once and the first answer wins. The old version waited
+            // inside runBlocking for every child, including a fixed 5 s delay, so each new host
+            // (AI provider, web search) cost at least 5 s before the first byte; now the lookup
+            // returns on the first answer and gives up after 5 s, falling back to system DNS.
+            val ret: List<InetAddress>? = runBlocking {
+                withTimeoutOrNull(5000L) {
+                    suspendCancellableCoroutine<List<InetAddress>?> { cont ->
+                        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                        val resumed = AtomicBoolean(false)
+                        val finished = AtomicInteger(0)
+                        val providerList = providers()
+                        fun finish(value: List<InetAddress>?) {
+                            if (resumed.compareAndSet(false, true)) {
+                                if (value != null) cache[domain] = value
+                                cont.resume(value)
+                                scope.cancel()
                             }
-                            if (counterAll.incrementAndGet() == providers().size && counterGood.get() == 0) {
-                                it.resume(null)
+                        }
+                        cont.invokeOnCancellation { scope.cancel() }
+                        for (provider in providerList) {
+                            scope.launch {
+                                try {
+                                    val response = makeDohJsonRequest(provider, domain, recordType)
+
+                                    if (response.statusCode !in 200..299) {
+                                        throw CustomException("$provider not successful: ${response.statusCode}")
+                                    }
+
+                                    val jsonResponse = JSONObject(response.body)
+                                    val status = jsonResponse.optInt("Status", -1)
+
+                                    if (status != STATUS_NOERROR && status != STATUS_NXDOMAIN) {
+                                        throw CustomException("$provider DNS error: status=$status")
+                                    }
+
+                                    if (status == STATUS_NXDOMAIN) {
+                                        throw CustomException("$provider NXDOMAIN")
+                                    }
+
+                                    val answers = jsonResponse.optJSONArray("Answer")
+                                    if (answers == null || answers.length() == 0) {
+                                        if (!noFallback && !fallback) {
+                                            val aaaaResult = lookup(domain, true)
+                                            if (aaaaResult.isNotEmpty()) {
+                                                finish(aaaaResult)
+                                            }
+                                        }
+                                        throw CustomException("$provider no answer")
+                                    }
+
+                                    val addresses = mutableListOf<InetAddress>()
+                                    for (i in 0 until answers.length()) {
+                                        val answer = answers.getJSONObject(i)
+                                        val data = answer.optString("data", "")
+                                        if (data.isNotBlank()) {
+                                            try {
+                                                addresses.add(InetAddress.getByName(data))
+                                            } catch (e: Exception) {
+                                                FileLog.w("Failed to parse address: $data")
+                                            }
+                                        }
+                                    }
+
+                                    if (addresses.isNotEmpty()) {
+                                        FileLog.d("DNS Result $domain: $addresses")
+                                        finish(addresses)
+                                    }
+                                } catch (e: Exception) {
+                                    if (e is CustomException) {
+                                        FileLog.e(e)
+                                    } else if (e !is kotlinx.coroutines.CancellationException) {
+                                        FileLog.w(e.stackTraceToString())
+                                    }
+                                }
+                                if (finished.incrementAndGet() == providerList.size) {
+                                    finish(null)
+                                }
                             }
                         }
                     }
-
-                    launch {
-                        delay(5000L)
-                    }
                 }
-
-                ret
             }
 
             if (ret != null) return ret

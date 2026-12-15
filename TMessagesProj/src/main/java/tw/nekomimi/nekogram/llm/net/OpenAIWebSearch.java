@@ -18,6 +18,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.BufferedSource;
+import tw.nekomimi.nekogram.llm.LlmKeyFailover;
 
 /**
  * Runs an OpenAI-compatible chat completion loop with an optional {@code web_search} function tool.
@@ -32,8 +33,11 @@ public final class OpenAIWebSearch {
     private static final int MAX_SEARCHES = 3;
     private static final int MAX_TOOL_ROUNDS = 3;
     private static final int MAX_QUERY_CHARS = 300;
-    private static final int MAX_RESULT_CHARS = 32 * 1024;
+    // Each search result block is fed back to the model; 16 KB keeps the follow-up prompt (and its
+    // time to first token) reasonable while leaving plenty of context.
+    private static final int MAX_RESULT_CHARS = 16 * 1024;
     private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+    private static final int STREAM_CHUNK_CHARS = 10;
     private static final String RESPONSE_ERROR = "Invalid web-search model response";
 
     private OpenAIWebSearch() {
@@ -53,7 +57,11 @@ public final class OpenAIWebSearch {
         }
     }
 
-    public static void execute(OkHttpClient client, String baseUrl, String apiKey, String json,
+    /**
+     * {@code keys} supplies the API key; a round refused for quota (429 / RESOURCE_EXHAUSTED) is
+     * sent again with the provider's next key, searches already done are kept.
+     */
+    public static void execute(OkHttpClient client, String baseUrl, LlmKeyFailover keys, String json,
                                boolean stream, Predicate<Call> register, Search search,
                                OpenAICompatClient.StreamCallback callback) throws Exception {
         JSONObject request;
@@ -86,7 +94,7 @@ public final class OpenAIWebSearch {
                 } else {
                     request.put("tool_choice", "none");
                 }
-                call = OpenAICompatClient.newChatCompletionsCall(client, baseUrl, apiKey, request.toString());
+                call = OpenAICompatClient.newChatCompletionsCall(client, baseUrl, keys.currentKey(), request.toString());
             } catch (Exception e) {
                 FileLog.e("OpenAIWebSearch call creation failed", e);
                 call = null;
@@ -107,10 +115,16 @@ public final class OpenAIWebSearch {
                 if (!response.isSuccessful()) {
                     int code = response.code();
                     FileLog.e("OpenAIWebSearch HTTP " + code);
+                    ResponseBody errorBody = response.body();
+                    String errorText = errorBody != null ? errorBody.string() : "";
+                    if (errorText.length() > 4096) errorText = errorText.substring(0, 4096);
+                    if (keys.switchOnQuota(code, errorText) != null) {
+                        continue; // same round again with the next key
+                    }
                     if (executedSearches == 0 && (code == 400 || code == 404 || code == 422 || code == 501)) {
                         throw new ToolsUnsupportedException(code);
                     }
-                    callback.onError(code, "HTTP " + code);
+                    callback.onError(code, "HTTP " + code + " : " + errorText);
                     return;
                 }
                 turn = readTurn(response.body(), toolRounds);
@@ -199,6 +213,19 @@ public final class OpenAIWebSearch {
             if (stream && !thinkingNotified) {
                 thinkingNotified = true;
                 callback.onThinking();
+            }
+            if (stream) {
+                // The answer after the search round is streamed, so text appears as it is written
+                // instead of after the whole (non-streamed) completion; tool_choice "none" makes
+                // this the final turn (one search round, up to MAX_SEARCHES parallel queries).
+                request.put("tool_choice", "none");
+                request.put("stream", true);
+                String finalJson = request.toString();
+                keys.stream(key -> OpenAICompatClient.newChatCompletionsCall(client, baseUrl, key, finalJson),
+                        register,
+                        (finalCall, cb) -> OpenAICompatClient.streamChatCompletions(finalCall, STREAM_CHUNK_CHARS, cb),
+                        callback);
+                return;
             }
         }
     }

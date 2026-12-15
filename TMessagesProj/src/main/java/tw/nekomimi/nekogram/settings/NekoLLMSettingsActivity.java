@@ -2,6 +2,7 @@ package tw.nekomimi.nekogram.settings;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.text.TextUtils;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -14,10 +15,9 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
-import org.telegram.ui.Components.BulletinFactory;
 
-import kotlin.Unit;
-import tw.nekomimi.nekogram.ui.PopupBuilder;
+import java.util.List;
+import java.util.Locale;
 
 import tw.nekomimi.nekogram.config.CellGroup;
 import tw.nekomimi.nekogram.config.ConfigItem;
@@ -28,6 +28,13 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellHeader;
 import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
+import tw.nekomimi.nekogram.llm.LlmErrors;
+import tw.nekomimi.nekogram.llm.LlmKeyStore;
+import tw.nekomimi.nekogram.llm.LlmModelCache;
+import tw.nekomimi.nekogram.llm.LlmProviders;
+import tw.nekomimi.nekogram.llm.LlmQuotaStore;
+import tw.nekomimi.nekogram.llm.ui.LlmKeysActivity;
+import tw.nekomimi.nekogram.llm.ui.LlmModelPicker;
 import tw.nekomimi.nekogram.transtale.source.LLMTranslator;
 import xyz.nextalone.nagram.NaConfig;
 
@@ -69,9 +76,10 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
 
     // --- Credential section ---
     private final AbstractConfigCell headerCredential = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("LLMApiKey", R.string.LLMApiKey)));
-    private final AbstractConfigCell llmApiKeysRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getLlmApiKeys(), "sk-...", null));
+    private final AbstractConfigCell llmApiKeysRow = cellGroup.appendCell(new ConfigCellCustom("LlmKeysRow", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell llmModelRow = cellGroup.appendCell(new ConfigCellCustom("LLMModel", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell llmFetchModelsRow = cellGroup.appendCell(new ConfigCellCustom("LLMFetchModels", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell llmKeyFailoverRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getLlmKeyFailover(), LocaleController.getString(R.string.LLMKeyFailoverNotice)));
     private final AbstractConfigCell dividerCredential = cellGroup.appendCell(new ConfigCellDivider());
 
     // --- Advanced section ---
@@ -81,11 +89,20 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell llmContextSizeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getLlmContextSize(),
             new String[]{"3", "5", "10", "20"}, null));
     private final AbstractConfigCell llmTemperatureRow = cellGroup.appendCell(new ConfigCellCustom("LLMTemperature", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell llmThinkingRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getLlmThinkingLevel(),
+            new String[]{
+                    LocaleController.getString(R.string.LLMThinkingOff),
+                    LocaleController.getString(R.string.LLMThinkingLow),
+                    LocaleController.getString(R.string.LLMThinkingDefault)
+            }, null));
+    private final AbstractConfigCell llmThinkingDescRow = cellGroup.appendCell(new ConfigCellCustom("LLMThinkingDesc", CellGroup.ITEM_TYPE_TEXT, false));
     private final AbstractConfigCell dividerAdvanced = cellGroup.appendCell(new ConfigCellDivider());
 
     // --- Test section ---
     private final AbstractConfigCell llmTestConnectionRow = cellGroup.appendCell(new ConfigCellCustom("LLMTestConnection", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell dividerTest = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final Runnable keysChanged = () -> AndroidUtilities.runOnUIThread(this::refreshCredentialRows);
 
     @Override
     public String getTitle() {
@@ -109,30 +126,80 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
                 ((ConfigCellTextCheck) row).onClick((org.telegram.ui.Cells.TextCheckCell) view1);
             } else if (row instanceof ConfigCellTextInput) {
                 ((ConfigCellTextInput) row).onClick();
+            } else if (row == llmApiKeysRow) {
+                presentFragment(new LlmKeysActivity(currentProvider()));
             } else if (row == llmModelRow) {
-                showModelDialog(context, position);
+                showModelPicker(context, false);
             } else if (row == llmTemperatureRow) {
                 showTemperatureDialog(context, position);
             } else if (row == llmFetchModelsRow) {
-                fetchModels(context);
+                showModelPicker(context, true);
             } else if (row == llmTestConnectionRow) {
-                testConnection();
+                testConnection(context);
             }
         });
 
         cellGroup.callBackSettingsChanged = (key, newValue) -> {
-            if (key.equals(NaConfig.INSTANCE.getLlmProvider().getKey()) || key.equals(NaConfig.INSTANCE.getLlmApiFormat().getKey())) {
+            if (key.equals(NaConfig.INSTANCE.getLlmProvider().getKey())) {
+                onProviderChanged();
+            } else if (key.equals(NaConfig.INSTANCE.getLlmApiFormat().getKey())) {
                 updateRows();
+            } else if (key.equals(NaConfig.INSTANCE.getLlmApiUrl().getKey())) {
+                refreshCredentialRows();
             }
         };
 
+        LlmKeyStore.addListener(keysChanged);
         addRowsToMap();
         return view;
     }
 
     @Override
+    public void onFragmentDestroy() {
+        LlmKeyStore.removeListener(keysChanged);
+        super.onFragmentDestroy();
+    }
+
+    private static int currentProvider() {
+        return NaConfig.INSTANCE.getLlmProvider().Int();
+    }
+
+    /**
+     * A provider switch must not keep the previous provider's model (Groq showed a Gemini model):
+     * the model becomes valid for the new provider at once (cached list or default) and again
+     * once the key's model list has been fetched.
+     */
+    private void onProviderChanged() {
+        int provider = currentProvider();
+        LlmKeyStore.onProviderChanged();
+        LlmModelCache.ensureValidModel(provider, true);
+        updateRows();
+        refreshCredentialRows();
+        autoFetchModels(provider, true);
+    }
+
+    private void autoFetchModels(int provider, boolean strict) {
+        String key = LlmKeyStore.getActiveKey(provider);
+        if (TextUtils.isEmpty(key)) return;
+        LlmModelCache.refreshIfStale(provider, key, (models, error) -> {
+            if (models != null && provider == currentProvider()) {
+                LlmModelCache.ensureValidModel(provider, strict);
+                refreshCredentialRows();
+            }
+        });
+    }
+
+    private void refreshCredentialRows() {
+        if (listAdapter == null) return;
+        for (AbstractConfigCell row : new AbstractConfigCell[]{llmApiKeysRow, llmModelRow}) {
+            int idx = cellGroup.rows.indexOf(row);
+            if (idx >= 0) listAdapter.notifyItemChanged(idx);
+        }
+    }
+
+    @Override
     protected void setCanNotChange() {
-        boolean isCustom = NaConfig.INSTANCE.getLlmProvider().Int() == LLMTranslator.PROVIDER_CUSTOM;
+        boolean isCustom = currentProvider() == LLMTranslator.PROVIDER_CUSTOM;
 
         cellGroup.rows.remove(llmApiFormatRow);
         cellGroup.rows.remove(llmApiFormatDescRow);
@@ -146,7 +213,7 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
             cellGroup.rows.add(idx, llmApiUrlRow);
         }
         if (getEffectiveApiFormat() != LLMTranslator.API_FORMAT_ANTHROPIC) {
-            cellGroup.rows.add(cellGroup.rows.indexOf(dividerAdvanced), llmTemperatureRow);
+            cellGroup.rows.add(cellGroup.rows.indexOf(llmThinkingRow), llmTemperatureRow);
             normalizeTemperatureConfig();
         }
     }
@@ -155,40 +222,36 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
     public void onResume() {
         super.onResume();
         if (listAdapter != null) {
+            int provider = currentProvider();
+            LlmModelCache.ensureValidModel(provider, false);
             updateRows();
+            refreshCredentialRows();
+            autoFetchModels(provider, false);
         }
     }
 
-    // --- Model dialog ---
-    private void showModelDialog(Context context, int position) {
-        ConfigItem modelConfig = getModelConfigForProvider(NaConfig.INSTANCE.getLlmProvider().Int());
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setTitle(LocaleController.getString("LLMModelName", R.string.LLMModelName));
-
-        android.widget.LinearLayout linearLayout = new android.widget.LinearLayout(context);
-        linearLayout.setOrientation(android.widget.LinearLayout.VERTICAL);
-
-        org.telegram.ui.Components.EditTextBoldCursor editText = new org.telegram.ui.Components.EditTextBoldCursor(context);
-        editText.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
-        editText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        editText.setHint("gpt-4o-mini");
-        editText.setText(modelConfig.String());
-        linearLayout.addView(editText, org.telegram.ui.Components.LayoutHelper.createLinear(
-            org.telegram.ui.Components.LayoutHelper.MATCH_PARENT,
-            org.telegram.ui.Components.LayoutHelper.WRAP_CONTENT,
-            AndroidUtilities.dp(8), 0, AndroidUtilities.dp(10), 0));
-
-        builder.setPositiveButton(LocaleController.getString("OK", R.string.OK), (d, v) -> {
-            modelConfig.setConfigString(editText.getText().toString());
-            listAdapter.notifyItemChanged(position);
+    // --- Model ---
+    private void showModelPicker(Context context, boolean forceRefresh) {
+        int provider = currentProvider();
+        ConfigItem modelConfig = LLMTranslator.getModelConfig(provider);
+        if (modelConfig == null) return;
+        String key = LlmKeyStore.getActiveKey(provider);
+        if (TextUtils.isEmpty(key)) {
+            // no key yet: a list cannot be fetched, but a model id can still be typed
+            LlmModelPicker.showCustomInput(context, getResourceProvider(), modelConfig.String(), model -> {
+                modelConfig.setConfigString(model);
+                refreshCredentialRows();
+            });
+            return;
+        }
+        LlmModelPicker.show(context, getResourceProvider(), provider, key, LLMTranslator.getModel(provider), forceRefresh, model -> {
+            modelConfig.setConfigString(model);
+            refreshCredentialRows();
         });
-        builder.setView(linearLayout);
-        showDialog(builder.create());
     }
 
     private int getEffectiveApiFormat() {
-        return NaConfig.INSTANCE.getLlmProvider().Int() == LLMTranslator.PROVIDER_CUSTOM
+        return currentProvider() == LLMTranslator.PROVIDER_CUSTOM
                 ? NaConfig.INSTANCE.getLlmApiFormat().Int()
                 : LLMTranslator.API_FORMAT_OPENAI_CHAT;
     }
@@ -255,121 +318,66 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
         showDialog(builder.create());
     }
 
-    // --- Fetch models ---
-    private void fetchModels(Context context) {
-        int provider = NaConfig.INSTANCE.getLlmProvider().Int();
-        String apiKey = NaConfig.INSTANCE.getLlmApiKeys().String();
-        if (apiKey == null || apiKey.isEmpty()) {
-            BulletinFactory.of(this).createErrorBulletin(
-                LocaleController.getString("LLMNoModelsFound", R.string.LLMNoModelsFound)).show();
-            return;
-        }
-        String customUrl = provider == LLMTranslator.PROVIDER_CUSTOM ? NaConfig.INSTANCE.getLlmApiUrl().String() : null;
-
-        new Thread(() -> {
-            try {
-                java.util.List<String> models = LLMTranslator.INSTANCE
-                    .fetchModelsBlocking(provider, apiKey, customUrl);
-
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (models == null || models.isEmpty()) {
-                        BulletinFactory.of(NekoLLMSettingsActivity.this).createErrorBulletin(
-                            LocaleController.getString("LLMNoModelsFound", R.string.LLMNoModelsFound)).show();
-                        return;
-                    }
-
-                    PopupBuilder modelBuilder = new PopupBuilder(context);
-                    modelBuilder.setTitle(LocaleController.getString("LLMSelectModel", R.string.LLMSelectModel));
-                    String[] modelArray = models.toArray(new String[0]);
-                    ConfigItem modelConfig = getModelConfigForProvider(provider);
-                    String currentModel = modelConfig.String();
-                    int selected = -1;
-                    for (int i = 0; i < modelArray.length; i++) {
-                        if (modelArray[i].equals(currentModel)) {
-                            selected = i;
-                            break;
-                        }
-                    }
-                    if (selected >= 0) {
-                        modelBuilder.setSelectedItem(selected);
-                    }
-                    modelBuilder.setItems(modelArray, (which, text) -> {
-                        modelConfig.setConfigString(modelArray[which]);
-                        listAdapter.notifyItemChanged(cellGroup.rows.indexOf(llmModelRow));
-                        return Unit.INSTANCE;
-                    });
-                    modelBuilder.show();
-                });
-            } catch (Exception e) {
-                AndroidUtilities.runOnUIThread(() ->
-                    BulletinFactory.of(NekoLLMSettingsActivity.this).createErrorBulletin(
-                        LocaleController.getString("LLMNoModelsFound", R.string.LLMNoModelsFound)).show());
-            }
-        }).start();
-    }
-
     // --- Test connection ---
-    private void testConnection() {
-        int provider = NaConfig.INSTANCE.getLlmProvider().Int();
-        String apiKey = NaConfig.INSTANCE.getLlmApiKeys().String();
-        if (apiKey == null || apiKey.isEmpty()) {
-            BulletinFactory.of(this).createErrorBulletin(
-                String.format(LocaleController.getString("LLMTestFailed", R.string.LLMTestFailed), LocaleController.getString(R.string.LLMTestApiKeyEmpty))).show();
+    private void testConnection(Context context) {
+        int provider = currentProvider();
+        LlmKeyStore.Entry account = LlmKeyStore.getActive(provider);
+        if (account == null) {
+            LlmErrors.showDialog(context, getResourceProvider(), LlmErrors.describe(0, "API key is empty", null), null);
             return;
         }
-        ConfigItem modelConfig = getModelConfigForProvider(provider);
-        String model = modelConfig.String();
-        if (model == null || model.isEmpty()) {
-            String def = LLMTranslator.INSTANCE.getDefaultModel(provider);
-            model = def != null ? def : "";
-        }
-        if (model.isEmpty()) {
-            BulletinFactory.of(this).createErrorBulletin(
-                String.format(LocaleController.getString("LLMTestFailed", R.string.LLMTestFailed), LocaleController.getString(R.string.LLMTestModelEmpty))).show();
+        String model = LLMTranslator.getModel(provider);
+        if (TextUtils.isEmpty(model)) {
+            LlmErrors.showDialog(context, getResourceProvider(), LlmErrors.describe(400, "model is empty", model), null);
             return;
         }
         String customUrl = provider == LLMTranslator.PROVIDER_CUSTOM ? NaConfig.INSTANCE.getLlmApiUrl().String() : null;
         int apiFormat = NaConfig.INSTANCE.getLlmApiFormat().Int();
-        String finalModel = model;
+
+        AlertDialog progress = new AlertDialog(context, AlertDialog.ALERT_TYPE_SPINNER, getResourceProvider());
+        progress.setCanCancel(false);
+        progress.show();
 
         new Thread(() -> {
-            String error = LLMTranslator.INSTANCE
-                .testConnectionBlocking(provider, apiKey, finalModel, customUrl, apiFormat);
-
+            LLMTranslator.TestResult result = LLMTranslator.testConnectionDetailed(provider, account.key, model, customUrl, apiFormat);
+            if (provider == LlmProviders.OPENROUTER) {
+                LlmKeysActivity.fetchOpenRouterCredits(account.key);
+            }
             AndroidUtilities.runOnUIThread(() -> {
-                if (error == null) {
-                    BulletinFactory.of(NekoLLMSettingsActivity.this).createSimpleBulletin(
-                        R.raw.contact_check,
-                        LocaleController.getString("LLMTestSuccess", R.string.LLMTestSuccess)).show();
-                } else {
-                    String msg = error.length() > 100 ? error.substring(0, 100) + "..." : error;
-                    BulletinFactory.of(NekoLLMSettingsActivity.this).createErrorBulletin(
-                        String.format(LocaleController.getString("LLMTestFailed", R.string.LLMTestFailed), msg)).show();
-                }
+                progress.dismiss();
+                if (getParentActivity() == null) return;
+                showTestResult(getParentActivity(), provider, account, model, result);
             });
-        }).start();
+        }, "llm-test").start();
     }
 
-    // --- Helpers ---
-    private static ConfigItem getModelConfigForProvider(int provider) {
-        switch (provider) {
-            case 0: return NaConfig.INSTANCE.getLlmOpenAIModel();
-            case 1: return NaConfig.INSTANCE.getLlmGeminiModel();
-            case 2: return NaConfig.INSTANCE.getLlmGroqModel();
-            case 3: return NaConfig.INSTANCE.getLlmDeepSeekModel();
-            case 4: return NaConfig.INSTANCE.getLlmXAIModel();
-            case 5: return NaConfig.INSTANCE.getLlmZhipuAIModel();
-            case 6: return NaConfig.INSTANCE.getLlmMistralModel();
-            case 7: return NaConfig.INSTANCE.getLlmOpenRouterModel();
-            case 8: return NaConfig.INSTANCE.getLlmQwenModel();
-            case 9: return NaConfig.INSTANCE.getLlmMoonshotModel();
-            case 10: return NaConfig.INSTANCE.getLlmSiliconFlowModel();
-            case 11: return NaConfig.INSTANCE.getLlmCustomModel();
-            case 12: return NaConfig.INSTANCE.getLlmCerebrasModel();
-            case 13: return NaConfig.INSTANCE.getLlmOllamaCloudModel();
-            case 14: return NaConfig.INSTANCE.getLlmVercelAIGatewayModel();
-            default: return NaConfig.INSTANCE.getLlmCustomModel();
+    private void showTestResult(Context context, int provider, LlmKeyStore.Entry account, String model, LLMTranslator.TestResult result) {
+        StringBuilder info = new StringBuilder();
+        info.append(LocaleController.formatString(R.string.LlmTestAccount, account.label)).append('\n');
+        info.append(LocaleController.formatString(R.string.LlmTestModel, model)).append('\n');
+        info.append(LocaleController.formatString(R.string.LlmTestLatency, String.format(Locale.US, "%,d", result.latencyMs)));
+        String quota = LlmQuotaStore.formatDetails(provider, account.key);
+        if (!TextUtils.isEmpty(quota)) {
+            info.append("\n\n").append(quota);
         }
+        if (result.ok) {
+            new AlertDialog.Builder(context, getResourceProvider())
+                    .setTitle(LocaleController.getString(R.string.LLMTestSuccess))
+                    .setMessage(info.toString())
+                    .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                    .show();
+        } else {
+            LlmErrors.Info error = LlmErrors.describe(result.code, result.raw, model);
+            if (result.code == 404) {
+                // the listed model is not usable with this key: move to a model that is
+                List<String> models = LlmModelCache.get(provider, account.key);
+                if (models != null && !models.isEmpty() && LlmModelCache.ensureValidModel(provider, true)) {
+                    info.append("\n\n").append(LocaleController.formatString(R.string.LlmTestSwitchedModel, LLMTranslator.getModel(provider)));
+                }
+            }
+            LlmErrors.showDialog(context, getResourceProvider(), error, info.toString());
+        }
+        refreshCredentialRows();
     }
 
     // --- Adapter ---
@@ -381,15 +389,27 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
 
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean partial, boolean divider) {
-            int viewType = holder.getItemViewType();
             AbstractConfigCell row = cellGroup.rows.get(position);
 
-            // Custom cells need manual binding
-            if (row == llmModelRow) {
+            if (row == llmApiKeysRow) {
                 TextSettingsCell cell = (TextSettingsCell) holder.itemView;
                 cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-                ConfigItem modelConfig = getModelConfigForProvider(NaConfig.INSTANCE.getLlmProvider().Int());
-                cell.setTextAndValue(LocaleController.getString("LLMModelName", R.string.LLMModelName), modelConfig.String(), divider);
+                int provider = currentProvider();
+                List<LlmKeyStore.Entry> keys = LlmKeyStore.getKeys(provider);
+                LlmKeyStore.Entry active = LlmKeyStore.getActive(provider);
+                String value;
+                if (active == null) {
+                    value = LocaleController.getString(R.string.LlmKeysNone);
+                } else if (keys.size() > 1) {
+                    value = LocaleController.formatString(R.string.LlmKeysActiveOf, active.label, keys.size());
+                } else {
+                    value = active.label;
+                }
+                cell.setTextAndValue(LocaleController.getString(R.string.LlmKeysTitle), value, divider);
+            } else if (row == llmModelRow) {
+                TextSettingsCell cell = (TextSettingsCell) holder.itemView;
+                cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                cell.setTextAndValue(LocaleController.getString("LLMModelName", R.string.LLMModelName), LLMTranslator.getModel(currentProvider()), divider);
             } else if (row == llmFetchModelsRow) {
                 TextSettingsCell cell = (TextSettingsCell) holder.itemView;
                 cell.setText(LocaleController.getString("LLMFetchModels", R.string.LLMFetchModels), divider);
@@ -403,6 +423,9 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
                 TextSettingsCell cell = (TextSettingsCell) holder.itemView;
                 cell.setText(LocaleController.getString("LLMTestConnection", R.string.LLMTestConnection), divider);
                 cell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText2));
+            } else if (row == llmThinkingDescRow) {
+                TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
+                cell.setText(LocaleController.getString(R.string.LLMThinkingDesc));
             } else if (row == llmApiFormatDescRow) {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                 int format = NaConfig.INSTANCE.getLlmApiFormat().Int();

@@ -40,19 +40,24 @@ import java.util.concurrent.Executors;
 
 import okhttp3.Call;
 import okhttp3.OkHttpClient;
+import tw.nekomimi.nekogram.llm.LlmKeyFailover;
+import tw.nekomimi.nekogram.llm.LlmKeyStore;
 import tw.nekomimi.nekogram.llm.net.OpenAICompatClient;
 import tw.nekomimi.nekogram.llm.net.OpenAIWebSearch;
 import tw.nekomimi.nekogram.llm.utils.LlmModelUtil;
 import tw.nekomimi.nekogram.llm.utils.LlmUrlNormalizer;
 import tw.nekomimi.nekogram.llm.utils.ReasoningContentFilter;
+import tw.nekomimi.nekogram.transtale.source.LLMTranslator;
 import tw.nekomimi.nekogram.utils.HttpClient;
 
 public class Client {
 
     private static final int STREAM_SYMBOLS_LIMIT = SharedConfig.getDevicePerformanceClass() >= 1 ? 10 : 20;
     private static final int MAX_IMAGE_SIZE = 4 * 1024 * 1024;
-    private static final int MAX_HISTORY_MESSAGES = 32;
-    private static final int MAX_HISTORY_CHARS = 24000;
+    // A long saved conversation is re-sent with every request; 24k characters (~10k tokens in
+    // Persian) noticeably delayed the first token, so the history window is kept smaller.
+    private static final int MAX_HISTORY_MESSAGES = 16;
+    private static final int MAX_HISTORY_CHARS = 12000;
 
     private final int account;
     private final Service serviceOverride;
@@ -185,7 +190,7 @@ public class Client {
                     .followRedirects(false)
                     .followSslRedirects(false)
                     .build();
-            OpenAIWebSearch.execute(searchModelClient, baseUrl, service.getKey(), json, stream,
+            OpenAIWebSearch.execute(searchModelClient, baseUrl, keyFailover(service), json, stream,
                     call -> registerSearchCall(requestId, call), query -> {
                         AndroidUtilities.runOnUIThread(() -> {
                             if (activeRequests.containsKey(requestId) && callback != null) callback.onSearching();
@@ -235,7 +240,12 @@ public class Client {
                         @Override
                         public void onError(int code, String error) {
                             FileLog.e("AI WebSearch model error code=" + code);
-                            searchError(requestId, callback, R.string.AIChatWebSearchFailed);
+                            if (code > 0) {
+                                // the model itself refused (key, quota, model): explain that instead of a search failure
+                                notifyErrorAndFinish(requestId, callback, code, error);
+                            } else {
+                                searchError(requestId, callback, R.string.AIChatWebSearchFailed);
+                            }
                         }
                     });
         } catch (OpenAIWebSearch.ToolsUnsupportedException e) {
@@ -317,27 +327,36 @@ public class Client {
                 return;
             }
 
-            Call call = nativeProtocol
-                    ? NativeChatClient.newCall(HttpClient.INSTANCE.getLlmStreamInstance(), service.getProtocol(), baseUrl, service.getKey(), service.getModel(), requestJson, stream)
-                    : OpenAICompatClient.newChatCompletionsCall(HttpClient.INSTANCE.getLlmStreamInstance(), baseUrl, service.getKey(), requestJson);
-            if (call == null) {
-                notifyErrorAndFinish(requestId, callback, 500, "Failed to create request");
-                return;
-            }
-            activeCalls.put(requestId, call);
-            if (!activeRequests.containsKey(requestId)) {
-                activeCalls.remove(requestId, call);
-                call.cancel();
-                return;
-            }
+            // The same request goes out again with the provider's next key when this one has run
+            // out of quota (before anything was shown); the model stays the user's choice.
+            LlmKeyFailover keys = keyFailover(service);
+            final String finalBaseUrl = baseUrl;
+            LlmKeyFailover.CallFactory calls = key -> nativeProtocol
+                    ? NativeChatClient.newCall(HttpClient.INSTANCE.getLlmStreamInstance(), service.getProtocol(), finalBaseUrl, key, service.getModel(), requestJson, stream)
+                    : OpenAICompatClient.newChatCompletionsCall(HttpClient.INSTANCE.getLlmStreamInstance(), finalBaseUrl, key, requestJson);
 
             if (stream) {
-                streamResponse(call, service.getProtocol(), nativeProtocol, requestId, history, conversationHistory, callback);
+                streamResponse(keys, calls, service.getProtocol(), nativeProtocol, requestId, history, conversationHistory, callback);
             } else {
-                OpenAICompatClient.LlmResponse<String> response = nativeProtocol
-                        ? NativeChatClient.execute(call, service.getProtocol())
-                        : OpenAICompatClient.executeChatCompletions(call);
-                if (!activeRequests.containsKey(requestId)) return;
+                OpenAICompatClient.LlmResponse<String> response;
+                while (true) {
+                    Call call = calls.create(keys.currentKey());
+                    if (call == null) {
+                        notifyErrorAndFinish(requestId, callback, 500, "Failed to create request");
+                        return;
+                    }
+                    if (!registerSearchCall(requestId, call)) {
+                        call.cancel();
+                        return;
+                    }
+                    response = nativeProtocol
+                            ? NativeChatClient.execute(call, service.getProtocol())
+                            : OpenAICompatClient.executeChatCompletions(call);
+                    if (!activeRequests.containsKey(requestId)) return;
+                    if (response.isSuccess() || keys.switchOnQuota(response.httpCode(), response.error()) == null) {
+                        break;
+                    }
+                }
                 if (response.isSuccess()) {
                     String content = ReasoningContentFilter.stripReasoningMarkup(response.data());
                     if (content == null || content.trim().isEmpty()) {
@@ -360,7 +379,7 @@ public class Client {
         }
     }
 
-    private void streamResponse(Call call, int protocol, boolean nativeProtocol, String requestId,
+    private void streamResponse(LlmKeyFailover keys, LlmKeyFailover.CallFactory calls, int protocol, boolean nativeProtocol, String requestId,
                                 AiConfig.HistorySnapshot history,
                                 ArrayList<Message> conversationHistory, GenerationCallback callback) {
         OpenAICompatClient.StreamCallback streamCallback = new OpenAICompatClient.StreamCallback() {
@@ -394,11 +413,36 @@ public class Client {
                 notifyErrorAndFinish(requestId, callback, code != 0 ? code : 500, error);
             }
         };
-        if (nativeProtocol) {
-            NativeChatClient.stream(call, protocol, STREAM_SYMBOLS_LIMIT, streamCallback);
-        } else {
-            OpenAICompatClient.streamChatCompletions(call, STREAM_SYMBOLS_LIMIT, streamCallback);
+        keys.stream(calls, call -> registerSearchCall(requestId, call), (call, cb) -> {
+            if (nativeProtocol) {
+                NativeChatClient.stream(call, protocol, STREAM_SYMBOLS_LIMIT, cb);
+            } else {
+                OpenAICompatClient.streamChatCompletions(call, STREAM_SYMBOLS_LIMIT, cb);
+            }
+        }, streamCallback);
+    }
+
+    /**
+     * Keys this request may use: the service's own key (the account picked in AI Chat, else the
+     * active key) first, then the other keys of the same provider. Only for services that are an
+     * LLM provider of the key list (same base URL); a hand-made service keeps its single key.
+     */
+    private static LlmKeyFailover keyFailover(Service service) {
+        String key = service.getKey();
+        int provider = LlmKeyStore.providerOfKey(key);
+        if (provider < 0 || !sameBaseUrl(LLMTranslator.getChatBaseUrl(provider), service.getUrl())) {
+            return LlmKeyFailover.single(key);
         }
+        return LlmKeyFailover.forProvider(provider, key);
+    }
+
+    private static boolean sameBaseUrl(String a, String b) {
+        if (a == null || b == null) return false;
+        String x = a.trim();
+        String y = b.trim();
+        while (x.endsWith("/")) x = x.substring(0, x.length() - 1);
+        while (y.endsWith("/")) y = y.substring(0, y.length() - 1);
+        return x.equalsIgnoreCase(y);
     }
 
 

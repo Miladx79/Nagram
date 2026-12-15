@@ -28,6 +28,7 @@ object HttpClient {
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .callTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor(tw.nekomimi.nekogram.llm.LlmQuotaInterceptor.INSTANCE)
             .build()
     }
 
@@ -41,6 +42,7 @@ object HttpClient {
             .readTimeout(5, TimeUnit.MINUTES)
             .writeTimeout(60, TimeUnit.SECONDS)
             .callTimeout(0, TimeUnit.SECONDS)
+            .addInterceptor(tw.nekomimi.nekogram.llm.LlmQuotaInterceptor.INSTANCE)
             .build()
     }
 

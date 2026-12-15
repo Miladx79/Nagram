@@ -128,15 +128,9 @@ public class TranscribeHelper {
         if (!apiKey.isEmpty()) {
             return apiKey;
         }
-        // Nagram: the LLM translator's keys, when its provider is Gemini
-        if (NaConfig.INSTANCE.getLlmProvider().Int() == LLMTranslator.PROVIDER_GEMINI) {
-            for (String key : NaConfig.INSTANCE.getLlmApiKeys().String().split(",")) {
-                if (!key.trim().isEmpty()) {
-                    return key.trim();
-                }
-            }
-        }
-        return "";
+        // Nagram: the active Gemini key of the LLM translator's key list
+        String llmKey = tw.nekomimi.nekogram.llm.LlmKeyStore.getActiveKey(LLMTranslator.PROVIDER_GEMINI);
+        return llmKey != null ? llmKey.trim() : "";
     }
 
     private static EditTextBoldCursor createAndSetupEditText(Context context, Theme.ResourcesProvider resourcesProvider, String initialText, String hintText, int imeOptions, boolean requestFocus) {
@@ -552,7 +546,9 @@ public class TranscribeHelper {
             return;
         }
         String customPrompt = NaConfig.INSTANCE.getTranscribeProviderGeminiPrompt().String();
-        final String finalApiKey = apiKey;
+        // The key above first, then the LLM key list's other Gemini keys when it runs out of quota
+        final tw.nekomimi.nekogram.llm.LlmKeyFailover keys =
+                tw.nekomimi.nekogram.llm.LlmKeyFailover.forProvider(LLMTranslator.PROVIDER_GEMINI, apiKey);
         final String finalPrompt = customPrompt.isEmpty() ? GEMINI_PROMPT : customPrompt;
         executorService.submit(() -> {
             String audioPath;
@@ -583,42 +579,51 @@ public class TranscribeHelper {
 
                 OkHttpClient client = getOkHttpClient();
                 RequestBody requestBody = RequestBody.create(jsonRequest, HttpClient.MEDIA_TYPE_JSON);
-                Request request = new Request.Builder()
-                        .url(String.format(GEMINI_API_ENDPOINT, getGeminiModel(), finalApiKey))
-                        .post(requestBody)
-                        .build();
-                try (Response response = client.newCall(request).execute()) {
-                    String responseBody = response.body().string();
-                    if (!response.isSuccessful()) {
-                        throw new IOException("Gemini API request failed: " + response.code() + " " + response.message() + "\nBody: " + responseBody);
-                    }
-                    GeminiResponse geminiResponse = gson.fromJson(responseBody, GeminiResponse.class);
-                    if (geminiResponse != null && geminiResponse.candidates != null && !geminiResponse.candidates.isEmpty()) {
-                        GeminiResponse.Candidate firstCandidate = geminiResponse.candidates.get(0);
-                        if (firstCandidate.content != null && firstCandidate.content.parts != null && !firstCandidate.content.parts.isEmpty()) {
-                            String transcribedText = firstCandidate.content.parts.stream()
-                                    .filter(part -> !TextUtils.isEmpty(part.text))
-                                    .map(part -> part.text)
-                                    .findFirst()
-                                    .orElse(null);
-                            if (transcribedText != null) {
-                                callback.accept(transcribedText.trim(), null);
-                            } else {
-                                String finishReason = firstCandidate.finishReason;
-                                List<GeminiResponse.SafetyRating> safetyRatings = firstCandidate.safetyRatings;
-                                String errorMsg = "Gemini response did not contain text.";
-                                if (finishReason != null) errorMsg += " Finish reason: " + finishReason;
-                                if (safetyRatings != null) errorMsg += " Safety Ratings: " + safetyRatings;
-                                callback.accept(null, new Exception(errorMsg));
+                String model = getGeminiModel();
+                while (true) {
+                    String currentKey = keys.currentKey();
+                    Request request = new Request.Builder()
+                            .url(String.format(GEMINI_API_ENDPOINT, model, currentKey))
+                            .post(requestBody)
+                            .build();
+                    try (Response response = client.newCall(request).execute()) {
+                        String responseBody = response.body().string();
+                        tw.nekomimi.nekogram.llm.LlmQuotaStore.capture(currentKey, response.code(), response::header);
+                        if (!response.isSuccessful()) {
+                            if (keys.switchOnQuota(response.code(), responseBody) != null) {
+                                continue; // same audio again with the next Gemini key
                             }
-                        } else {
-                            callback.accept(null, new Exception("Gemini response structure invalid (no content parts). Finish Reason: " + firstCandidate.finishReason));
+                            throw new IOException("Gemini API request failed: " + response.code() + " " + response.message() + "\nBody: " + responseBody);
                         }
-                    } else if (geminiResponse != null && geminiResponse.promptFeedback != null) {
-                        callback.accept(null, new Exception("Gemini prompt feedback: " + geminiResponse.promptFeedback));
-                    } else {
-                        callback.accept(null, new Exception("Invalid or empty response from Gemini API: " + responseBody));
+                        GeminiResponse geminiResponse = gson.fromJson(responseBody, GeminiResponse.class);
+                        if (geminiResponse != null && geminiResponse.candidates != null && !geminiResponse.candidates.isEmpty()) {
+                            GeminiResponse.Candidate firstCandidate = geminiResponse.candidates.get(0);
+                            if (firstCandidate.content != null && firstCandidate.content.parts != null && !firstCandidate.content.parts.isEmpty()) {
+                                String transcribedText = firstCandidate.content.parts.stream()
+                                        .filter(part -> !TextUtils.isEmpty(part.text))
+                                        .map(part -> part.text)
+                                        .findFirst()
+                                        .orElse(null);
+                                if (transcribedText != null) {
+                                    callback.accept(transcribedText.trim(), null);
+                                } else {
+                                    String finishReason = firstCandidate.finishReason;
+                                    List<GeminiResponse.SafetyRating> safetyRatings = firstCandidate.safetyRatings;
+                                    String errorMsg = "Gemini response did not contain text.";
+                                    if (finishReason != null) errorMsg += " Finish reason: " + finishReason;
+                                    if (safetyRatings != null) errorMsg += " Safety Ratings: " + safetyRatings;
+                                    callback.accept(null, new Exception(errorMsg));
+                                }
+                            } else {
+                                callback.accept(null, new Exception("Gemini response structure invalid (no content parts). Finish Reason: " + firstCandidate.finishReason));
+                            }
+                        } else if (geminiResponse != null && geminiResponse.promptFeedback != null) {
+                            callback.accept(null, new Exception("Gemini prompt feedback: " + geminiResponse.promptFeedback));
+                        } else {
+                            callback.accept(null, new Exception("Invalid or empty response from Gemini API: " + responseBody));
+                        }
                     }
+                    break;
                 }
             } catch (Exception e) {
                 FileLog.e("Gemini transcription error", e);
