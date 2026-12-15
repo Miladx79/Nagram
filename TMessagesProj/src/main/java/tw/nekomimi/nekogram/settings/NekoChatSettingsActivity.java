@@ -61,6 +61,7 @@ import tw.nekomimi.nekogram.helpers.TranscribeHelper;
 import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetail;
+import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetailIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.settings.cell.DoubleTapCell;
@@ -326,6 +327,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell removeFavouriteStickersInRecentStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRemoveFavouriteStickersInRecentStickers()));
     private final AbstractConfigCell dividerSticker = cellGroup.appendCell(new ConfigCellDivider());
 
+    // AI Chat (Nagram XF): services, roles, history and web search
+    private final AbstractConfigCell aiChatRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("AIChat", LocaleController.getString(R.string.AIChat), LocaleController.getString(R.string.AIChatInfo), R.drawable.ai_chat, true, () ->
+            presentFragment(new com.exteragram.messenger.ai.ui.activities.AiPreferencesActivity())));
+    private final AbstractConfigCell dividerAiChat = cellGroup.appendCell(new ConfigCellDivider());
+
     // Reaction
     // Voice-to-text with own API (Nagram XF TranscribeHelper)
     private final AbstractConfigCell headerTranscribe = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.PremiumPreviewVoiceToText)));
@@ -445,6 +451,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 ((ConfigCellSelectBox) a).onClick(view);
             } else if (a instanceof ConfigCellTextInput) {
                 ((ConfigCellTextInput) a).onClick();
+            } else if (a instanceof ConfigCellTextDetailIcon) {
+                ((ConfigCellTextDetailIcon) a).onClick();
             } else if (a instanceof ConfigCellTextDetail) {
                 RecyclerListView.OnItemClickListener o = ((ConfigCellTextDetail) a).onItemClickListener;
                 if (o != null) {

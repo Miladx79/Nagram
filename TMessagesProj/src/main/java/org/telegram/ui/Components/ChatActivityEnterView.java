@@ -248,6 +248,13 @@ import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import kotlin.Unit;
+import com.exteragram.messenger.ai.AiConfig;
+import com.exteragram.messenger.ai.AiController;
+import com.exteragram.messenger.ai.network.Client;
+import com.exteragram.messenger.ai.ui.GenerateFromMessageBottomSheet;
+import com.exteragram.messenger.ai.ui.ResponseAlert;
+import com.exteragram.messenger.ai.ui.activities.AiPreferencesActivity;
+import com.exteragram.messenger.components.ActionRow;
 import kotlin.text.StringsKt;
 import top.qwq2333.nullgram.utils.StringUtils;
 import tw.nekomimi.nekogram.NekoConfig;
@@ -8084,6 +8091,55 @@ public class ChatActivityEnterView extends FrameLayout implements
             aiItem = true;
         }
 
+        // AI Chat (Nagram XF): generate / web search, settings and history actions above the send options
+        if (messageEditText != null && messageEditText.getText().length() > 0 && AiController.canUseAI()) {
+            ArrayList<ActionRow.ActionItem> aiItems = new ArrayList<>();
+            aiItems.add(new ActionRow.ActionItem(R.drawable.ai_chat, true, v -> {
+                if (messageSendPreview != null) {
+                    messageSendPreview.dismiss(false);
+                    messageSendPreview = null;
+                }
+                if (keyboardVisible) closeKeyboard();
+                else if (isPopupShowing()) hidePopup(false);
+                Client aiClient = new Client.Builder().account(currentAccount).build();
+                boolean canOfferWebSearch = canUseAiWebSearchInChat();
+                ResponseAlert.showAlert(parentFragment, aiClient, getEditField().getText().toString(), null, AiConfig.saveHistory, false,
+                        canOfferWebSearch, canOfferWebSearch && AiConfig.webSearch, null, () -> {}, (prompt, response, rich) ->
+                                insertAiResponse(prompt, response, rich)).setDimBehind(true);
+            }, v -> {
+                if (!canUseAiWebSearchInChat()) return false;
+                String input = getEditField().getText().toString();
+                if (messageSendPreview != null) {
+                    messageSendPreview.dismiss(false);
+                    messageSendPreview = null;
+                }
+                new GenerateFromMessageBottomSheet(input, null, parentFragment, getContext(), data -> {
+                    Client aiClient = new Client.Builder().account(currentAccount).build();
+                    ResponseAlert.showAlert(parentFragment, aiClient, data.prompt(), null, data.useHistory(), false,
+                            canUseAiWebSearchInChat(), data.allowWebSearch(), null, null, (prompt, response, rich) ->
+                                    insertAiResponse(prompt, response, rich)).setDimBehind(true);
+                }, AiConfig.saveHistory, true).show();
+                return true;
+            }, R.string.AIChatGenerate, R.string.AIChatWebSearch));
+            aiItems.add(new ActionRow.ActionItem(R.drawable.msg_settings, true, v -> {
+                if (messageSendPreview != null) {
+                    messageSendPreview.dismiss(false);
+                    messageSendPreview = null;
+                }
+                parentFragment.presentFragment(new AiPreferencesActivity());
+            }));
+            aiItems.add(new ActionRow.ActionItem(R.drawable.msg_delete, AiConfig.saveHistory, v -> {
+                if (messageSendPreview != null) {
+                    messageSendPreview.dismiss(false);
+                    messageSendPreview = null;
+                }
+                AiController.clearHistory(parentFragment, resourcesProvider, true);
+            }));
+            ActionRow actionRow = new ActionRow(getContext(), resourcesProvider, aiItems);
+            options.addView(actionRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
+            options.addGap();
+        }
+
         final boolean self = parentFragment != null && UserObject.isUserSelf(parentFragment.getCurrentUser());
         boolean scheduleButtonValue = parentFragment != null && parentFragment.canScheduleMessage();
         boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isInScheduleMode());
@@ -9246,6 +9302,12 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     // [AI-SEND-MENU] shared by the AI button (3+ lines) and the send long-press menu (any length)
+    // AI Chat (Nagram XF): web search may read the draft only where the chat allows it
+    private boolean canUseAiWebSearchInChat() {
+        return parentFragment != null && !isStories && !DialogObject.isEncryptedDialog(dialog_id)
+                && parentFragment.canUseAiWebSearch();
+    }
+
     private boolean canOpenAiEditor() {
         if (parentFragment == null || parentFragment.isSecretChat() || isStories) return false;
         if (dictation != null && dictation.isActive()) return false;
@@ -16550,6 +16612,67 @@ public class ChatActivityEnterView extends FrameLayout implements
             );
         }
         setRichDraftPreview(null);
+    }
+
+    /**
+     * AI Chat (Nagram XF): inserts an AI answer into the composer. An answer that parses as rich
+     * text becomes a rich draft when the account can post rich messages, so headings, lists and
+     * code keep their formatting; otherwise the plain text is typed into the input field.
+     */
+    public void insertAiResponse(String prompt, CharSequence response, TL_iv.RichMessage rich) {
+        if (messageEditText == null || TextUtils.isEmpty(response)) {
+            return;
+        }
+        if (rich != null && richDraftPreview != null) {
+            final MessagesController messagesController = MessagesController.getInstance(currentAccount);
+            if (messagesController.richEditorAvailable() && messagesController.richEditorAllowed()) {
+                final TL_iv.RichMessage draft = buildAiRichDraft(prompt, rich);
+                if (draft != null) {
+                    saveRichDraft(draft);
+                    openKeyboard();
+                    return;
+                }
+            }
+        }
+        if (AiConfig.insertAsQuote) {
+            final SpannableStringBuilder quoted = new SpannableStringBuilder(response);
+            quoted.append("\n");
+            getEditField().setText(quoted);
+            QuoteSpan.putQuoteToEditable(getEditText(), AiConfig.showResponseOnly ? 0 : prompt.length() + 4, getEditText().length() - 1, true);
+        } else {
+            getEditField().setText(response);
+        }
+        getEditField().setSelection(getEditField().length());
+        openKeyboard();
+    }
+
+    /** Wraps an AI answer into a rich draft, adding the prompt prefix and the quote container. */
+    private TL_iv.RichMessage buildAiRichDraft(String prompt, TL_iv.RichMessage answer) {
+        final ArrayList<TL_iv.PageBlock> blocks = new ArrayList<>();
+        if (!AiConfig.showResponseOnly && !TextUtils.isEmpty(prompt)) {
+            final TL_iv.textPlain text = new TL_iv.textPlain();
+            text.text = "→ " + prompt;
+            final TL_iv.pageBlockParagraph paragraph = new TL_iv.pageBlockParagraph();
+            paragraph.text = text;
+            blocks.add(paragraph);
+        }
+        blocks.addAll(answer.blocks);
+        if (blocks.isEmpty()) {
+            return null;
+        }
+        final TL_iv.RichMessage draft = new TL_iv.RichMessage();
+        draft.rtl = answer.rtl;
+        if (AiConfig.insertAsQuote) {
+            final TL_iv.pageBlockBlockquoteBlocks quote = new TL_iv.pageBlockBlockquoteBlocks();
+            quote.blocks.addAll(blocks);
+            quote.caption = new TL_iv.textEmpty();
+            draft.blocks.add(quote);
+        } else {
+            draft.blocks.addAll(blocks);
+        }
+        draft.photos.addAll(answer.photos);
+        draft.documents.addAll(answer.documents);
+        return draft;
     }
 
     public void saveRichDraft(TL_iv.RichMessage rich) {

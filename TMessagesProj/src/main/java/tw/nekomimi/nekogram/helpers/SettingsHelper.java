@@ -264,6 +264,12 @@ public class SettingsHelper {
             };
             items.add(new SettingsSearchResult(16900 + i, title, n_title, aboutTitle, R.drawable.msg_info, open));
         }
+        // AI Chat page (Nagram XF), also reachable from N-Config > Chat
+        String aiChatTitle = LocaleController.getString(R.string.AIChat);
+        if (aiChatTitle != null && !aiChatTitle.isEmpty() && !aiChatTitle.startsWith("LOC_ERR")) {
+            items.add(new SettingsSearchResult(16950, aiChatTitle, n_title, null, R.drawable.ai_chat,
+                    () -> callback.presentFragment(new com.exteragram.messenger.ai.ui.activities.AiPreferencesActivity())));
+        }
         return items;
     }
 }

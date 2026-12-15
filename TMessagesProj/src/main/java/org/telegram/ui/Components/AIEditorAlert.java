@@ -27,6 +27,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import com.exteragram.messenger.ai.TelegramAiReplacement;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.ReplacementSpan;
@@ -34,6 +35,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -1209,7 +1211,8 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     }
 
     private boolean hasAlways() {
-        return alwaysCell != null && onSendListener != null && !editing && !isRich() && dialogId != 0;
+        return alwaysCell != null && onSendListener != null && !editing && !isRich() && dialogId != 0
+                && !TelegramAiReplacement.replacesEditor(currentAccount);
     }
 
     private void ensureAlwaysCell() {
@@ -1695,7 +1698,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         return MathUtils.clamp(layout.getLineCount(), 1, 10);
     }
 
-    /** [AI-ALWAYS] The compose request for a tab (everything but the text) — shared by the sheet and "Always use". */
+    /** Builds the compose options shared by the preview and persistent chat style. */
     private TLRPC.TL_messages_composeMessageWithAI buildRequest(int tab) {
         final TLRPC.TL_messages_composeMessageWithAI req = new TLRPC.TL_messages_composeMessageWithAI();
         if (tab == TAB_TRANSLATE) {
@@ -1726,6 +1729,8 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     }
 
     private int requestId = -1;
+    private Runnable aiReplacementCancel;
+    private int aiReplacementGeneration;
 
     private boolean loading;
     private TLRPC.TL_messages_composeMessageWithAI[] lastRequest = new TLRPC.TL_messages_composeMessageWithAI[3];
@@ -1786,7 +1791,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             fixedText = loadingText;
         }
 
-        requestId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
+        final Utilities.Callback2<TLRPC.TL_composedMessageWithAI, TLRPC.TL_error> handleResult = (res, err) -> {
             requestId = -1;
 
             loading = false;
@@ -1837,7 +1842,29 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             }
 
             adapter.update(true);
-        });
+        };
+        if (TelegramAiReplacement.replacesEditor(currentAccount)) {
+            final int generation = ++aiReplacementGeneration;
+            final TL_aicompose.AiComposeTone tone = tab == TAB_STYLE ? styleTabs.getSelectedTone()
+                    : tab == TAB_TRANSLATE ? translateToneObj : null;
+            aiReplacementCancel = TelegramAiReplacement.compose(req, tone, from_lang,
+                    result -> AndroidUtilities.runOnUIThread(() -> {
+                        if (generation != aiReplacementGeneration) return;
+                        aiReplacementCancel = null;
+                        handleResult.run(result, null);
+                    }),
+                    (code, errorText) -> AndroidUtilities.runOnUIThread(() -> {
+                        if (generation != aiReplacementGeneration) return;
+                        aiReplacementCancel = null;
+                        final TLRPC.TL_error error = new TLRPC.TL_error();
+                        error.code = code;
+                        error.text = errorText;
+                        handleResult.run(null, error);
+                    }));
+        } else {
+            requestId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread,
+                    (res, err) -> handleResult.run((TLRPC.TL_composedMessageWithAI) res, err));
+        }
 
         adapter.update(true);
     }
@@ -1951,6 +1978,11 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
     }
 
     private void cancelRequest() {
+        ++aiReplacementGeneration;
+        if (aiReplacementCancel != null) {
+            aiReplacementCancel.run();
+            aiReplacementCancel = null;
+        }
         if (requestId >= 0) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(requestId, true);
             requestId = -1;
@@ -2443,6 +2475,13 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         private final ButtonWithCounterView button;
 
         private Long emoji_id;
+        private TLRPC.Document selectedDocument;
+
+        /** When set the editor works on a locally stored role instead of a server side AI style. */
+        private boolean localMode;
+        private boolean localEditing;
+        private boolean localPreview;
+        private Utilities.Callback3Return<String, String, Long, Boolean> onLocalSaved;
 
         private SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow selectAnimatedEmojiDialog;
 
@@ -2592,14 +2631,30 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             button.setText(getString(R.string.AIEditorStyleCreate));
             button.setOnClickListener(v -> {
                 if (button.isLoading()) return;
+                if (localPreview) return;
                 if (!button.isEnabled()) {
-                    if (emoji_id == null) {
-                        openIconDialog();
+                    if (localMode || emoji_id != null) {
+                        return;
                     }
+                    openIconDialog();
                     return;
                 }
 
                 button.setLoading(true);
+                if (localMode) {
+                    boolean saved = true;
+                    if (onLocalSaved != null && !onLocalSaved.run(titleCell.getText().toString(), promptCell.getText().toString(), emoji_id)) {
+                        saved = false;
+                    }
+                    button.setLoading(false);
+                    if (saved) {
+                        dismiss();
+                    } else {
+                        titleCell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        AndroidUtilities.shakeView(titleCell);
+                    }
+                    return;
+                }
                 if (editing != null) {
                     final TL_aicompose.updateTone req = new TL_aicompose.updateTone();
                     req.flags |= TLObject.FLAG_0;
@@ -2655,11 +2710,12 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         }
 
         private void openIconDialog() {
-            if (selectAnimatedEmojiDialog != null) {
+            if (localPreview || selectAnimatedEmojiDialog != null) {
                 return;
             }
-            final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[] popup = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[1];
-            SelectAnimatedEmojiDialog popupLayout = new SelectAnimatedEmojiDialog(null, getContext(), true, dp(150), SelectAnimatedEmojiDialog.TYPE_AI_STYLE_ICON, resourcesProvider) {
+            final int xOffset = dp(150);
+            final int yOffset = -dp(390);
+            SelectAnimatedEmojiDialog popupLayout = new SelectAnimatedEmojiDialog(null, getContext(), localMode, xOffset, SelectAnimatedEmojiDialog.TYPE_AI_STYLE_ICON, resourcesProvider) {
                 @Override
                 protected boolean willApplyEmoji(View view, Long documentId, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) {
                     if (gift != null) {
@@ -2672,25 +2728,49 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                 @Override
                 protected void onEmojiSelected(View emojiView, Long documentId, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) {
                     emoji_id = documentId;
+                    selectedDocument = document;
                     updateIcon();
                     updateButton();
-                    if (popup[0] != null) {
-                        selectAnimatedEmojiDialog = null;
-                        popup[0].dismiss();
+                    if (selectAnimatedEmojiDialog != null) {
+                        selectAnimatedEmojiDialog.dismiss();
                     }
                 }
             };
             popupLayout.setSelected(emoji_id);
             popupLayout.setSaveState(1);
-            popup[0] = selectAnimatedEmojiDialog = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow(popupLayout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT) {
-                @Override
-                public void dismiss() {
-                    super.dismiss();
+            final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow popup =
+                new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow(popupLayout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+            selectAnimatedEmojiDialog = popup;
+            final int[] lastPosition = new int[2];
+            final int[] position = new int[2];
+            iconButton.getLocationInWindow(lastPosition);
+            final ViewTreeObserver observer = iconButton.getViewTreeObserver();
+            final ViewTreeObserver.OnPreDrawListener followAnchor = () -> {
+                if (popup.isShowing() && iconButton.isAttachedToWindow()) {
+                    iconButton.getLocationInWindow(position);
+                    if (position[0] != lastPosition[0] || position[1] != lastPosition[1]) {
+                        lastPosition[0] = position[0];
+                        lastPosition[1] = position[1];
+                        popup.update(iconButton, xOffset, yOffset, -1, -1);
+                    }
+                }
+                return true;
+            };
+            popup.setOnDismissListener(() -> {
+                if (observer.isAlive()) {
+                    observer.removeOnPreDrawListener(followAnchor);
+                }
+                if (selectAnimatedEmojiDialog == popup) {
                     selectAnimatedEmojiDialog = null;
                 }
-            };
-            popup[0].showAsDropDown(iconButton, dp(150), -dp(390), Gravity.BOTTOM);
-            popup[0].dimBehind();
+            });
+            popup.showAsDropDown(iconButton, xOffset, yOffset, Gravity.BOTTOM);
+            if (popup.isShowing()) {
+                observer.addOnPreDrawListener(followAnchor);
+                popup.dimBehind();
+            } else {
+                selectAnimatedEmojiDialog = null;
+            }
         }
 
         @Override
@@ -2704,6 +2784,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             editing = tone;
 
             emoji_id = editing.emoji_id;
+            selectedDocument = null;
             updateIcon();
             titleCell.setText(editing.title);
             promptCell.setText(editing.prompt);
@@ -2724,6 +2805,57 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             return this;
         }
 
+        /**
+         * Switches the sheet into local role editing. The callback receives the edited name,
+         * prompt and emoji and returns whether the caller accepted the change.
+         */
+        public CreateAiStyleAlert setLocalStyle(String name, String prompt, long emoji, boolean isEditing, int maxNameLength, int maxPromptLength, Utilities.Callback3Return<String, String, Long, Boolean> onSave) {
+            localMode = true;
+            localEditing = isEditing;
+            localPreview = false;
+            onLocalSaved = onSave;
+            emoji_id = emoji != 0 ? emoji : null;
+            selectedDocument = null;
+            updateIcon();
+
+            titleCell.setMaxLength(maxNameLength);
+            titleCell.editText.setHint(getString(R.string.AIChatRoleName));
+            titleCell.setText(name);
+
+            promptCell.setMaxLength(maxPromptLength);
+            promptCell.setShowLimitWhenNear(Math.max(100, maxPromptLength / 2));
+            promptCell.editText.setHint(getString(R.string.AIChatPromptHint));
+            promptCell.setText(prompt);
+
+            actionBar.setTitle(getString(isEditing ? R.string.AIChatEditRole : R.string.AIChatNewRole));
+            button.setText(getString(isEditing ? R.string.AIEditorStyleEdit : R.string.AIEditorStyleCreate));
+
+            updateButton();
+            adapter.update(false);
+            return this;
+        }
+
+        /** Read only variant of {@link #setLocalStyle} used to preview a suggested role. */
+        public CreateAiStyleAlert setLocalStylePreview(String name, String prompt, long emoji, int maxNameLength, int maxPromptLength) {
+            setLocalStyle(name, prompt, emoji, false, maxNameLength, maxPromptLength, null);
+            localPreview = true;
+            iconButton.setEnabled(false);
+            titleCell.editText.setFocusable(false);
+            titleCell.editText.setFocusableInTouchMode(false);
+            titleCell.editText.setCursorVisible(false);
+            promptCell.editText.setFocusable(false);
+            promptCell.editText.setFocusableInTouchMode(false);
+            promptCell.editText.setCursorVisible(false);
+            promptCell.editText.setMaxLines(Integer.MAX_VALUE);
+            final int padding = backgroundPaddingLeft;
+            recyclerListView.setPadding(padding, 0, padding, dp(6));
+            buttonContainer.setVisibility(View.GONE);
+            actionBar.setTitle(getString(R.string.Info));
+            updateButton();
+            adapter.update(false);
+            return this;
+        }
+
         private Utilities.Callback<TL_aicompose.AiComposeTone> onToneEdited;
         public CreateAiStyleAlert setOnToneEdited(Utilities.Callback<TL_aicompose.AiComposeTone> listener) {
             this.onToneEdited = listener;
@@ -2738,15 +2870,21 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                 icon.setImageResource(R.drawable.menu_smile_add);
                 icon.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogEmptyImage, resourcesProvider), PorterDuff.Mode.SRC_IN));
             } else {
-                icon.setAnimatedEmojiDrawable(new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_LARGE, currentAccount, emoji_id));
+                icon.setAnimatedEmojiDrawable(selectedDocument != null
+                    ? new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_LARGE, currentAccount, selectedDocument)
+                    : new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_LARGE, currentAccount, emoji_id));
                 icon.setColorFilter(null);
                 icon.setEmojiColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider), PorterDuff.Mode.SRC_IN));
             }
         }
 
         private void updateButton() {
+            if (localPreview) {
+                button.setEnabled(false);
+                return;
+            }
             button.setEnabled(
-                emoji_id != null &&
+                (localMode || emoji_id != null) &&
                 titleCell.getText().length() > 0 &&
                 promptCell.getText().length() > 0
             );
@@ -2768,18 +2906,24 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             items.add(UItem.asShadow(null));
             items.add(UItem.asCustom(promptCell));
             items.add(UItem.asShadow(null));
-            if (editing != null) {
+            if (editing != null && !localMode) {
                 items.add(UItem.asButton(1, getString(R.string.AIEditorDeleteStyle)).red());
                 items.add(UItem.asShadow(null));
+            }
+            if (localMode) {
+                return;
             }
             items.add(UItem.asCustomShadow(checkboxCell));
         }
 
         @Override
         protected CharSequence getTitle() {
+            if (localMode) {
+                return getString(localEditing ? R.string.AIChatEditRole : R.string.AIChatNewRole);
+            }
             return editing != null ? getString(R.string.AIEditorEditStyle) : getString(R.string.AIEditorNewStyle);
         }
-    
+
         private int themedGrayColor;
         @Override
         public void onThemeColorsChanged() {
@@ -2791,7 +2935,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                     setBackgroundColor(themedGray);
                     buttonContainer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { Theme.multAlpha(themedGray, 0.0f), themedGray, themedGray }));
                 }
-        
+
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -3104,7 +3248,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         protected CharSequence getTitle() {
             return tone == null ? "" : tone.title;
         }
-    
+
         private int themedGrayColor;
         @Override
         public void onThemeColorsChanged() {
@@ -3116,7 +3260,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                     setBackgroundColor(themedGray);
                     buttonContainer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { Theme.multAlpha(themedGray, 0.0f), themedGray, themedGray }));
                 }
-        
+
             } catch (Exception e) {
                 FileLog.e(e);
             }
@@ -3135,7 +3279,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                 setBackgroundColor(themedGray);
                 buttonContainer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { Theme.multAlpha(themedGray, 0.0f), themedGray, themedGray }));
             }
-    
+
         } catch (Exception e) {
             FileLog.e(e);
         }

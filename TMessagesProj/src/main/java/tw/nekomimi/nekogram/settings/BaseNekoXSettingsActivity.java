@@ -391,6 +391,7 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
                     view = new HeaderCell(mContext, getResourceProvider());
                     break;
                 case CellGroup.ITEM_TYPE_TEXT_DETAIL:
+                case CellGroup.ITEM_TYPE_TEXT_DETAIL_ICON:
                     view = new TextDetailSettingsCell(mContext);
                     break;
                 case CellGroup.ITEM_TYPE_TEXT:

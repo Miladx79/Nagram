@@ -564,5 +564,47 @@ object LLMTranslator : Translator {
 
     fun getDefaultModel(provider: Int): String? = providerModels[provider]
 
+    // --- AI Chat (ported from Nagram XF) reuses the translator's provider, model and API keys ---
+
+    /** True when the LLM translator has an API key, so AI Chat can borrow its provider. */
+    @JvmStatic
+    fun isAvailableForChat(): Boolean {
+        updateApiKeys()
+        if (apiKeys.isEmpty()) return false
+        val provider = NaConfig.llmProvider.Int()
+        return providerUrls.containsKey(provider) || !NaConfig.llmApiUrl.String().isNullOrBlank()
+    }
+
+    /** Base URL of the translator's provider without the endpoint suffix. */
+    @JvmStatic
+    fun getChatBaseUrl(): String {
+        val provider = NaConfig.llmProvider.Int()
+        val rawUrl = providerUrls[provider] ?: NaConfig.llmApiUrl.String().let {
+            if (it.isNullOrBlank()) "https://api.openai.com/v1" else it
+        }
+        return rawUrl.trim().removeSuffix("/").removeSuffix("/chat/completions")
+            .removeSuffix("/messages").removeSuffix("/responses")
+    }
+
+    @JvmStatic
+    fun getChatModel(): String = getModel(NaConfig.llmProvider.Int())
+
+    /** True when the translator talks to its custom endpoint with the Anthropic Messages API. */
+    @JvmStatic
+    fun isChatAnthropicFormat(): Boolean {
+        val provider = NaConfig.llmProvider.Int()
+        return !providerUrls.containsKey(provider) && NaConfig.llmApiFormat.Int() == API_FORMAT_ANTHROPIC
+    }
+
+    /**
+     * First key of the translator's key list, or null. AI Chat keys its saved history by the
+     * service identity (URL, model, key), so it keeps one key instead of rotating per request.
+     */
+    @JvmStatic
+    fun getFirstChatApiKey(): String? {
+        updateApiKeys()
+        return apiKeys.firstOrNull()
+    }
+
     private class RateLimitException(message: String) : Exception(message)
 }

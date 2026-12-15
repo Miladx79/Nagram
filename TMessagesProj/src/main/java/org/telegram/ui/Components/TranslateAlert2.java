@@ -31,6 +31,8 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
+
+import com.exteragram.messenger.ai.TelegramAiReplacement;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -418,6 +420,30 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
 //            req.from_lang = fromLanguage;
 //        }
         req.to_lang = normalizeLanguage(lang);
+        // AI Chat (Nagram XF): translate plain text with the user's own AI service when chosen
+        if (reqPeer == null && textWithEntities != null && TelegramAiReplacement.replacesSummaries(currentAccount)) {
+            TelegramAiReplacement.translate(textWithEntities.text, lang, result -> AndroidUtilities.runOnUIThread(() -> {
+                reqId = null;
+                firstTranslation = false;
+                TLRPC.TL_textWithEntities text = preprocess(textWithEntities, result);
+                CharSequence translated = SpannableStringBuilder.valueOf(text.text);
+                MessageObject.addEntitiesToText(translated, text.entities, false, true, false, false);
+                translated = preprocessText(translated);
+                textView.setText(translated);
+                adapter.updateMainView(textViewContainer);
+            }), (code, message) -> AndroidUtilities.runOnUIThread(() -> {
+                reqId = null;
+                if (firstTranslation) {
+                    dismiss();
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, LocaleController.getString(R.string.TranslationFailedAlert2));
+                } else {
+                    BulletinFactory.of((FrameLayout) containerView, resourcesProvider).createErrorBulletin(LocaleController.getString(R.string.TranslationFailedAlert2)).show();
+                    headerView.toLanguageTextView.setText(languageName(toLanguage = prevToLanguage));
+                    adapter.updateMainView(textViewContainer);
+                }
+            }));
+            return;
+        }
         reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
             AndroidUtilities.runOnUIThread(() -> {
                 reqId = null;

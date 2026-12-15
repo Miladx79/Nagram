@@ -1601,6 +1601,50 @@ object NaConfig {
             ConfigItem.configTypeString,
             "0.7"
         )
+    // AI Chat (Nagram XF): Telegram's AI editor / summaries served by the user's own AI service
+    val replaceTelegramAiEditor =
+        addConfig(
+            "ReplaceTelegramAiEditor",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val replaceTelegramAiSummaries =
+        addConfig(
+            "ReplaceTelegramAiSummaries",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // AI Chat web search: optional API key of each search provider (kept like the LLM keys)
+    val aiChatSearchKeyExa =
+        addConfig(
+            "AIChatSearchKeyExa",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val aiChatSearchKeyTavily =
+        addConfig(
+            "AIChatSearchKeyTavily",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val aiChatSearchKeyFirecrawl =
+        addConfig(
+            "AIChatSearchKeyFirecrawl",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val aiChatSearchKeyKeenable =
+        addConfig(
+            "AIChatSearchKeyKeenable",
+            ConfigItem.configTypeString,
+            ""
+        )
+    val aiChatSearchKeyParallel =
+        addConfig(
+            "AIChatSearchKeyParallel",
+            ConfigItem.configTypeString,
+            ""
+        )
     val mainTabsStyle =
         addConfig(
             "MainTabsStyle",

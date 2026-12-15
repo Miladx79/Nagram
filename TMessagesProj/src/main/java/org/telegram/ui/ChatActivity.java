@@ -421,6 +421,11 @@ import tw.nekomimi.nekogram.helpers.remote.PagePreviewRulesHelper;
 import tw.nekomimi.nekogram.parts.MessageTransKt;
 import tw.nekomimi.nekogram.settings.NekoSettingsActivity;
 import tw.nekomimi.nekogram.transtale.Translator;
+import com.exteragram.messenger.ai.AiConfig;
+import com.exteragram.messenger.ai.AiController;
+import com.exteragram.messenger.ai.network.Client;
+import com.exteragram.messenger.ai.ui.GenerateFromMessageBottomSheet;
+import com.exteragram.messenger.ai.ui.ResponseAlert;
 import tw.nekomimi.nekogram.transtale.popupwrapper.LanguageDetector;
 import tw.nekomimi.nekogram.ui.BottomBuilder;
 import tw.nekomimi.nekogram.ui.MessageDetailsActivity;
@@ -526,6 +531,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int nkbtn_sticker_copy_png = 2032;
     // entinyGram message bookmarks (ChatHelper.OPTION_BOOKMARK there)
     public final static int nkbtn_bookmark = 2039;
+    private final static int nkbtn_ai_chat = 2060; // AI Chat: Generate from Message (Nagram XF)
 
 
     public int shareAlertDebugMode = DEBUG_SHARE_ALERT_MODE_NORMAL;
@@ -49004,6 +49010,10 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
+            case nkbtn_ai_chat: {
+                handleAiChat(selectedObject, selectedObjectGroup);
+                break;
+            }
             case nkbtn_stickerdl: {
                 if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                     getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
@@ -49237,6 +49247,84 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         MessageTransKt.translateMessages(this);
+    }
+
+    // --- AI Chat (Nagram XF) ---
+
+    /** Web search may see the message text only where the chat allows copying it out. */
+    public boolean canUseAiWebSearch() {
+        return !isSecretChat() && !DialogObject.isEncryptedDialog(getDialogId()) && getDialogId() != UserObject.VERIFY
+                && !isAiNoForwardsChat(currentChat) && !getMessagesController().isPeerNoForwards(getDialogId());
+    }
+
+    private boolean isAiNoForwardsChat(TLRPC.Chat chat) {
+        if (chat == null) {
+            return false;
+        }
+        if (chat.migrated_to != null) {
+            TLRPC.Chat migratedTo = getMessagesController().getChat(chat.migrated_to.channel_id);
+            if (migratedTo != null) {
+                return migratedTo.noforwards;
+            }
+        }
+        return chat.noforwards;
+    }
+
+    private boolean canSendMessageToAiWebSearch(MessageObject message) {
+        if (message == null || message.messageOwner == null || message.isSecretMedia() || message.messageOwner.noforwards) return false;
+        long messageDialogId = message.getDialogId();
+        return !DialogObject.isEncryptedDialog(messageDialogId)
+                && !getMessagesController().isPeerNoForwards(messageDialogId)
+                && (messageDialogId >= 0 || !isAiNoForwardsChat(getMessagesController().getChat(-messageDialogId)));
+    }
+
+    private void handleAiChat(MessageObject selectedObject, MessageObject.GroupedMessages selectedObjectGroup) {
+        if (selectedObject == null) return;
+
+        String messageText = "";
+        if (selectedObjectGroup != null) {
+            for (MessageObject msg : selectedObjectGroup.messages) {
+                if (msg.caption != null && msg.caption.length() > 0) {
+                    messageText = msg.caption.toString();
+                    break;
+                } else if (msg.messageOwner != null && !TextUtils.isEmpty(msg.messageOwner.message)) {
+                    messageText = msg.messageOwner.message;
+                    break;
+                }
+            }
+        } else {
+            if (selectedObject.caption != null && selectedObject.caption.length() > 0) {
+                messageText = selectedObject.caption.toString();
+            } else if (selectedObject.messageOwner != null && !TextUtils.isEmpty(selectedObject.messageOwner.message)) {
+                messageText = selectedObject.messageOwner.message;
+            }
+        }
+
+        String imagePath = AiController.getPathToMessage(selectedObject);
+        boolean noForwards = getMessagesController().isPeerNoForwards(getDialogId())
+                || (selectedObject.messageOwner != null && selectedObject.messageOwner.noforwards);
+        boolean isSearchEligible = canUseAiWebSearch() && canSendMessageToAiWebSearch(selectedObject);
+        if (isSearchEligible && selectedObjectGroup != null) {
+            for (MessageObject message : selectedObjectGroup.messages) {
+                if (!canSendMessageToAiWebSearch(message)) {
+                    isSearchEligible = false;
+                    break;
+                }
+            }
+        }
+        final boolean canOfferWebSearch = isSearchEligible;
+        new GenerateFromMessageBottomSheet(messageText, imagePath, ChatActivity.this, getParentActivity(), data -> {
+            Client aiClient = new Client.Builder().account(currentAccount).build();
+            ResponseAlert.showAlert(ChatActivity.this, aiClient, data.prompt(), data.imagePath(), data.useHistory(), noForwards, canOfferWebSearch, data.allowWebSearch(),
+                    urlSpan -> {
+                        didPressMessageUrl(urlSpan, false, selectedObject, null);
+                        return Boolean.TRUE;
+                    },
+                    null,
+                    chatActivityEnterView != null && (currentChat != null ? ChatObject.canSendMessages(currentChat) : currentUser != null)
+                            ? (prompt, response, rich) -> chatActivityEnterView.insertAiResponse(prompt, response, rich)
+                            : null);
+        }, AiConfig.saveHistory, canOfferWebSearch).show();
     }
 
     private void repeatMessage(boolean isLongClick, boolean isRepeatasCopy) {
@@ -51650,6 +51738,11 @@ public class ChatActivity extends BaseFragment implements
                             icons.add(R.drawable.msg_shareout);
                         }
                     }
+                    if (AiController.canUseAI() && selectedObject != null) {
+                        items.add(LocaleController.getString(R.string.AIChatGenerateFromMessage));
+                        options.add(nkbtn_ai_chat);
+                        icons.add(R.drawable.ai_chat);
+                    }
                     if (messageObject != null && StrUtil.isNotBlank(messageObject.messageOwner.message) && StrUtil.isNotBlank(NekoConfig.openPGPApp.String())) {
                         if (PgpHelper.PGP_CLEARTEXT_SIGNATURE.matcher(selectedObject.messageOwner.message).matches()) {
                             items.add(LocaleController.getString(R.string.PGPVerify));
@@ -51891,6 +51984,11 @@ public class ChatActivity extends BaseFragment implements
                         options.add(nkbtn_sharemessage);
                         icons.add(R.drawable.msg_shareout);
                     }
+                }
+                if (AiController.canUseAI() && selectedObject != null) {
+                    items.add(LocaleController.getString(R.string.AIChatGenerateFromMessage));
+                    options.add(nkbtn_ai_chat);
+                    icons.add(R.drawable.ai_chat);
                 }
                 if (messageObject != null && StrUtil.isNotBlank(messageObject.messageOwner.message) && StrUtil.isNotBlank(NekoConfig.openPGPApp.String())) {
                     //TODO wtf

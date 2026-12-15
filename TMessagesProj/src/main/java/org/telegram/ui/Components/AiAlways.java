@@ -23,6 +23,8 @@ import android.text.TextUtils;
 import android.util.Base64;
 import android.view.View;
 
+import com.exteragram.messenger.ai.TelegramAiReplacement;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
@@ -73,7 +75,7 @@ public class AiAlways {
     }
 
     public static Setting get(int account, long dialogId) {
-        if (dialogId == 0) return null;
+        if (dialogId == 0 || TelegramAiReplacement.replacesEditor(account)) return null;
         if (!localOnly(dialogId)) {
             final TL_aicompose.inputAiComposeStyle style = MediaDataController.getInstance(account).getAiChatStyle(dialogId);
             if (style != null) return fromStyle(account, style);
@@ -111,7 +113,7 @@ public class AiAlways {
     }
 
     public static void set(int account, long dialogId, Setting s) {
-        if (dialogId == 0) return;
+        if (dialogId == 0 || TelegramAiReplacement.replacesEditor(account)) return;
         final boolean local = s != null && (s.proofread || localOnly(dialogId));
         setLocal(account, dialogId, local ? s : null);
         if (!localOnly(dialogId)) {
