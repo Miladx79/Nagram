@@ -728,8 +728,20 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                     checkCell.setChecked(item.checked);
                 }
                 checkCell.setEnabled(item.enabled, null);
-                checkCell.setTextAndCheck(item.text, item.checked, divider);
+                if (TextUtils.isEmpty(item.textValue)) {
+                    checkCell.setTextAndCheck(item.text, item.checked, divider);
+                } else {
+                    // Nagram XF: switch with a second line (UItem.asCheck(id, text, value))
+                    final String checkText = item.text == null ? "" : item.text.toString();
+                    final String checkSubtext = item.textValue.toString();
+                    checkCell.setTextAndValueAndCheck(checkText, checkSubtext, item.checked, item.multiline || checkSubtext.contains("\n"), divider);
+                }
                 checkCell.itemId = item.id;
+                if (item.iconResId != 0) {
+                    checkCell.setIcon(item.iconResId);
+                } else {
+                    checkCell.removeIcon();
+                }
                 if (viewType == VIEW_TYPE_CHECKRIPPLE) {
                     ThemeBind.backgroundColor(holder.itemView, item.checked ? Theme.key_windowBackgroundChecked : Theme.key_windowBackgroundUnchecked);
                 }

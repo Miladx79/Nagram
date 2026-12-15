@@ -147,3 +147,7 @@
 -keep class * implements com.google.gson.TypeAdapterFactory
 -keep class * implements com.google.gson.JsonSerializer
 -keep class * implements com.google.gson.JsonDeserializer
+
+# AI Chat (ported from Nagram XF): services, roles and chat history are saved as Gson JSON,
+# so their field names (and record components) must stay stable between releases.
+-keep class com.exteragram.messenger.ai.data.** { *; }
