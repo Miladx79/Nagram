@@ -1701,28 +1701,22 @@ public class SharedConfig {
     }
 
     public static void checkSaveToGalleryFiles() {
+        if (BuildVars.NO_SCOPED_STORAGE) {
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             try {
-                File telegramPath = new File(EnvUtil.getTelegramPath(), "Nagram");
-                File imagePath = new File(telegramPath, "Nagram Images");
-                imagePath.mkdirs();
-                File videoPath = new File(telegramPath, "Nagram Video");
-                videoPath.mkdirs();
-
-                if (!BuildVars.NO_SCOPED_STORAGE) {
-                    if (imagePath.isDirectory()) {
-                        new File(imagePath, ".nomedia").delete();
-                    }
-                    if (videoPath.isDirectory()) {
-                        new File(videoPath, ".nomedia").delete();
-                    }
-                } else {
-                    if (imagePath.isDirectory()) {
-                        AndroidUtilities.createEmptyFile(new File(imagePath, ".nomedia"));
-                    }
-                    if (videoPath.isDirectory()) {
-                        AndroidUtilities.createEmptyFile(new File(videoPath, ".nomedia"));
-                    }
+                // Nagram: only the public "Save to Gallery" folders (Android/media/<package>/Nagram/...) may lose a
+                // .nomedia. This used to target <telegramPath>/Nagram/Nagram Images|Video, which are the private
+                // media folders: ImageLoader.createMediaPaths gives them a .nomedia and this deleted it again, so
+                // every downloaded photo, video and GIF there was open to the media scanner.
+                File imagePath = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_IMAGE_PUBLIC);
+                File videoPath = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_VIDEO_PUBLIC);
+                if (imagePath != null && imagePath.isDirectory()) {
+                    new File(imagePath, ".nomedia").delete();
+                }
+                if (videoPath != null && videoPath.isDirectory()) {
+                    new File(videoPath, ".nomedia").delete();
                 }
             } catch (Throwable e) {
                 FileLog.e(e);

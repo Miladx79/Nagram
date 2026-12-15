@@ -172,6 +172,12 @@ public class SaveToGallerySettingsHelper {
             if (messageObject != null && (messageObject.isOutOwner() || messageObject.isSecretMedia())) {
                 return false;
             }
+            // Nagram: GIFs are never auto-saved. Stock counts them as "photos" (isVideo() is false for
+            // animated documents) while FileLoader stores them as videos, so with group/channel auto-save
+            // on, a GIF opened once landed in the gallery as a video. Explicit "Save to Gallery" is unaffected.
+            if (messageObject != null ? (messageObject.isGif() || MessageObject.isGifDocument(messageObject.getDocument())) : meta.messageType == MessageObject.TYPE_GIF) {
+                return false;
+            }
             boolean isVideo = (messageObject != null && messageObject.isVideo()) || meta.messageType == MessageObject.TYPE_VIDEO;
             long size = messageObject != null ? messageObject.getSize() : meta.messageSize;
             boolean needSaveVideo = saveVideo;
