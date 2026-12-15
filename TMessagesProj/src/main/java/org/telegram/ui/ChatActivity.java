@@ -412,6 +412,7 @@ import cn.hutool.core.util.StrUtil;
 import kotlin.Unit;
 import tw.nekomimi.nekogram.BackButtonMenuRecent;
 import tw.nekomimi.nekogram.DialogConfig;
+import tw.nekomimi.nekogram.helpers.NoQuoteForwardHelper;
 import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.NekoXConfig;
@@ -3339,6 +3340,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.closeChatActivity)
             .add(NotificationCenter.messagesDeleted)
             .add(NotificationCenter.regexFiltersUpdated)
+            .add(NotificationCenter.ayuForwardStatusChanged)
             .add(NotificationCenter.historyCleared)
             .add(NotificationCenter.messageReceivedByServer)
             .add(NotificationCenter.messageReceivedByAck)
@@ -14093,6 +14095,26 @@ public class ChatActivity extends BaseFragment implements
         return false;
     }
 
+    /**
+     * Whether the selected messages can be forwarded as copies although the regular forward is restricted:
+     * chats that restrict forwarding (Forward protected messages as copies, or Ayu Forward) and, with Ayu Forward
+     * on, messages kept after deletion (each one needs its text or local file, like canForwardAyuDeletedMessage in NagramX).
+     */
+    private boolean canCopyForwardSelected() {
+        if (chatMode == MODE_SCHEDULED || getDialogId() == UserObject.VERIFY) {
+            return false;
+        }
+        for (SparseArray<MessageObject> selectedMessagesId : selectedMessagesIds) {
+            for (int j = 0; j < selectedMessagesId.size(); ++j) {
+                MessageObject msg = selectedMessagesId.valueAt(j);
+                if (msg != null && msg.isAyuDeleted() && !NoQuoteForwardHelper.canForwardAyuDeleted(msg)) {
+                    return false;
+                }
+            }
+        }
+        return NoQuoteForwardHelper.isCopyProtectedEnabled();
+    }
+
     private void share() {
         MessageObject msg = null;
         for (int a = 1; a >= 0; a--) {
@@ -14261,8 +14283,7 @@ public class ChatActivity extends BaseFragment implements
 
     private void openForward(boolean fromActionBar) {
         boolean hasSelectedAyuDeletedMessage = hasSelectedAyuDeletedMessage();
-        if ((isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage) &&
-                !(chatMode != MODE_SCHEDULED && !hasSelectedAyuDeletedMessage && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool())) {
+        if ((isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage) && !canCopyForwardSelected()) {
             // We should update text if user changed locale without re-opening chat activity
             String str;
             if (isPeerNoForwards()) {
@@ -21483,6 +21504,76 @@ public class ChatActivity extends BaseFragment implements
         }
     };
 
+    private boolean copyForwardStatusShown;
+    private int copyForwardStatusPrevEnterVisibility = View.VISIBLE;
+
+    /**
+     * Ayu Forward / copy forward progress in the bottom bar of the target chat ("Forwarding x/y"), tap to stop.
+     * Like updateSecretStatus' AyuForward branch in NagramX; the input field is hidden while it runs and restored after.
+     * Returns true while the status is shown.
+     */
+    private boolean updateCopyForwardStatus() {
+        NoQuoteForwardHelper.Progress progress = chatMode == MODE_SCHEDULED ? null : NoQuoteForwardHelper.getProgress(currentAccount, dialog_id);
+        if (progress == null) {
+            if (copyForwardStatusShown) {
+                copyForwardStatusShown = false;
+                bottomOverlay.setVisibility(View.INVISIBLE);
+                if (chatActivityEnterView != null) {
+                    chatActivityEnterView.setVisibility(copyForwardStatusPrevEnterVisibility);
+                }
+            }
+            return false;
+        }
+        if (!copyForwardStatusShown) {
+            copyForwardStatusShown = true;
+            copyForwardStatusPrevEnterVisibility = chatActivityEnterView != null ? chatActivityEnterView.getVisibility() : View.VISIBLE;
+        }
+        String status = progress.preparing
+                ? LocaleController.getString(R.string.ForceForwardStatusPreparingMedia)
+                : LocaleController.formatString(R.string.ForceForwardStatusForwarding, Math.min(progress.sent, progress.total), progress.total);
+        SpannableStringBuilder text = new SpannableStringBuilder(status);
+        text.setSpan(new TypefaceSpan(AndroidUtilities.bold()), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (!progress.isStopping()) {
+            text.append("\n").append(LocaleController.getString(R.string.ForceForwardStatusHoldToStop));
+            ThemeBind.selectorBackground(bottomOverlayText, Theme.createSelectorWithBackgroundDrawable(0, Theme.getColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector));
+            bottomOverlayText.setOnClickListener(v -> {
+                if (getParentActivity() == null || NoQuoteForwardHelper.getProgress(currentAccount, dialog_id) == null) {
+                    return;
+                }
+                AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
+                builder.setTitle(LocaleController.getString(R.string.ForceForwardStopTitle));
+                builder.setMessage(LocaleController.getString(R.string.ForceForwardStopText));
+                builder.setPositiveButton(LocaleController.getString(R.string.ForceForwardStop), (d, w) -> NoQuoteForwardHelper.requestStop(currentAccount, dialog_id));
+                builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+                AlertDialog dialog = builder.create();
+                showDialog(dialog);
+                TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+                if (button != null) {
+                    ThemeBind.textColor(button, Theme.key_text_RedBold, getResourceProvider());
+                }
+            });
+        }
+        bottomOverlayText.setText(text);
+        bottomOverlay.setVisibility(inPreviewMode ? View.INVISIBLE : View.VISIBLE);
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.setVisibility(View.INVISIBLE);
+            chatActivityEnterView.hidePopup(false);
+        }
+        if (mentionListAnimation != null) {
+            mentionListAnimation.cancel();
+            mentionListAnimation = null;
+        }
+        if (mentionContainer != null) {
+            mentionContainer.setVisibility(View.GONE);
+            mentionContainer.setTag(null);
+        }
+        updateMessageListAccessibilityVisibility();
+        if (suggestEmojiPanel != null) {
+            suggestEmojiPanel.forceClose();
+        }
+        return true;
+    }
+
     private void updateSecretStatus() {
         if (bottomOverlay == null) {
             return;
@@ -21490,6 +21581,9 @@ public class ChatActivity extends BaseFragment implements
         boolean hideKeyboard = false;
         bottomOverlayText.setBackground(null);
         bottomOverlayText.setOnClickListener(null);
+        if (updateCopyForwardStatus()) {
+            return;
+        }
         if (chatMode == MODE_SAVED && getSavedDialogId() == UserObject.ANONYMOUS) {
             bottomOverlayText.setText(LocaleController.getString(R.string.AuthorHiddenDescription));
             bottomOverlay.setVisibility(View.VISIBLE);
@@ -22014,7 +22108,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 boolean hasSelectedAyuDeletedMessage = hasSelectedAyuDeletedMessage();
                 boolean noforwards = isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage;
-                boolean canForwardProtected = noforwards && !hasSelectedAyuDeletedMessage && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool();
+                boolean canForwardProtected = noforwards && canCopyForwardSelected();
                 boolean canForward = chatMode != MODE_SCHEDULED && cantForwardMessagesCount == 0 && (!noforwards || canForwardProtected);
                 boolean showForward = !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool();
 
@@ -22031,7 +22125,7 @@ public class ChatActivity extends BaseFragment implements
                     ArrayList<Animator> animators = new ArrayList<>();
                     if (forwardItem != null) {
                         forwardItem.setEnabled((cantForwardMessagesCount == 0 || noforwards) && showForward);
-                        animators.add(ObjectAnimator.ofFloat(forwardItem, View.ALPHA, cantForwardMessagesCount == 0 ? 1.0f : 0.5f));
+                        animators.add(ObjectAnimator.ofFloat(forwardItem, View.ALPHA, cantForwardMessagesCount == 0 || canForwardProtected ? 1.0f : 0.5f));
 
                         if (noforwards && forwardItem.getBackground() != null) {
                             forwardItem.setBackground(null);
@@ -22054,7 +22148,7 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     if (forwardItem != null) {
                         forwardItem.setEnabled((cantForwardMessagesCount == 0 || noforwards) && showForward);
-                        forwardItem.setAlpha(cantForwardMessagesCount == 0 ? 1.0f : 0.5f);
+                        forwardItem.setAlpha(cantForwardMessagesCount == 0 || canForwardProtected ? 1.0f : 0.5f);
                         if (noforwards) {
                         } else if (forwardItem.getBackground() == null) {
                             ThemeBind.selectorBackground(forwardItem, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 3), null, ThemeBind.of(Theme.key_actionBarActionModeDefaultSelector), getResourceProvider());
@@ -25513,6 +25607,10 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == NotificationCenter.regexFiltersUpdated) {
             if (chatAdapter != null) {
                 chatAdapter.notifyDataSetChanged(false);
+            }
+        } else if (id == NotificationCenter.ayuForwardStatusChanged) {
+            if (args.length > 0 && args[0] instanceof Long && (Long) args[0] == dialog_id) {
+                updateSecretStatus();
             }
         } else if (id == NotificationCenter.messagesDeleted) {
             boolean scheduled = (Boolean) args[2];
@@ -51685,7 +51783,7 @@ public class ChatActivity extends BaseFragment implements
                     && (!selectedObject.needDrawBluredPreview() || selectedObject.hasExtendedMediaPreview())
                     && !selectedObject.isLiveLocation()
                     && selectedObject.type != MessageObject.TYPE_PHONE_CALL
-                    && (!noforwards || !isAyuDeleted && getDialogId() != UserObject.VERIFY && NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool()) && selectedObject.type != MessageObject.TYPE_SHARING_OFFER
+                    && (!noforwards || getDialogId() != UserObject.VERIFY && (isAyuDeleted ? NoQuoteForwardHelper.canForwardAyuDeleted(selectedObject) : NoQuoteForwardHelper.isCopyProtectedEnabled())) && selectedObject.type != MessageObject.TYPE_SHARING_OFFER
                     && selectedObject.type != MessageObject.TYPE_GIFT_PREMIUM
                     && selectedObject.type != MessageObject.TYPE_GIFT_OFFER
                     && selectedObject.type != MessageObject.TYPE_COMMUNITY_CHANGED
@@ -51702,7 +51800,7 @@ public class ChatActivity extends BaseFragment implements
                     icons.add(R.drawable.msg_forward);
                 }
                 if (chatMode != MODE_SCHEDULED && !selectedObject.needDrawBluredPreview() && !selectedObject.isLiveLocation() && selectedObject.type != 16) {
-                    if ((!noforward || NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool()) && !isAyuDeleted && NaConfig.INSTANCE.getShowNoQuoteForward().Bool()) {
+                    if ((isAyuDeleted ? NoQuoteForwardHelper.canForwardAyuDeleted(selectedObject) : !noforward || NoQuoteForwardHelper.isCopyProtectedEnabled()) && NaConfig.INSTANCE.getShowNoQuoteForward().Bool()) {
                         items.add(LocaleController.getString(R.string.NoQuoteForward));
                         options.add(nkbtn_forward_noquote);
                         icons.add(R.drawable.msg_forward_noquote);

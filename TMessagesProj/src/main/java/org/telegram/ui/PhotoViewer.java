@@ -351,6 +351,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import kotlin.Unit;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.NekoXConfig;
+import tw.nekomimi.nekogram.helpers.NoQuoteForwardHelper;
 import tw.nekomimi.nekogram.transtale.TranslateDb;
 import tw.nekomimi.nekogram.transtale.Translator;
 import tw.nekomimi.nekogram.transtale.TranslatorKt;
@@ -8911,6 +8912,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
+    /** Not a kept deleted message, or one Ayu Forward can send again (canUseViewerForward in NagramX). */
+    private static boolean canForwardKeptDeleted(MessageObject messageObject) {
+        return messageObject == null || !messageObject.isAyuDeleted() || NoQuoteForwardHelper.canForwardAyuDeleted(messageObject);
+    }
+
     private void showForward(ArrayList<MessageObject> fmessages, boolean noQuote) {
         Bundle args = new Bundle();
         args.putBoolean("onlySelect", true);
@@ -14819,7 +14825,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     needSearchImageInArr = false;
                 } else if (currentAnimation != null) {
                     needSearchImageInArr = false;
-                    if (messageObject.canForwardMessage() && !noforwards) {
+                    if ((messageObject.canForwardMessage() || NoQuoteForwardHelper.canForwardAyuDeleted(messageObject)) && !noforwards) {
                         setItemVisible(sendNoQuoteItem, NaConfig.INSTANCE.getMediaViewerMenuItemNoQuoteForward().Bool(), false);
                         setItemVisible(sendItem, true, false);
                     }
@@ -14841,8 +14847,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         }
                         menuItem.showSubItem(gallery_menu_showall);
                     }
-                    setItemVisible(sendItem, !noforwards, false);
-                    setItemVisible(sendNoQuoteItem, NaConfig.INSTANCE.getMediaViewerMenuItemNoQuoteForward().Bool(), false);
+                    final boolean canForwardFromViewer = !noforwards && canForwardKeptDeleted(messageObject);
+                    setItemVisible(sendItem, canForwardFromViewer, false);
+                    setItemVisible(sendNoQuoteItem, canForwardKeptDeleted(messageObject) && NaConfig.INSTANCE.getMediaViewerMenuItemNoQuoteForward().Bool(), false);
                 } else if (isEmbedVideo && messageObject.eventId == 0) {
                     setItemVisible(sendNoQuoteItem, NaConfig.INSTANCE.getMediaViewerMenuItemNoQuoteForward().Bool(), false);
                     setItemVisible(sendItem, true, false);
@@ -14931,7 +14938,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 } else {
                     menuItem.hideSubItem(gallery_menu_reply);
                 }
-                if (openingObject.canForwardMessage() && !noforwards) {
+                if ((openingObject.canForwardMessage() || NoQuoteForwardHelper.canForwardAyuDeleted(openingObject)) && !noforwards) {
                     setItemVisible(sendNoQuoteItem, NaConfig.INSTANCE.getMediaViewerMenuItemNoQuoteForward().Bool(), false);
                     setItemVisible(sendItem, true, false);
                 }
@@ -15483,6 +15490,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
             if (DialogObject.isEncryptedDialog(currentDialogId) && !isEmbedVideo || noforwards) {
                 setItemVisible(sendItem, false, false);
+            } else if (!canForwardKeptDeleted(newMessageObject)) {
+                // a kept deleted message is gone from the server: only Ayu Forward can send it again, from its local file
+                setItemVisible(sendItem, false, false);
+                setItemVisible(sendNoQuoteItem, false, false);
             }
             if (isEmbedVideo || newMessageObject.messageOwner.ttl != 0 && newMessageObject.messageOwner.ttl < 60 * 60 && !NekoXConfig.disableFlagSecure || noforwardsOverride) {
                 allowShare = false;
