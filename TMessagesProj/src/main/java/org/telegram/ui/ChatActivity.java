@@ -436,6 +436,10 @@ import xyz.nextalone.nagram.helper.MemberAdminActions;
 import xyz.nextalone.nagram.helper.DoubleTap;
 import xyz.nextalone.nagram.helper.MessageHelper;
 import xyz.nextalone.nagram.helper.MessageMenuCompact;
+import tw.nekomimi.nekogram.menu.copy.CopyPopupWrapper;
+import tw.nekomimi.nekogram.menu.forward.ForwardPopupWrapper;
+import tw.nekomimi.nekogram.menu.reply.ReplyPopupWrapper;
+import tw.nekomimi.nekogram.menu.translate.TranslatePopupWrapper;
 import xyz.nextalone.nagram.helper.MotionPhotoHelper;
 import xyz.nextalone.nagram.helper.SystemAiServiceHelper;
 
@@ -526,6 +530,11 @@ public class ChatActivity extends BaseFragment implements
     public final static int nkbtn_sticker_copy_png = 2032;
     // entinyGram message bookmarks (ChatHelper.OPTION_BOOKMARK there)
     public final static int nkbtn_bookmark = 2039;
+    // NagramX message menu submenus (Reply / Forward / Translate)
+    public final static int nkbtn_reply_private = 2041;
+    public final static int nkbtn_reply_another_chat = 2042;
+    public final static int nkbtn_forward_nocaption = 2043;
+    public final static int nkbtn_translate_to = 2044;
 
 
     public int shareAlertDebugMode = DEBUG_SHARE_ALERT_MODE_NORMAL;
@@ -1203,6 +1212,11 @@ public class ChatActivity extends BaseFragment implements
     };
 
     public static boolean noForwardQuote;
+    public static boolean noForwardCaption;
+    // message menu submenus: what the Reply / Forward submenus may offer for the message the menu is open for
+    private boolean nkMenuAllowReplyPrivate;
+    private boolean nkMenuAllowReplyAnotherChat;
+    private boolean nkMenuCanSaveMessage;
     private TLRPC.ChatParticipant selectedParticipant;
 
     private final GlassSourceBitmap scrimBlur3SourceBitmap = new GlassSourceBitmap();
@@ -1228,7 +1242,7 @@ public class ChatActivity extends BaseFragment implements
     public ActionBarPopupWindow scrimPopupWindow;
     private boolean scrimPopupWindowHideDimOnDismiss = true;
     private int scrimPopupX, scrimPopupY;
-    private ActionBarMenuSubItem[] scrimPopupWindowItems;
+    public ActionBarMenuSubItem[] scrimPopupWindowItems;
     private ActionBarMenuSubItem menuDeleteItem;
     // the recent chats of the back button open in the menu overlay, on the glass of the header
     private BlurredBackgroundDrawableViewFactory recentChatsMenuGlassFactory;
@@ -3103,6 +3117,7 @@ public class ChatActivity extends BaseFragment implements
         scrollToTopOnResume = arguments.getBoolean("scrollToTopOnResume", false);
         needRemovePreviousSameChatActivity = arguments.getBoolean("need_remove_previous_same_chat_activity", true);
         noForwardQuote = arguments.getBoolean("forward_noquote", false);
+        noForwardCaption = arguments.getBoolean("forward_nocaption", false);
         justCreatedChat = arguments.getBoolean("just_created_chat", false);
         wallpaperRandomSeed = Utilities.random.nextLong();
         if (quickReplyShortcut != null) {
@@ -4029,6 +4044,7 @@ public class ChatActivity extends BaseFragment implements
                     chatActivity.replyingMessageObject = messageObject;
                     chatActivity.forbidForwardingWithDismiss = false;
                     chatActivity.messagePreviewParams = new MessagePreviewParams(chatActivity.currentEncryptedChat != null, chatActivity.isPeerNoForwards(), ChatObject.isMonoForum(chatActivity.currentChat), noForwardQuote);
+                    chatActivity.messagePreviewParams.hideCaption = noForwardCaption;
                     chatActivity.messagePreviewParams.updateReply(chatActivity.replyingMessageObject, chatActivity.getGroup(messageObject.getGroupId()), chatActivity.getDialogId(), chatActivity.replyingQuote);
                     Bundle args = new Bundle();
                     args.putBoolean("onlySelect", true);
@@ -4342,8 +4358,10 @@ public class ChatActivity extends BaseFragment implements
                     createDeleteMessagesAlert(null, null);
                 } else if (id == forward) {
                     noForwardQuote = id == nkbtn_forward_noquote;
+                    noForwardCaption = false;
                     if (messagePreviewParams != null) {
                         messagePreviewParams.setHideForwardSendersName(noForwardQuote);
+                        messagePreviewParams.hideCaption = noForwardCaption;
                     }
                     openForward(true);
                 } else if (id == share) {
@@ -12707,6 +12725,7 @@ public class ChatActivity extends BaseFragment implements
                         ignoreDraft = true;
                     }
                     noForwardQuote = messagePreviewParams.hideForwardSendersName;
+                    noForwardCaption = messagePreviewParams.hideCaption;
                     int hasPoll = 0;
                     boolean hasInvoice = false;
                     if (messagePreviewParams.forwardMessages != null) {
@@ -16645,13 +16664,17 @@ public class ChatActivity extends BaseFragment implements
 
     // This method is used to forward messages to Saved Messages, or to multi Dialogs
     private void forwardMessages(ArrayList<MessageObject> arrayList, boolean fromMyName, boolean notify, int scheduleDate, long did, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+        forwardMessages(arrayList, fromMyName, false, notify, scheduleDate, did, payStars, monoForumPeerId, suggestionParams);
+    }
+
+    private void forwardMessages(ArrayList<MessageObject> arrayList, boolean fromMyName, boolean hideCaption, boolean notify, int scheduleDate, long did, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
         if (arrayList == null || arrayList.isEmpty()) {
             return;
         }
         if ((scheduleDate != 0) == (chatMode == MODE_SCHEDULED)) {
             waitingForSendingMessageLoad = true;
         }
-        AlertsCreator.showSendMediaAlert(getSendMessagesHelper().sendMessage(arrayList, did == 0 ? dialog_id : did, fromMyName, false, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, monoForumPeerId, suggestionParams), this);
+        AlertsCreator.showSendMediaAlert(getSendMessagesHelper().sendMessage(arrayList, did == 0 ? dialog_id : did, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, monoForumPeerId, suggestionParams), this);
     }
 
     public boolean shouldShowImport() {
@@ -17299,6 +17322,7 @@ public class ChatActivity extends BaseFragment implements
                 forbidForwardingWithDismiss = false;
                 if (messagePreviewParams == null) {
                     messagePreviewParams = new MessagePreviewParams(currentEncryptedChat != null, isPeerNoForwards(), ChatObject.isMonoForum(currentChat), noForwardQuote);
+                    messagePreviewParams.hideCaption = noForwardCaption;
                     messagePreviewParams.attach(forwardingPreviewView);
                 }
                 messagePreviewParams.updateReply(replyingMessageObject, replyingQuoteGroup != null ? replyingQuoteGroup : getGroup(replyingMessageObject.getGroupId()), dialog_id, replyingQuote);
@@ -17512,6 +17536,7 @@ public class ChatActivity extends BaseFragment implements
 
                 if (messagePreviewParams == null) {
                     messagePreviewParams = new MessagePreviewParams(currentEncryptedChat != null, isPeerNoForwards(), ChatObject.isMonoForum(currentChat), noForwardQuote);
+                    messagePreviewParams.hideCaption = noForwardCaption;
                     messagePreviewParams.attach(forwardingPreviewView);
                 }
                 messagePreviewParams.updateForward(messageObjectsToForward, dialog_id);
@@ -17697,6 +17722,7 @@ public class ChatActivity extends BaseFragment implements
                 replyIconImageView.setImageResource(R.drawable.filled_link);
                 if (messagePreviewParams == null) {
                     messagePreviewParams = new MessagePreviewParams(currentEncryptedChat != null, isPeerNoForwards(), ChatObject.isMonoForum(currentChat), noForwardQuote);
+                    messagePreviewParams.hideCaption = noForwardCaption;
                     messagePreviewParams.attach(forwardingPreviewView);
                 }
                 messagePreviewParams.updateLink(currentAccount, foundWebPage, chatActivityEnterView.getFieldText(), replyingMessageObject == threadMessageObject ? null : replyingMessageObject, replyingQuote, editingMessageObject);
@@ -34901,7 +34927,8 @@ public class ChatActivity extends BaseFragment implements
             final boolean isReactionsAvailableFinal = !suggestEdit && isReactionsAvailable;
 
             int flags = 0;
-            if (isReactionsViewAvailable || showMessageSeen || showSponsorInfo) {
+            if (isReactionsViewAvailable || showMessageSeen || showSponsorInfo || options.contains(OPTION_REPLY) || options.contains(OPTION_COPY) || options.contains(OPTION_COPY_PHOTO) || options.contains(OPTION_FORWARD) || options.contains(nkbtn_translate)) {
+                // NagramX: Reply / Copy / Forward / Translate open a submenu
                 flags |= ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK;
             }
 
@@ -35663,6 +35690,8 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
 
+                // what the menu offers before the user's hidden items are removed: the submenus still reach those
+                final HashSet<Integer> nkAvailableOptions = new HashSet<>(options);
                 // === Strip hidden options before building popup (Nagram) ===
                 for (int a = items.size() - 1; a >= 0; a--) {
                     if (MessageMenuCompact.isHidden(options.get(a))) {
@@ -35836,6 +35865,41 @@ public class ChatActivity extends BaseFragment implements
                         }
                         return r > 0;
                     });
+                    // NagramX message menu submenus: long press on Reply / Copy / Forward, the arrow on Translate
+                    final PopupSwipeBackLayout nkSwipeBack = popupLayout.getSwipeBack();
+                    if (nkSwipeBack != null && selectedObject != null) {
+                        if (option == OPTION_REPLY && (nkMenuAllowReplyPrivate || nkMenuAllowReplyAnotherChat)) {
+                            var replyPopupWrapper = new ReplyPopupWrapper(ChatActivity.this, nkMenuAllowReplyPrivate, nkMenuAllowReplyAnotherChat, nkSwipeBack, ChatActivity.this::processSelectedOption, getResourceProvider());
+                            int swipeBackIndex = popupLayout.addViewToSwipeBack(replyPopupWrapper.windowLayout);
+                            cell.setOnLongClickListener(view -> {
+                                nkSwipeBack.openForeground(swipeBackIndex);
+                                return true;
+                            });
+                        }
+                        if (option == OPTION_COPY || option == OPTION_COPY_PHOTO) {
+                            var copyPopupWrapper = new CopyPopupWrapper(ChatActivity.this, selectedObject, option, nkAvailableOptions, nkSwipeBack, ChatActivity.this::processSelectedOption, getResourceProvider());
+                            if (copyPopupWrapper.itemCount > 0) {
+                                int swipeBackIndex = popupLayout.addViewToSwipeBack(copyPopupWrapper.windowLayout);
+                                cell.setOnLongClickListener(view -> {
+                                    nkSwipeBack.openForeground(swipeBackIndex);
+                                    return true;
+                                });
+                            }
+                        }
+                        if (option == OPTION_FORWARD) {
+                            var forwardPopupWrapper = new ForwardPopupWrapper(ChatActivity.this, selectedObject, selectedObjectGroup, nkMenuCanSaveMessage, nkSwipeBack, ChatActivity.this::processSelectedOption, getResourceProvider());
+                            int swipeBackIndex = popupLayout.addViewToSwipeBack(forwardPopupWrapper.windowLayout);
+                            cell.setOnLongClickListener(view -> {
+                                nkSwipeBack.openForeground(swipeBackIndex);
+                                return true;
+                            });
+                        }
+                        if (option == nkbtn_translate && !selectedObject.translated && (selectedObjectGroup == null || selectedObjectGroup.messages.isEmpty() || !selectedObjectGroup.messages.get(0).translated)) {
+                            var translatePopupWrapper = new TranslatePopupWrapper(ChatActivity.this, nkSwipeBack, ChatActivity.this::processSelectedOption, getResourceProvider());
+                            int swipeBackIndex = popupLayout.addViewToSwipeBack(translatePopupWrapper.windowLayout);
+                            cell.setRightIcon(R.drawable.msg_arrowright, v12 -> nkSwipeBack.openForeground(swipeBackIndex));
+                        }
+                    }
                 }
                 if (compactIconBar != null && !compactBarTop) {
                     if (hasTextItems) {
@@ -37350,8 +37414,10 @@ public class ChatActivity extends BaseFragment implements
                     break;
                 }
                 noForwardQuote = false; //fuck
+                noForwardCaption = false;
                 if (messagePreviewParams != null) {
                     messagePreviewParams.setHideForwardSendersName(noForwardQuote);
+                    messagePreviewParams.hideCaption = noForwardCaption;
                 }
                 forwardingMessage = selectedObject;
                 forwardingMessageGroup = selectedObjectGroup;
@@ -38455,6 +38521,14 @@ public class ChatActivity extends BaseFragment implements
         closeMenu(!preserveDim);
     }
 
+    /** Translate submenu "Translate To…": pick a language, then translate the selected message into it. */
+    public void showTranslateTargetSelect(View anchor) {
+        if (selectedObject == null || anchor == null) {
+            return;
+        }
+        processSelectedOptionLongClick(anchor, nkbtn_translate);
+    }
+
     private int processSelectedOptionLongClick(View view, int option) {
         switch (option) {
             case nkbtn_translate: {
@@ -38641,7 +38715,7 @@ public class ChatActivity extends BaseFragment implements
                         params.monoForumPeer = getSendMonoForumPeerId();
                         getSendMessagesHelper().sendMessage(params);
                     }
-                    forwardMessages(fmessages, noForwardQuote, notify, scheduleDate, did, price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    forwardMessages(fmessages, noForwardQuote, noForwardCaption, notify, scheduleDate, did, price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
                     if (message != null && NekoConfig.sendCommentAfterForward.Bool()) {
                         SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
                         params.sendMessageChatArguments = getMessageChatSendParams();
@@ -38684,6 +38758,9 @@ public class ChatActivity extends BaseFragment implements
                 Bundle args = new Bundle();
                 if (noForwardQuote) {
                     args.putBoolean("forward_noquote", true);
+                }
+                if (noForwardCaption) {
+                    args.putBoolean("forward_nocaption", true);
                 }
                 args.putBoolean("scrollToTopOnResume", scrollToTopOnResume);
                 if (DialogObject.isEncryptedDialog(did)) {
@@ -48645,8 +48722,10 @@ public class ChatActivity extends BaseFragment implements
         // should hide shit action bar after done
         if (id == nkbtn_forward_noquote) {
             noForwardQuote = id == nkbtn_forward_noquote;
+            noForwardCaption = false;
             if (messagePreviewParams != null) {
                 messagePreviewParams.setHideForwardSendersName(noForwardQuote);
+                messagePreviewParams.hideCaption = noForwardCaption;
             }
             openForward(true);
         } else if (id == nkactionbarbtn_reply) {
@@ -48939,13 +49018,16 @@ public class ChatActivity extends BaseFragment implements
                 sendGreatOrGreat(false);
                 break;
             }
+            case nkbtn_forward_nocaption:
             case nkbtn_forward_noquote: {
-                if (nkForwardViaShareSheet(true)) {
+                if (id == nkbtn_forward_noquote && nkForwardViaShareSheet(true)) {
                     break;
                 }
-                noForwardQuote = true;
+                noForwardQuote = id == nkbtn_forward_noquote;
+                noForwardCaption = id == nkbtn_forward_nocaption;
                 if (messagePreviewParams != null) {
                     messagePreviewParams.setHideForwardSendersName(noForwardQuote);
+                    messagePreviewParams.hideCaption = noForwardCaption;
                 }
                 forwardingMessage = selectedObject;
                 forwardingMessageGroup = selectedObjectGroup;
@@ -49190,6 +49272,54 @@ public class ChatActivity extends BaseFragment implements
             }
             case nkbtn_bookmark: {
                 xyz.nextalone.nagram.helper.BookmarksChatHelper.onMenuOption(this, selectedObject, selectedObjectGroup);
+                break;
+            }
+            case nkbtn_reply_private: {
+                // NagramX: reply to a group member in a private chat, quoting the message
+                if (selectedObject == null || selectedObject.messageOwner == null || selectedObject.messageOwner.from_id == null || selectedObject.messageOwner.from_id.user_id == 0) {
+                    break;
+                }
+                Bundle args = new Bundle();
+                args.putLong("user_id", selectedObject.messageOwner.from_id.user_id);
+                if (!getMessagesController().checkCanOpenChat(args, ChatActivity.this)) {
+                    break;
+                }
+                ChatActivity chatActivity = new ChatActivity(args);
+                if (!presentFragment(chatActivity)) {
+                    break;
+                }
+                if (chatActivityEnterView != null && chatActivity.chatActivityEnterView != null && !TextUtils.isEmpty(chatActivityEnterView.getFieldText())) {
+                    chatActivity.chatActivityEnterView.setFieldText(chatActivityEnterView.getFieldText());
+                }
+                chatActivity.replyingQuoteGroup = getGroup(selectedObject.getGroupId());
+                chatActivity.replyingTopMessage = selectedObject;
+                chatActivity.showFieldPanelForReplyQuote(selectedObject, null);
+                break;
+            }
+            case nkbtn_reply_another_chat: {
+                // stock "Reply in Another Chat", the same flow Reply takes when this chat can't be written to
+                if (selectedObject == null || nkNoforwards(selectedObject.messageOwner)) {
+                    break;
+                }
+                MessageObject messageObject = selectedObject;
+                if (messageObject.getGroupId() != 0) {
+                    MessageObject.GroupedMessages group = getGroup(messageObject.getGroupId());
+                    if (group != null && group.captionMessage != null) {
+                        messageObject = group.captionMessage;
+                    }
+                }
+                replyingMessageObject = messageObject;
+                Bundle args = new Bundle();
+                args.putBoolean("onlySelect", true);
+                args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+                args.putBoolean("quote", true);
+                args.putBoolean("reply_to", true);
+                putReplyToArgs(args, selectedObject);
+                args.putInt("messagesCount", 1);
+                args.putBoolean("canSelectTopics", true);
+                DialogsActivity fragment = new DialogsActivity(args);
+                fragment.setDelegate(this);
+                presentFragment(fragment);
                 break;
             }
             case nkbtn_setReminder: {
@@ -50988,6 +51118,9 @@ public class ChatActivity extends BaseFragment implements
         final int type = getMessageType(message);
         final boolean isEphemeral = message.isEphemeral();
         final boolean isEphemeralFromBot = isEphemeral && !message.isOut();
+        nkMenuAllowReplyPrivate = false;
+        nkMenuAllowReplyAnotherChat = false;
+        nkMenuCanSaveMessage = false;
 
 
         boolean allowChatActions = true;
@@ -51235,6 +51368,18 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Reply));
                     options.add(OPTION_REPLY);
                     icons.add(R.drawable.menu_reply);
+                    // Reply submenu: "Reply in Another Chat" (stock flow), same rule as the reply preview's button
+                    nkMenuAllowReplyAnotherChat = !isEphemeral && chatMode == MODE_DEFAULT && currentEncryptedChat == null && !ChatObject.isMonoForum(currentChat) && !nkNoforwards(selectedObject.messageOwner) && !isPeerNoForwards() && !selectedObject.isSponsored();
+                }
+                // NagramX: Reply in Private Chat (to the sender of a group message)
+                final long nkFromUserId = selectedObject.messageOwner != null && selectedObject.messageOwner.from_id != null ? selectedObject.messageOwner.from_id.user_id : 0;
+                if (!noforwardsOrPaidMedia && !isEphemeral && !selectedObject.isSponsored() && selectedObject.contentType == 0 && chatMode == MODE_DEFAULT && !isInsideContainer && currentChat != null && currentUser == null && nkFromUserId > 0 && nkFromUserId != getUserConfig().getClientUserId() && !isAyuDeleted) {
+                    nkMenuAllowReplyPrivate = true;
+                    if (NaConfig.INSTANCE.getShowReplyInPrivate().Bool()) {
+                        items.add(LocaleController.getString(R.string.ReplyInPrivate));
+                        options.add(nkbtn_reply_private);
+                        icons.add(R.drawable.menu_reply);
+                    }
                 }
                 if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isDice() || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && (!noforwardsOrPaidMedia || isEphemeral) && !selectedObject.sponsoredCanReport) {
                     items.add(LocaleController.getString(R.string.Copy));
@@ -51572,6 +51717,7 @@ public class ChatActivity extends BaseFragment implements
                     if (!selectedObject.isSponsored() && chatMode != MODE_QUICK_REPLIES) {
                         xyz.nextalone.nagram.helper.BookmarksChatHelper.addMenuItem(selectedObject, items, options, icons, nkbtn_bookmark);
                     }
+                    nkMenuCanSaveMessage = !UserObject.isUserSelf(currentUser) && !noforwardOverride && !isAyuDeleted;
                     if (!UserObject.isUserSelf(currentUser) && NekoConfig.showAddToSavedMessages.Bool()) {
                         if (!noforwardOverride && !isAyuDeleted) {
                             items.add(LocaleController.getString(R.string.AddToSavedMessages));

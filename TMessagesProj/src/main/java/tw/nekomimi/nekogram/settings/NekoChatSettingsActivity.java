@@ -891,6 +891,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
         // Order matches the typical fillMessageMenu sequence in ChatActivity.
         addHideCompactRow(container, LocaleController.getString(R.string.Reply), new int[]{org.telegram.ui.ChatActivity.OPTION_REPLY});
+        addShowCompactRow(container, R.string.ReplyInPrivate, () -> NaConfig.INSTANCE.getShowReplyInPrivate().Bool(), v -> NaConfig.INSTANCE.getShowReplyInPrivate().setConfigBool(v), org.telegram.ui.ChatActivity.nkbtn_reply_private);
         addHideCompactRow(container, LocaleController.getString(R.string.Copy), new int[]{org.telegram.ui.ChatActivity.OPTION_COPY});
         addHideCompactRow(container, LocaleController.getString(R.string.ViewThread), new int[]{org.telegram.ui.ChatActivity.OPTION_VIEW_REPLIES_OR_THREAD});
         addHideCompactRow(container, LocaleController.getString(R.string.CopyLink), new int[]{
