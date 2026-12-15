@@ -1267,7 +1267,7 @@
     <string name="HashtagsPlusAddHint">#hashtag</string>
     <string name="HashtagsPlusAlready">You already follow this hashtag.</string>
     <string name="HashtagsPlusPinnedValue">Pinned</string>
-    <string name="HashtagsPlusEmpty">You don't follow any hashtags yet. Add one here, or tap the star at the top of any hashtag's page.</string>
+    <string name="HashtagsPlusEmpty">You don\'t follow any hashtags yet. Add one here, or tap the star at the top of any hashtag\'s page.</string>
     <string name="HashtagsPlusFooter">Tap a hashtag to open its feed. Long press for more options, such as pinning it to the chat list.</string>
     <string name="HashtagsPlusOpen">Open feed</string>
     <string name="HashtagsPlusPin">Pin to chat list</string>
