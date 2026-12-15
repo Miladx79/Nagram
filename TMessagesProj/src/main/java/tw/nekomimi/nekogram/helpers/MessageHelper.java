@@ -69,7 +69,8 @@ public class MessageHelper extends BaseController {
         if (text == null || messageObject == null || messageObject.messageOwner == null) {
             return;
         }
-        CharSequence messageText = messageObject.messageText;
+        // XF b455969c2: A push object shows "Sender: text"; the text the chat will filter is in messageOwner.message.
+        CharSequence messageText = messageObject.isFcmMessage() ? messageObject.messageOwner.message : messageObject.messageText;
         if (!TextUtils.isEmpty(messageText)
             && !TextUtils.equals(messageText, LocaleController.getString(R.string.AttachVideo))
             && !TextUtils.equals(messageText, LocaleController.getString(R.string.AttachPhoto))

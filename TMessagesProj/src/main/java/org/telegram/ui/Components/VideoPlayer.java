@@ -1020,14 +1020,19 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
     public static VideoUri getQualityForPlayer(ArrayList<Quality> qualities) {
-        final Quality preferred = getDefaultSavedQuality(qualities);
-        if (preferred != null) return preferred.getDownloadUri();
-
         for (final Quality q : qualities) {
             for (final VideoUri v : q.uris) {
                 if (v.original && v.isCached())
                     return v;
             }
+        }
+
+        // XF f64000c6f: "Default HLS video quality" picks what the chat downloads, not only what the viewer plays.
+        // A cached original still wins, so nothing is downloaded again.
+        final Quality defaultQuality = getDefaultSavedQuality(qualities);
+        final VideoUri defaultUri = defaultQuality != null ? defaultQuality.getDownloadUri() : null;
+        if (defaultUri != null) {
+            return defaultUri;
         }
 
         VideoUri uri = null;
@@ -1588,6 +1593,10 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
     public boolean isMuted() {
         return player != null && player.getVolume() == 0.0f;
+    }
+
+    public boolean hasAudio() {
+        return mixedAudio || player != null && player.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_AUDIO);
     }
 
     public void setMute(boolean value) {
