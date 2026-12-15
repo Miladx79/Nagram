@@ -12586,7 +12586,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     /** @return the schedule date for a message sent now, or 0 to keep the stock slow mode behaviour */
     private int naSlowModeScheduleDate() {
         if (!NaConfig.INSTANCE.getAutoSendAfterSlowMode().Bool()) return 0;
-        if (isInScheduleMode() || editingMessageObject != null || slowModeTimer <= 0 || slowModeTimer >= Integer.MAX_VALUE - 1) return 0;
+        // isSlowModeIgnored: schedule mode or an ephemeral message, which the stock flow sends right away
+        if (isSlowModeIgnored() || editingMessageObject != null || slowModeTimer <= 0 || slowModeTimer >= Integer.MAX_VALUE - 1) return 0;
         if (parentFragment == null || !parentFragment.canScheduleMessage() || info == null || info.slowmode_seconds <= 0) return 0;
         if (delegate != null && delegate.hasForwardingMessages()) return 0;
         final int now = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
@@ -12608,7 +12609,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     /** Text in the field while the slow mode timer runs: schedule it for the end of the timer. */
     private boolean naAutoSendTextAfterSlowMode(View anchor) {
-        if (messageEditText == null || richDraftActive) {
+        // a recorded voice / round video or a forward in the field: leave it to the stock slow mode flow
+        if (messageEditText == null || richDraftActive || audioToSend != null || videoToSendMessageObject != null || forceShowSendButton) {
             return false;
         }
         final CharSequence text = AndroidUtilities.getTrimmedString(messageEditText.getTextToUse());

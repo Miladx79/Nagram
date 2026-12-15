@@ -12240,7 +12240,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             RecyclerListView listView = p.listView;
             for (int i = 0; i < listView.getChildCount(); i++) {
                 View v = listView.getChildAt(i);
-                if (v != null && listView.getChildAdapterPosition(v) >= p.dialogsAdapter.getDialogsCount() + 1) {
+                if (v != null && listView.getChildAdapterPosition(v) >= p.dialogsAdapter.getDialogsCount() + 1 + p.dialogsAdapter.getNaHashtagRowsCount()) {
                     v.setAlpha(alpha);
                 }
             }

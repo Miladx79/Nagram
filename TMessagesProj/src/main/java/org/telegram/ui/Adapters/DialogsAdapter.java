@@ -1255,7 +1255,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 break;
             }
         }
-        if (i >= dialogsCount + 1) {
+        if (i >= dialogsCount + 1 + naHashtagRowsCount) {
             holder.itemView.setAlpha(1f);
         }
     }
@@ -1925,6 +1925,11 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             return new ArrayList<>();
         }
         return xyz.nextalone.nagram.helper.HashtagsPlusHelper.getPinned(currentAccount);
+    }
+
+    /** Number of pinned Hashtags+ rows above the dialogs (they shift the rows after the dialogs). */
+    public int getNaHashtagRowsCount() {
+        return naHashtagRowsCount;
     }
 
     /** The hashtag of a pinned Hashtags+ row, or null. */
