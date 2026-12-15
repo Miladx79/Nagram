@@ -934,6 +934,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private ChooseQualityLayout.QualityIcon videoItemIcon;
     private LinearLayout videoQualityLayout;
     private final ArrayList<ActionBarMenuSubItem> videoQualityItems = new ArrayList<>();
+    private ActionBarMenuSubItem audioTrackItem;
+    private ChooseAudioTrackLayout chooseAudioTrackLayout;
     private ActionBarPopupWindow.GapView speedGap;
     private ActionBarMenu menu;
     private ActionBarMenuItem sendItem;
@@ -6114,6 +6116,20 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         videoQualityLayout = new LinearLayout(activityContext);
         videoQualityLayout.setOrientation(LinearLayout.VERTICAL);
         videoItem.getPopupLayout().addView(videoQualityLayout);
+        chooseAudioTrackLayout = new ChooseAudioTrackLayout(activityContext, videoItem.getPopupLayout().getSwipeBack(), track -> {
+            if (videoPlayer != null) {
+                videoPlayer.selectAudioTrack(track.index);
+            }
+            videoItem.toggleSubMenu();
+        });
+        audioTrackItem = videoItem.addSwipeBackItem(R.drawable.msg_voice_headphones, null, getString(R.string.VideoPlayerAudioTrack), chooseAudioTrackLayout.layout);
+        audioTrackItem.setColors(0xfffafafa, 0xfffafafa);
+        audioTrackItem.setSelectorColor(0x0fffffff);
+        audioTrackItem.setVisibility(View.GONE);
+        audioTrackItem.setOnClickListener(v -> {
+            updateAudioTrackItem();
+            audioTrackItem.openSwipeBack();
+        });
         loopItem = videoItem.addSubItem(gallery_menu_loop, R.drawable.menu_video_loop, getString(R.string.VideoPlayerLoop));
         loopItem.setSelectorColor(0x0fffffff);
         castItemButton = new CastMediaRouteButton(activityContext) {
@@ -9112,8 +9128,19 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         }
     }
 
+    private void updateAudioTrackItem() {
+        if (audioTrackItem == null || chooseAudioTrackLayout == null) return;
+        final ArrayList<VideoPlayer.AudioTrack> tracks = videoPlayer != null ? videoPlayer.getAudioTracks() : null;
+        final boolean show = tracks != null && tracks.size() > 1;
+        audioTrackItem.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            chooseAudioTrackLayout.update(tracks);
+        }
+    }
+
     private int lastQualityIndexSelected;
     private void updateQualityItems() {
+        updateAudioTrackItem();
         if (playerCaptionsQualityUri == null && currentPlayingVideoFile == null && currentPlayingVideoQualityFiles != null) {
             updatePlayerCaptionsVideo(); // which quality is played is known now: the captions hear that one
         }
@@ -16471,6 +16498,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (isVideo && !isLivePhoto || isEmbedVideo) {
                 speedItem.setVisibility(View.VISIBLE);
                 videoItem.setVisibility(View.VISIBLE);
+                updateAudioTrackItem();
                 menuItem.showSubItem(gallery_menu_speed);
                 menuItem.setSubItemShown(gallery_menu_create_sticker, false);
                 speedGap.setVisibility(menuItem.getVisibleSubItemsCount() > 1 ? View.VISIBLE : View.GONE);

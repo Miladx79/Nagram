@@ -1227,4 +1227,7 @@
     <string name="GhostChatHeaderIcon">Ghost icon in chat header</string>
     <string name="GhostChatHeaderIconInfo">A small ghost before the chat name in the header when your activity is hidden there</string>
     <string name="GhostIndicatorsHeader">Indicators</string>
+    <string name="VideoPlayerAudioTrack">Audio track</string>
+    <string name="VideoPlayerAudioTrackNumber">Track %1$d</string>
+    <string name="VideoPlayerAudioTrackUnsupported">not supported</string>
 </resources>

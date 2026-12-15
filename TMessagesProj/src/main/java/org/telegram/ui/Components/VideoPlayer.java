@@ -334,6 +334,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
     public void preparePlayerLoop(Uri videoUri, String videoType, Uri audioUri, String audioType) {
+        na_resetAudioTrackSelection();
         this.videoQualities = null;
         this.videoQualityToSelect = null;
         this.currentQualityUri = null;
@@ -411,6 +412,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
     public void preparePlayer(Uri uri, String type, int priority, long videoByteOffset) {
+        na_resetAudioTrackSelection();
         this.videoQualities = null;
         this.videoQualityToSelect = null;
         this.currentQualityUri = null;
@@ -434,6 +436,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
     public void preparePlayer(ArrayList<Quality> qualities, Quality select) {
+        na_resetAudioTrackSelection();
         this.videoQualities = qualities;
         this.videoQualityToSelect = select;
         this.currentQualityUri = null;
@@ -2074,10 +2077,108 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     @Override
     public void onTracksChanged(Tracks tracks) {
         Player.Listener.super.onTracksChanged(tracks);
+        na_reapplyAudioTrackSelection(tracks);
         if (onQualityChangeListener != null) {
             AndroidUtilities.runOnUIThread(onQualityChangeListener);
         }
     }
+
+    // region Nagram: audio track picker (multi-audio videos, e.g. MKV with original + dub)
+    public static class AudioTrack {
+        public final int index; // position among the audio groups of the current tracks
+        public final Format format;
+        public final boolean selected;
+        public final boolean supported;
+
+        AudioTrack(int index, Format format, boolean selected, boolean supported) {
+            this.index = index;
+            this.format = format;
+            this.selected = selected;
+            this.supported = supported;
+        }
+    }
+
+    private int na_selectedAudioTrack = -1;
+
+    private ArrayList<Tracks.Group> na_getAudioGroups(Tracks tracks) {
+        ArrayList<Tracks.Group> result = new ArrayList<>();
+        if (tracks == null) return result;
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() == C.TRACK_TYPE_AUDIO && group.length > 0) {
+                result.add(group);
+            }
+        }
+        return result;
+    }
+
+    public ArrayList<AudioTrack> getAudioTracks() {
+        ArrayList<AudioTrack> result = new ArrayList<>();
+        if (player == null || audioDisabled || mixedAudio) return result;
+        ArrayList<Tracks.Group> groups = na_getAudioGroups(player.getCurrentTracks());
+        for (int i = 0; i < groups.size(); ++i) {
+            Tracks.Group group = groups.get(i);
+            int trackIndex = 0;
+            for (int t = 0; t < group.length; ++t) {
+                if (group.isTrackSelected(t)) {
+                    trackIndex = t;
+                    break;
+                }
+            }
+            result.add(new AudioTrack(i, group.getTrackFormat(trackIndex), group.isSelected(), group.isSupported(true)));
+        }
+        return result;
+    }
+
+    public void selectAudioTrack(int index) {
+        if (player == null || trackSelector == null) return;
+        ArrayList<Tracks.Group> groups = na_getAudioGroups(player.getCurrentTracks());
+        if (index < 0 || index >= groups.size()) return;
+        na_selectedAudioTrack = index;
+        na_applyAudioOverride(groups.get(index));
+    }
+
+    private void na_applyAudioOverride(Tracks.Group group) {
+        ArrayList<Integer> trackIndices = new ArrayList<>();
+        for (int t = 0; t < group.length; ++t) {
+            if (group.isTrackSupported(t, true)) {
+                trackIndices.add(t);
+            }
+        }
+        if (trackIndices.isEmpty()) {
+            trackIndices.add(0);
+        }
+        trackSelector.setParameters(trackSelector.getParameters().buildUpon()
+                .setOverrideForType(new TrackSelectionOverride(group.getMediaTrackGroup(), trackIndices))
+                .build());
+    }
+
+    private void na_reapplyAudioTrackSelection(Tracks tracks) {
+        // quality switches clear every override; restore the user's audio choice once
+        if (na_selectedAudioTrack < 0 || trackSelector == null) return;
+        ArrayList<Tracks.Group> groups = na_getAudioGroups(tracks);
+        if (na_selectedAudioTrack >= groups.size()) return;
+        Tracks.Group group = groups.get(na_selectedAudioTrack);
+        if (group.isSelected() || trackSelector.getParameters().overrides.containsKey(group.getMediaTrackGroup())) return;
+        na_applyAudioOverride(group);
+    }
+
+    private void na_resetAudioTrackSelection() {
+        na_selectedAudioTrack = -1;
+        if (trackSelector != null) {
+            TrackSelectionParameters parameters = trackSelector.getParameters();
+            boolean hasAudioOverride = false;
+            for (TrackSelectionOverride override : parameters.overrides.values()) {
+                if (override.getType() == C.TRACK_TYPE_AUDIO) {
+                    hasAudioOverride = true;
+                    break;
+                }
+            }
+            if (hasAudioOverride) {
+                trackSelector.setParameters(parameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO).build());
+            }
+        }
+    }
+    // endregion
 
     public ChromecastMediaVariations getCurrentChromecastMedia(String defaultId, String title, String subtitle) {
         if (videoQualities == null) {
