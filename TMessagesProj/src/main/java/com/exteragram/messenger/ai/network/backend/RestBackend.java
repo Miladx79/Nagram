@@ -9,8 +9,8 @@ import com.exteragram.messenger.ai.network.GenerationCallback;
  */
 public final class RestBackend implements Backend {
 
-    private static final int HISTORY_MESSAGES_LIMIT = 32;
-    private static final int HISTORY_CHARS_LIMIT = 24000;
+    private static final int HISTORY_MESSAGES_LIMIT = 16;
+    private static final int HISTORY_CHARS_LIMIT = 12000;
     private static final int MAX_OUTPUT_TOKENS = 4096;
     private static final float MAX_TEMPERATURE = 2f;
 

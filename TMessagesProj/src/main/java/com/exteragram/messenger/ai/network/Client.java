@@ -51,8 +51,10 @@ public class Client {
 
     private static final int STREAM_SYMBOLS_LIMIT = SharedConfig.getDevicePerformanceClass() >= 1 ? 10 : 20;
     private static final int MAX_IMAGE_SIZE = 4 * 1024 * 1024;
-    private static final int MAX_HISTORY_MESSAGES = 32;
-    private static final int MAX_HISTORY_CHARS = 24000;
+    // A long saved conversation is re-sent with every request; 24k characters (~10k tokens in
+    // Persian) noticeably delayed the first token, so the history window is kept smaller.
+    private static final int MAX_HISTORY_MESSAGES = 16;
+    private static final int MAX_HISTORY_CHARS = 12000;
 
     private final int account;
     private final Service serviceOverride;
@@ -235,7 +237,12 @@ public class Client {
                         @Override
                         public void onError(int code, String error) {
                             FileLog.e("AI WebSearch model error code=" + code);
-                            searchError(requestId, callback, R.string.AIChatWebSearchFailed);
+                            if (code > 0) {
+                                // the model itself refused (key, quota, model): explain that instead of a search failure
+                                notifyErrorAndFinish(requestId, callback, code, error);
+                            } else {
+                                searchError(requestId, callback, R.string.AIChatWebSearchFailed);
+                            }
                         }
                     });
         } catch (OpenAIWebSearch.ToolsUnsupportedException e) {

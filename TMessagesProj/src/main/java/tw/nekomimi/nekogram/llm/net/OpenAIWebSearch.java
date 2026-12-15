@@ -32,8 +32,11 @@ public final class OpenAIWebSearch {
     private static final int MAX_SEARCHES = 3;
     private static final int MAX_TOOL_ROUNDS = 3;
     private static final int MAX_QUERY_CHARS = 300;
-    private static final int MAX_RESULT_CHARS = 32 * 1024;
+    // Each search result block is fed back to the model; 16 KB keeps the follow-up prompt (and its
+    // time to first token) reasonable while leaving plenty of context.
+    private static final int MAX_RESULT_CHARS = 16 * 1024;
     private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+    private static final int STREAM_CHUNK_CHARS = 10;
     private static final String RESPONSE_ERROR = "Invalid web-search model response";
 
     private OpenAIWebSearch() {
@@ -110,7 +113,10 @@ public final class OpenAIWebSearch {
                     if (executedSearches == 0 && (code == 400 || code == 404 || code == 422 || code == 501)) {
                         throw new ToolsUnsupportedException(code);
                     }
-                    callback.onError(code, "HTTP " + code);
+                    ResponseBody errorBody = response.body();
+                    String errorText = errorBody != null ? errorBody.string() : "";
+                    if (errorText.length() > 4096) errorText = errorText.substring(0, 4096);
+                    callback.onError(code, "HTTP " + code + " : " + errorText);
                     return;
                 }
                 turn = readTurn(response.body(), toolRounds);
@@ -199,6 +205,24 @@ public final class OpenAIWebSearch {
             if (stream && !thinkingNotified) {
                 thinkingNotified = true;
                 callback.onThinking();
+            }
+            if (stream) {
+                // The answer after the search round is streamed, so text appears as it is written
+                // instead of after the whole (non-streamed) completion; tool_choice "none" makes
+                // this the final turn (one search round, up to MAX_SEARCHES parallel queries).
+                request.put("tool_choice", "none");
+                request.put("stream", true);
+                Call finalCall = OpenAICompatClient.newChatCompletionsCall(client, baseUrl, apiKey, request.toString());
+                if (finalCall == null) {
+                    callback.onError(0, "Failed to create web-search request");
+                    return;
+                }
+                if (!register.test(finalCall)) {
+                    finalCall.cancel();
+                    return;
+                }
+                OpenAICompatClient.streamChatCompletions(finalCall, STREAM_CHUNK_CHARS, callback);
+                return;
             }
         }
     }
