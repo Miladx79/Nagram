@@ -406,6 +406,7 @@ public class NotificationCenter {
     public static final int regexFiltersUpdated = totalEvents++; // Nagram XF message filters
     public static final int homeLayoutUpdated = totalEvents++;
     public static final int hiddenChatsLocked = totalEvents++;
+    public static final int servicesUpdated = totalEvents++; // Nagram XF AI chat services
 
 
     private final SparseArray<ArrayList<NotificationCenterDelegate>> observers = new SparseArray<>();

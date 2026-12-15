@@ -187,7 +187,7 @@ public final class ExaSearchClient {
         JsonElement root;
         try (JsonReader reader = new JsonReader(new StringReader(body))) {
             reader.setStrictness(Strictness.STRICT);
-            reader.setNestingLimit(32);
+            // setNestingLimit(32) needs Gson 2.12+; this fork ships Gson 2.11.0
             root = JsonParser.parseReader(reader);
             if (reader.peek() != JsonToken.END_DOCUMENT) {
                 throw new IOException("Unexpected data after Exa search response");

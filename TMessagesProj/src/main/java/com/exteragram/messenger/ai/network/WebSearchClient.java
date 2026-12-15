@@ -338,7 +338,7 @@ public final class WebSearchClient {
         }
         try (JsonReader reader = new JsonReader(new StringReader(text))) {
             reader.setStrictness(Strictness.STRICT);
-            reader.setNestingLimit(64);
+            // setNestingLimit(64) needs Gson 2.12+; this fork ships Gson 2.11.0
             JsonElement element = JsonParser.parseReader(reader);
             return reader.peek() == JsonToken.END_DOCUMENT ? element : null;
         } catch (IOException | RuntimeException e) {
