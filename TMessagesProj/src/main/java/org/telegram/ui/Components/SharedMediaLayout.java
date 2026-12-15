@@ -3031,13 +3031,23 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 } else if (mediaPage.selectedType == TAB_GIF && view instanceof ContextLinkCell) {
                     onItemClick(position, view, (MessageObject) ((ContextLinkCell) view).getParentObject(), 0, mediaPage.selectedType);
                 } else if (mediaPage.selectedType == TAB_PHOTOVIDEO && view instanceof SharedPhotoVideoCell2) {
+                    final int clickPosition = position;
                     final SharedPhotoVideoCell2 cell = (SharedPhotoVideoCell2) view;
                     final MessageObject messageObject = cell.getMessageObject();
-                    final boolean showSensitiveAlert = profileActivity == null || !MessagesController.getInstance(profileActivity.getCurrentAccount()).showSensitiveContent();
-                    if (messageObject != null && messageObject.isSensitive() && showSensitiveAlert) {
+                    // XF f64000c6f: reveal sensitive media properly (also when sensitive content is already allowed)
+                    if (messageObject != null && messageObject.isSensitive() && !messageObject.isMediaSpoilersRevealedInSharedMedia) {
                         if (profileActivity == null) return;
                         final int currentAccount = profileActivity.getCurrentAccount();
                         final MessagesController messagesController = MessagesController.getInstance(currentAccount);
+                        if (messagesController.showSensitiveContent()) {
+                            messageObject.isSensitiveCached = false;
+                            if (cell.canRevealSpoiler()) {
+                                cell.startRevealMedia(x, y);
+                                return;
+                            }
+                            onItemClick(clickPosition, view, messageObject, 0, mediaPage.selectedType);
+                            return;
+                        }
                         final AlertDialog progressDialog = new AlertDialog(context, AlertDialog.ALERT_TYPE_SPINNER);
                         progressDialog.showDelayed(200);
                         messagesController.getContentSettings(settings -> {
@@ -3068,7 +3078,28 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                             if (!cannotView) {
                                 alert.setPositiveButton(getString(R.string.MessageShowSensitiveContentButton), (di, w) -> {
                                     final Utilities.Callback<Boolean> reveal = (all) -> {
-                                        cell.startRevealMedia(x, y);
+                                        if (all && mediaPage.listView != null) {
+                                            for (int i = 0; i < mediaPage.listView.getChildCount(); ++i) {
+                                                View child = mediaPage.listView.getChildAt(i);
+                                                if (child instanceof SharedPhotoVideoCell2) {
+                                                    SharedPhotoVideoCell2 photoCell = (SharedPhotoVideoCell2) child;
+                                                    MessageObject obj = photoCell.getMessageObject();
+                                                    if (obj != null && obj.isSensitive()) {
+                                                        obj.isSensitiveCached = false;
+                                                        if (photoCell.canRevealSpoiler()) {
+                                                            photoCell.startRevealMedia(x, y);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        messageObject.isSensitiveCached = false;
+                                        if (cell.canRevealSpoiler()) {
+                                            cell.startRevealMedia(x, y);
+                                        } else {
+                                            messageObject.isMediaSpoilersRevealedInSharedMedia = true;
+                                            onItemClick(clickPosition, view, messageObject, 0, mediaPage.selectedType);
+                                        }
                                     };
                                     if (always[0]) {
                                         if (needsVerification || settings != null && settings.sensitive_can_change) {
