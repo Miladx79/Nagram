@@ -187,6 +187,7 @@ public class AnimatedFileNative {
         Trace.beginSection("AnimatedFileNative#getVideoInfo");
         try {
             nGetVideoInfo(src, params, fileOffset);
+            xyz.nextalone.nagram.helper.OriginalVideoQualityHelper.updateVideoConversionSupport(src, params, fileOffset);
         } finally {
             Trace.endSection();
         }

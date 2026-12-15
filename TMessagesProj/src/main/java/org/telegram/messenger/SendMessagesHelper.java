@@ -11498,6 +11498,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 }
                                 if (videoEditedInfo.na_originalQuality) {
                                     originalPath += "_oq";
+                                    if (!videoEditedInfo.needConvert()) {
+                                        originalPath += "_source";
+                                    }
                                 }
                                 startTime = videoEditedInfo.startTime >= 0 ? videoEditedInfo.startTime : 0;
                             }
@@ -12348,6 +12351,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         }
                         if (videoEditedInfo.na_originalQuality) {
                             originalPath += "_oq";
+                            if (!videoEditedInfo.needConvert()) {
+                                originalPath += "_source";
+                            }
                         }
                     }
                     startTime = videoEditedInfo.startTime >= 0 ? videoEditedInfo.startTime : 0;

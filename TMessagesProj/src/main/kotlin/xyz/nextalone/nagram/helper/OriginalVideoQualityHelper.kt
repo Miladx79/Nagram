@@ -24,6 +24,8 @@ import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.CheckBox2
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.PhotoViewer
+import org.telegram.ui.Components.voip.AnimatedFileInfo
+import java.io.FileInputStream
 
 /**
  * "Original" row above the video quality slider: when checked the video is sent without
@@ -156,11 +158,38 @@ object OriginalVideoQualityHelper {
     @JvmStatic
     fun isHevc(codecMime: String?): Boolean = codecMime == HEVC_MIME
 
+    /**
+     * Port of Inugram MediaSendHelper.updateVideoConversionSupport (MIT, teidesu/inugram,
+     * patches/bugfix/video-codec-support.patch): treat a video as editable when Android
+     * itself has a decoder for its codec, even when the bundled ffmpeg does not know it.
+     */
     @JvmStatic
-    fun canSendAsIs(videoPath: String?, codecMime: String?): Boolean {
-        if (codecMime != MediaController.VIDEO_MIME_TYPE && codecMime != HEVC_MIME) return false
-        val name = videoPath?.substringAfterLast('/')?.lowercase() ?: return false
-        return name.endsWith(".mp4") || name.endsWith(".m4v") || name.endsWith(".mov")
+    fun updateVideoConversionSupport(path: String, params: IntArray, fileOffset: Long) {
+        if (params[AnimatedFileInfo.PARAM_NUM_SUPPORTED_VIDEO_CODEC] != 0 ||
+            params[AnimatedFileInfo.PARAM_NUM_WIDTH] <= 0 ||
+            params[AnimatedFileInfo.PARAM_NUM_HEIGHT] <= 0
+        ) return
+
+        val extractor = MediaExtractor()
+        try {
+            if (fileOffset > 0) {
+                FileInputStream(path).use { input ->
+                    extractor.setDataSource(input.fd, fileOffset, input.channel.size() - fileOffset)
+                }
+            } else {
+                extractor.setDataSource(path)
+            }
+            val videoIndex = MediaController.findTrack(extractor, false)
+            if (videoIndex < 0) return
+            val format = extractor.getTrackFormat(videoIndex)
+            if (MediaCodecList(MediaCodecList.REGULAR_CODECS).findDecoderForFormat(format) != null) {
+                params[AnimatedFileInfo.PARAM_NUM_SUPPORTED_VIDEO_CODEC] = 1
+            }
+        } catch (e: Exception) {
+            FileLog.e(e)
+        } finally {
+            extractor.release()
+        }
     }
 
     /**

@@ -1221,4 +1221,7 @@
     <string name="GhostChatHeaderIcon">نماد روح در سرصفحهٔ گفتگو</string>
     <string name="GhostChatHeaderIconInfo">یک روح کوچک پیش از نام گفتگو در سرصفحه، وقتی فعالیت شما در آن پنهان است</string>
     <string name="GhostIndicatorsHeader">نشانگرها</string>
+    <string name="VideoPlayerAudioTrack">ترک صوتی</string>
+    <string name="VideoPlayerAudioTrackNumber">ترک %1$d</string>
+    <string name="VideoPlayerAudioTrackUnsupported">پشتیبانی نمی‌شود</string>
 </resources>
