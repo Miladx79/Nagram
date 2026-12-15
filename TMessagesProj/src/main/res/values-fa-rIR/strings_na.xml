@@ -1376,4 +1376,5 @@
     <string name="ClearConversationHistoryInfo">آیا مطمئن هستید که می‌خواهید تاریخچه گفتگو با هوش مصنوعی را پاک کنید؟</string>
     <string name="HowToObtain">چطور دریافت کنم؟</string>
     <string name="LlmProviderCustom">سفارشی</string>
+    <string name="ChooseFromAlbums">انتخاب از آلبوم‌ها</string>
 </resources>

@@ -1382,4 +1382,5 @@
     <string name="ClearConversationHistoryInfo">Are you sure you want to clear the AI conversation history?</string>
     <string name="HowToObtain">How to obtain?</string>
     <string name="LlmProviderCustom">Custom</string>
+    <string name="ChooseFromAlbums">Choose from albums</string>
 </resources>

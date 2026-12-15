@@ -291,13 +291,15 @@ public class ImageUpdater implements NotificationCenter.NotificationCenterDelega
             ids.add(ID_OPEN_AVATAR);
         }
 
-        items.add(LocaleController.getString(R.string.ChooseFromGallery));
-        icons.add(R.drawable.msg_photos);
-        ids.add(ID_UPLOAD_FROM_GALLERY);
-
+        // the attach sheet (recent photos with the camera), as in Telegram
         items.add(LocaleController.getString(R.string.ChooseFromGallery));
         icons.add(R.drawable.msg_photos);
         ids.add(ID_OPEN_ATTACH);
+
+        // the full-screen picker by album (folders, and the system picker in its menu): not the same as the item above
+        items.add(LocaleController.getString(R.string.ChooseFromAlbums));
+        icons.add(R.drawable.msg_folders);
+        ids.add(ID_UPLOAD_FROM_GALLERY);
 
         items.add(LocaleController.getString(R.string.ChooseTakePhoto));
         icons.add(R.drawable.msg_camera);

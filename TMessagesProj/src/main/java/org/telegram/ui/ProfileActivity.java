@@ -10022,6 +10022,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     fixAvatarImageInCenter();
 
                     if (expandAnimator == null || !expandAnimator.isRunning()) {
+                        // r5: this branch (header a bit taller than its rest height, not pulled down) used to keep the X of the
+                        // centred name/status from the last pass of the branch below. A profile opened without the chat's header
+                        // animation (e.g. from the chat list) ran that branch only before its first measure, with a 0 width, so
+                        // the name and status stayed centred on x = 0 (cut off on the left). Centre them on the measured width.
+                        final int viewportWidth = listView.getMeasuredWidth();
+                        if (viewportWidth > 0 && !openAnimationInProgress) {
+                            textMeasured = true;
+                            needLayoutText(diff);
+                            computeCenteredTitlesX(viewportWidth, nameTextView.getScaleX());
+                            nameTextView.setTranslationX(nameX);
+                        }
                         refreshNameAndOnlineY();
                         nameTextView.setTranslationY(nameY);
                         onlineTextView.setTranslationX(getOnlineTextViewTranslationXWithOffsets(onlineX));
@@ -10029,6 +10040,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         updateCollectibleHint();
                         idTextView.setTranslationX(idX);
                         idTextView.setTranslationY(idY);
+                        if (textMeasured) {
+                            updateTextLayoutBasedOnTranslation();
+                        }
                     }
                 }
             }
@@ -10161,20 +10175,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 textMeasured = true;
                 needLayoutText(diff, 0, false);
 
-                final FrameLayout.LayoutParams params1 = (FrameLayout.LayoutParams) nameTextView.getLayoutParams();
-                float nameX = viewportWidth / 2f - (params1.leftMargin + Math.min(nameTextView.getExactWidth(), params1.width) * nameScale * 0.5f);
-                final FrameLayout.LayoutParams params2 = (FrameLayout.LayoutParams) onlineTextView.getLayoutParams();
-                final float onlineMaxWidth = params2.width;
-                final float onlinePadding = !hasFallbackPhoto && onlineTextView.getExactWidth() <= onlineMaxWidth - onlineTextView.getPaddingLeft() - onlineTextView.getPaddingRight() ? onlineTextView.getPaddingLeft() : 0;
-                float onlineX = viewportWidth / 2f - (params2.leftMargin + onlinePadding + Math.min(onlineTextView.getExactWidth(), onlineMaxWidth) * 0.5f);
-                final FrameLayout.LayoutParams params3 = (FrameLayout.LayoutParams) idTextView.getLayoutParams();
-                float idX = viewportWidth / 2f - (params3.leftMargin + Math.min(idTextView.getExactWidth(), params3.width) * 0.5f);
-
-
-                this.nameX = nameX;
-                this.onlineX = onlineX;
-                onlineTextRatingPadding = onlinePadding;
-                this.idX = idX;
+                computeCenteredTitlesX(viewportWidth, nameScale);
+                float nameX = this.nameX;
+                float onlineX = this.onlineX;
+                float idX = this.idX;
                 if (openAnimationInProgress) {
                     // from the title of the chat's header to the centre
                     nameX = AndroidUtilities.lerp(getPreviousHeaderTranslationX(nameTextView, PREVIOUS_HEADER_TITLE, minimizedX), nameX, diff);
@@ -10229,6 +10233,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         updateEmojiStatusEffectPosition();
         updateActionsPosition();
         updateMusicPosition();
+    }
+
+    /** The X of the name, status and id that centres them on {@code viewportWidth} (stored in nameX, onlineX, idX). */
+    private void computeCenteredTitlesX(int viewportWidth, float nameScale) {
+        final FrameLayout.LayoutParams params1 = (FrameLayout.LayoutParams) nameTextView.getLayoutParams();
+        nameX = viewportWidth / 2f - (params1.leftMargin + Math.min(nameTextView.getExactWidth(), params1.width) * nameScale * 0.5f);
+        final FrameLayout.LayoutParams params2 = (FrameLayout.LayoutParams) onlineTextView.getLayoutParams();
+        final float onlineMaxWidth = params2.width;
+        final float onlinePadding = !hasFallbackPhoto && onlineTextView.getExactWidth() <= onlineMaxWidth - onlineTextView.getPaddingLeft() - onlineTextView.getPaddingRight() ? onlineTextView.getPaddingLeft() : 0;
+        onlineX = viewportWidth / 2f - (params2.leftMargin + onlinePadding + Math.min(onlineTextView.getExactWidth(), onlineMaxWidth) * 0.5f);
+        onlineTextRatingPadding = onlinePadding;
+        final FrameLayout.LayoutParams params3 = (FrameLayout.LayoutParams) idTextView.getLayoutParams();
+        idX = viewportWidth / 2f - (params3.leftMargin + Math.min(idTextView.getExactWidth(), params3.width) * 0.5f);
     }
 
     public void calculatePositionsOnFirstLoad() {
@@ -12621,7 +12638,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         if (sortedUsers != null) {
                             visibleSortedUsers.addAll(sortedUsers);
                         }
-                        usersForceShowingIn = 1;
+                        // r5: keep the members in the list for good only once the media counts are known. A profile opened
+                        // without the chat's preloader (e.g. from the chat list) builds its rows before the counts arrive,
+                        // so hasMedia was false here and the Members/Media/Files tabs never came.
+                        if (count <= 5 || sharedMediaPreloader == null || sharedMediaPreloader.isMediaWasLoaded()) {
+                            usersForceShowingIn = 1;
+                        }
                         if (sharedMediaLayout != null) {
                             sharedMediaLayout.setChatUsers(null, null);
                         }
