@@ -117,6 +117,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell llmSettingsRow = cellGroup.appendCell(new ConfigCellCustom("LLMSettings", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell hideOriginAfterTranslationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideOriginAfterTranslation()));
     private final AbstractConfigCell autoTranslateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoTranslate(), LocaleController.getString("AutoTranslateAbout")));
+    private final AbstractConfigCell autoTranslatePollsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoTranslatePolls(), LocaleController.getString(R.string.AutoTranslatePollsAbout)));
     private final AbstractConfigCell keepFormattingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepFormatting()));
     private final AbstractConfigCell dividerTranslation = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -362,7 +363,7 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
         return java.util.Arrays.asList(headerTranslation, showTranslateRow, translationProviderRow, useTelegramTranslateInChatRow,
                 translateToLangRow, translateInputToLangRow, doNotTranslateRow, googleCloudTranslateKeyRow, deepLxCustomApiRow,
                 deepLApiKeyRow, deepLFreeApiKeyRow, deepLFormalityRow, llmSettingsRow, hideOriginAfterTranslationRow,
-                autoTranslateRow, keepFormattingRow, dividerTranslation);
+                autoTranslateRow, autoTranslatePollsRow, keepFormattingRow, dividerTranslation);
     }
 
     // OctoGram OctoPrivacySettingsUI.checkAvailability: a lock can be turned on only with a fingerprint set up,
@@ -531,21 +532,7 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                         builder.setSelectedItem(selected);
                     }
 
-                    builder.setItems(new String[]{
-                            LocaleController.getString(R.string.ProviderGoogleTranslate),
-                            LocaleController.getString(R.string.ProviderGoogleTranslateCN),
-                            LocaleController.getString(R.string.ProviderGoogleTranslate) + " 2",
-                            LocaleController.getString(R.string.ProviderYandexTranslate),
-                            LocaleController.getString(R.string.ProviderLingocloud),
-                            LocaleController.getString(R.string.ProviderMicrosoftTranslator),
-                            LocaleController.getString(R.string.ProviderVolcengineTranslate),
-                            LocaleController.getString(R.string.ProviderDeepLxTranslate),
-                            LocaleController.getString(R.string.ProviderTelegramAPI),
-                            LocaleController.getString(R.string.ProviderTranSmartTranslate),
-                            LocaleController.getString(R.string.ProviderLLMTranslate),
-                            LocaleController.getString(R.string.ProviderDeepLTranslate),
-                            LocaleController.getString(R.string.ProviderDeepLFreeTranslate),
-                    }, (i, __) -> {
+                    builder.setItems(Translator.getProviderNames(), (i, __) -> {
                         NekoConfig.translationProvider.setConfigInt(Translator.getProviders()[i]);
                         updateRows();
                         listAdapter.notifyItemChanged(position);
@@ -843,50 +830,7 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                     if (holder.itemView instanceof TextSettingsCell) {
                         TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                         if (position == cellGroup.rows.indexOf(translationProviderRow)) {
-                            String value;
-                            switch (NekoConfig.translationProvider.Int()) {
-                                case Translator.providerGoogle:
-                                    value = LocaleController.getString(R.string.ProviderGoogleTranslate);
-                                    break;
-                                case Translator.providerGoogleCN:
-                                    value = LocaleController.getString(R.string.ProviderGoogleTranslateCN);
-                                    break;
-                                case Translator.providerGoogle2:
-                                    value = LocaleController.getString(R.string.ProviderGoogleTranslate) + " 2";
-                                    break;
-                                case Translator.providerYandex:
-                                    value = LocaleController.getString(R.string.ProviderYandexTranslate);
-                                    break;
-                                case Translator.providerLingo:
-                                    value = LocaleController.getString(R.string.ProviderLingocloud);
-                                    break;
-                                case Translator.providerMicrosoft:
-                                    value = LocaleController.getString(R.string.ProviderMicrosoftTranslator);
-                                    break;
-                                case Translator.providerVolcengine:
-                                    value = LocaleController.getString(R.string.ProviderVolcengineTranslate);
-                                    break;
-                                case Translator.providerDeepL:
-                                    value = LocaleController.getString(R.string.ProviderDeepLxTranslate);
-                                    break;
-                                case Translator.providerTelegram:
-                                    value = LocaleController.getString(R.string.ProviderTelegramAPI);
-                                    break;
-                                case Translator.providerTranSmart:
-                                    value = LocaleController.getString(R.string.ProviderTranSmartTranslate);
-                                    break;
-                                case Translator.providerLLM:
-                                    value = LocaleController.getString(R.string.ProviderLLMTranslate);
-                                    break;
-                                case Translator.providerDeepLOfficial:
-                                    value = LocaleController.getString(R.string.ProviderDeepLTranslate);
-                                    break;
-                                case Translator.providerDeepLFree:
-                                    value = LocaleController.getString(R.string.ProviderDeepLFreeTranslate);
-                                    break;
-                                default:
-                                    value = LocaleController.getString(R.string.NagramUnknown);
-                            }
+                            String value = Translator.getProviderName(NekoConfig.translationProvider.Int());
                             textCell.setTextAndValue(LocaleController.getString("TranslationProvider", R.string.TranslationProvider), value, divider);
                             textCell.setCanDisable(true);
                             if (NekoConfig.useTelegramTranslateInChat.Bool()) textCell.setEnabled(false);

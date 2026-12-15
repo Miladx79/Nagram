@@ -305,7 +305,7 @@ object MessageHelper {
             return false
         }
         return if (messageObject.isPoll) {
-            true
+            NaConfig.autoTranslatePolls.Bool()
         } else !TextUtils.isEmpty(messageObject.messageOwner.message) && !isLinkOrEmojiOnlyMessage(
             messageObject
         )

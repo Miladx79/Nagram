@@ -106,6 +106,7 @@ interface Translator {
         const val providerDeepLOfficial = 11
         const val providerDeepLFree = 12
         const val providerYandex = 13
+        const val providerBing = 14
 
         @JvmStatic
         val providers = intArrayOf(
@@ -114,6 +115,7 @@ interface Translator {
             providerGoogle2,
             providerYandex,
             providerLingo,
+            providerBing,
             providerMicrosoft,
             providerVolcengine,
             providerDeepL,
@@ -124,12 +126,37 @@ interface Translator {
             providerDeepLFree
         )
 
+        /** Display name of [provider], shared by every translation provider picker. */
+        @JvmStatic
+        fun getProviderName(provider: Int): String = when (provider) {
+            providerGoogle -> LocaleController.getString(R.string.ProviderGoogleTranslate)
+            providerGoogleCN -> LocaleController.getString(R.string.ProviderGoogleTranslateCN)
+            providerGoogle2 -> LocaleController.getString(R.string.ProviderGoogleTranslate) + " 2"
+            providerYandex -> LocaleController.getString(R.string.ProviderYandexTranslate)
+            providerLingo -> LocaleController.getString(R.string.ProviderLingocloud)
+            providerBing -> LocaleController.getString(R.string.ProviderBingTranslator)
+            providerMicrosoft -> LocaleController.getString(R.string.ProviderMicrosoftTranslator)
+            providerVolcengine -> LocaleController.getString(R.string.ProviderVolcengineTranslate)
+            providerDeepL -> LocaleController.getString(R.string.ProviderDeepLxTranslate)
+            providerTelegram -> LocaleController.getString(R.string.ProviderTelegramAPI)
+            providerTranSmart -> LocaleController.getString(R.string.ProviderTranSmartTranslate)
+            providerLLM -> LocaleController.getString(R.string.ProviderLLMTranslate)
+            providerDeepLOfficial -> LocaleController.getString(R.string.ProviderDeepLTranslate)
+            providerDeepLFree -> LocaleController.getString(R.string.ProviderDeepLFreeTranslate)
+            else -> LocaleController.getString(R.string.NagramUnknown)
+        }
+
+        /** Display names of [providers], in the same order. */
+        @JvmStatic
+        fun getProviderNames(): Array<String> = providers.map { getProviderName(it) }.toTypedArray()
+
         /** The translator selected by the current [NekoConfig.translationProvider] setting. */
         fun currentTranslator(): Translator = when (NekoConfig.translationProvider.Int()) {
             providerGoogle, providerGoogleCN -> GoogleAppTranslator
             providerGoogle2 -> GoogleCloud2Translator
             providerYandex -> YandexTranslator
             providerLingo -> LingoTranslator
+            providerBing -> BingTranslator
             providerMicrosoft -> MicrosoftTranslator
             providerVolcengine -> VolcengineTranslator
             providerDeepL -> DeepLXTranslator
@@ -160,14 +187,15 @@ interface Translator {
                 providerDeepLFree -> language = AbstractDeepLTranslator.convertLanguageCode(language, country)
                 providerVolcengine,
                 providerMicrosoft,
+                providerBing,
                 providerGoogle,
                 providerGoogle2,
                 providerGoogleCN -> if (language == "zh") {
                     val countryUpperCase = country.uppercase()
                     if (countryUpperCase == "CN" || countryUpperCase == "DUANG") {
-                        language = if (provider == providerMicrosoft) "zh-Hans" else "zh-CN"
+                        language = if (provider == providerMicrosoft || provider == providerBing) "zh-Hans" else "zh-CN"
                     } else if (countryUpperCase == "TW" || countryUpperCase == "HK") {
-                        language = if (provider == providerMicrosoft) "zh-Hant" else "zh-TW"
+                        language = if (provider == providerMicrosoft || provider == providerBing) "zh-Hant" else "zh-TW"
                     }
                 }
                 providerTelegram -> language = TelegramAPITranslator.convertLanguageCode(language, country)

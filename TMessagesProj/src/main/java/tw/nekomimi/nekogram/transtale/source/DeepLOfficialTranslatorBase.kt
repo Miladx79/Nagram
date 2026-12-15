@@ -31,12 +31,12 @@ abstract class DeepLOfficialTranslatorBase : AbstractDeepLTranslator() {
     protected abstract val displayName: String
 
     override suspend fun performRequest(from: String, to: String, query: String): String {
-        val key = apiKey
-        if (key.isNullOrBlank()) {
+        val key = apiKey?.trim()
+        if (key.isNullOrEmpty()) {
             error("Missing $displayName API Key")
         }
 
-        val endpoint = "${baseUrl.trimEnd('/')}/v2/translate"
+        val endpoint = "${endpointBase(key).trimEnd('/')}/v2/translate"
 
         val body = JSONObject().apply {
             put("text", JSONArray().apply { put(query) })
@@ -45,6 +45,11 @@ abstract class DeepLOfficialTranslatorBase : AbstractDeepLTranslator() {
             }
             put("target_lang", to.uppercase())
             put("formality", getFormalityString())
+            // From NagramXF: a message sent with "Keep formatting" is HTML, so DeepL must be told
+            // to keep the tags instead of translating them as text.
+            if (HTML_TAG.containsMatchIn(query)) {
+                put("tag_handling", "html")
+            }
         }.toString()
 
         val response = NetworkRequestBuilder.post(endpoint) {
@@ -69,5 +74,24 @@ abstract class DeepLOfficialTranslatorBase : AbstractDeepLTranslator() {
             error("Empty DeepL response")
         }
         return translations.getJSONObject(0).getString("text")
+    }
+
+    /**
+     * From NagramXF: DeepL Free keys end with ":fx" and only work on api-free.deepl.com, while
+     * Pro keys only work on api.deepl.com, so the key decides the endpoint. A key pasted into
+     * the other DeepL entry then still works instead of failing with HTTP 403.
+     */
+    private fun endpointBase(key: String): String = when {
+        key.endsWith(":fx") -> FREE_BASE_URL
+        baseUrl.trimEnd('/') == FREE_BASE_URL -> PRO_BASE_URL
+        else -> baseUrl
+    }
+
+    private companion object {
+        const val PRO_BASE_URL = "https://api.deepl.com"
+        const val FREE_BASE_URL = "https://api-free.deepl.com"
+
+        /** A tag written by TranslationEntities.encode, such as `<br>`, `<b id=0>` or `</b>`. */
+        val HTML_TAG = Regex("</?[a-z]+(?: id=\\d+)?(?: translate=no)?>")
     }
 }
