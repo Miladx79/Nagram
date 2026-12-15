@@ -5072,6 +5072,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (delegate.checkCanRemoveRestrictionsByBoosts()) {
                     return;
                 }
+                if (naAutoSendTextAfterSlowMode(slowModeButton)) {
+                    return;
+                }
                 delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
             }
         });
@@ -12566,8 +12569,55 @@ public class ChatActivityEnterView extends FrameLayout implements
             }, resourcesProvider);
             return true;
         } else {
+            if (naAutoSendTextAfterSlowMode(slowModeButton)) {
+                return true;
+            }
             return sendMessageInternal(true, 0, 0, 0, true);
         }
+    }
+
+    // ---- Nagram: auto-send when slow mode ends (Plus Messenger 11.9.0.1; flow and hints after Momogram's
+    // "Auto send message if blocked by slow mode", ChatActivityEnterView / ChatActivity, branch lifesupport).
+    // Momogram keeps the message in an in-app timer; here it is a scheduled message (schedule_date = end of the
+    // slow mode timer), so it goes out even if the app is closed. Telegram accepts scheduled messages while the
+    // slow mode timer runs (as Telegram Desktop allows). Further messages queue one slow mode interval apart.
+    private static final java.util.HashMap<String, Integer> naSlowModeQueue = new java.util.HashMap<>();
+
+    /** @return the schedule date for a message sent now, or 0 to keep the stock slow mode behaviour */
+    private int naSlowModeScheduleDate() {
+        if (!NaConfig.INSTANCE.getAutoSendAfterSlowMode().Bool()) return 0;
+        if (isInScheduleMode() || editingMessageObject != null || slowModeTimer <= 0 || slowModeTimer >= Integer.MAX_VALUE - 1) return 0;
+        if (parentFragment == null || !parentFragment.canScheduleMessage() || info == null || info.slowmode_seconds <= 0) return 0;
+        if (delegate != null && delegate.hasForwardingMessages()) return 0;
+        final int now = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+        int date = Math.max(slowModeTimer, now) + 2;
+        final Integer queued = naSlowModeQueue.get(currentAccount + "_" + dialog_id);
+        if (queued != null && queued > now) {
+            date = Math.max(date, queued + info.slowmode_seconds + 2);
+        }
+        return Math.max(date, now + 5);
+    }
+
+    private void naOnScheduledAfterSlowMode(View anchor, int date) {
+        naSlowModeQueue.put(currentAccount + "_" + dialog_id, date);
+        if (parentFragment != null) {
+            final int seconds = Math.max(1, date - ConnectionsManager.getInstance(currentAccount).getCurrentTime());
+            parentFragment.showSlowModeAutoSendHint(anchor != null ? anchor : slowModeButton, AndroidUtilities.formatDurationNoHours(seconds, false));
+        }
+    }
+
+    /** Text in the field while the slow mode timer runs: schedule it for the end of the timer. */
+    private boolean naAutoSendTextAfterSlowMode(View anchor) {
+        if (messageEditText == null || TextUtils.isEmpty(AndroidUtilities.getTrimmedString(messageEditText.getTextToUse())) || richDraftActive) {
+            return false;
+        }
+        final int date = naSlowModeScheduleDate();
+        if (date <= 0) {
+            return false;
+        }
+        sendMessageInternal(true, date, 0, 0, true);
+        naOnScheduledAfterSlowMode(anchor, date);
+        return true;
     }
 
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm) {
@@ -17643,7 +17693,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                     trendingStickersAlert.dismiss();
                     trendingStickersAlert = null;
                 }
-                if (slowModeTimer > 0 && !isInScheduleMode()) {
+                if (slowModeTimer > 0 && !isInScheduleMode() && scheduleDate == 0) {
+                    final int naDate = naSlowModeScheduleDate();
+                    if (naDate > 0) {
+                        onStickerSelected(view, sticker, query, parent, sendAnimationData, notify, naDate, 0);
+                        naOnScheduledAfterSlowMode(view, naDate);
+                        return;
+                    }
                     if (delegate != null) {
                         delegate.onUpdateSlowModeButton(view != null ? view : slowModeButton, true, slowModeButton.getText());
                     }
@@ -17939,7 +17995,13 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (isInScheduleMode() && scheduleDate == 0) {
                     AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (n, s, r) -> onGifSelected(view, gif, query, parent, n, s, r, entry, invertMedia), resourcesProvider);
                 } else {
-                    if (slowModeTimer > 0 && !isInScheduleMode()) {
+                    if (slowModeTimer > 0 && !isInScheduleMode() && scheduleDate == 0) {
+                        final int naDate = naSlowModeScheduleDate();
+                        if (naDate > 0) {
+                            onGifSelected(view, gif, query, parent, notify, naDate, 0, entry, invertMedia);
+                            naOnScheduledAfterSlowMode(view, naDate);
+                            return;
+                        }
                         if (delegate != null) {
                             delegate.onUpdateSlowModeButton(view != null ? view : slowModeButton, true, slowModeButton.getText());
                         }
@@ -18316,7 +18378,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         } else {
             AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
                 final Runnable runnable = () -> {
-                    if (slowModeTimer > 0 && !isInScheduleMode()) {
+                    if (slowModeTimer > 0 && !isInScheduleMode() && scheduleDate == 0) {
                         if (delegate != null) {
                             delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
                         }

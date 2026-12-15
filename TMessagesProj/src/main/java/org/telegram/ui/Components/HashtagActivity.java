@@ -146,9 +146,12 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
             public void onItemClick(int id) {
                 if (id == -1) {
                     finishFragment();
+                } else {
+                    onHashtagsPlusMenu(id); // Nagram: Hashtags+
                 }
             }
         });
+        createHashtagsPlusMenu();
 
         fragmentView = new FrameLayout(context);
         FrameLayout frameLayout = (FrameLayout) fragmentView;
@@ -412,6 +415,68 @@ public class HashtagActivity extends BaseFragment implements NotificationCenter.
         transitAnimator.setDuration(320);
         transitAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         transitAnimator.start();
+    }
+
+    // ---- Nagram: Hashtags+ (follow a hashtag, pin its feed to the chat list), see xyz.nextalone.nagram.ui.HashtagsPlusActivity
+    private static final int NA_MENU_FOLLOW = 101;
+    private static final int NA_MENU_OTHER = 102;
+    private static final int NA_MENU_PIN = 103;
+    private static final int NA_MENU_LIST = 104;
+    private org.telegram.ui.ActionBar.ActionBarMenuItem naFollowItem;
+    private org.telegram.ui.ActionBar.ActionBarMenuSubItem naFollowSubItem;
+    private org.telegram.ui.ActionBar.ActionBarMenuSubItem naPinSubItem;
+
+    private void createHashtagsPlusMenu() {
+        if (!hashtag.startsWith("#")) {
+            return; // cashtags are not followed
+        }
+        naFollowItem = simpleActionBar.createMenu().addItem(NA_MENU_FOLLOW, R.drawable.outline_fave);
+        naFollowItem.setContentDescription(LocaleController.getString(R.string.HashtagsPlusFollow));
+        org.telegram.ui.ActionBar.ActionBarMenuItem other = simpleActionBar.createMenu().addItem(NA_MENU_OTHER, R.drawable.ic_ab_other);
+        other.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
+        naFollowSubItem = other.addSubItem(NA_MENU_FOLLOW, R.drawable.msg_fave, LocaleController.getString(R.string.HashtagsPlusFollow));
+        naPinSubItem = other.addSubItem(NA_MENU_PIN, R.drawable.msg_pin, LocaleController.getString(R.string.HashtagsPlusPin));
+        other.addSubItem(NA_MENU_LIST, R.drawable.menu_hashtag, LocaleController.getString(R.string.HashtagsPlus));
+        updateHashtagsPlusMenu();
+    }
+
+    private void updateHashtagsPlusMenu() {
+        if (naFollowItem == null) return;
+        final boolean followed = xyz.nextalone.nagram.helper.HashtagsPlusHelper.isFollowed(currentAccount, query);
+        final boolean pinned = followed && xyz.nextalone.nagram.helper.HashtagsPlusHelper.isPinned(currentAccount, query);
+        naFollowItem.setIcon(followed ? R.drawable.ic_ab_fave : R.drawable.outline_fave);
+        naFollowItem.setContentDescription(LocaleController.getString(followed ? R.string.HashtagsPlusUnfollow : R.string.HashtagsPlusFollow));
+        if (naFollowSubItem != null) {
+            naFollowSubItem.setTextAndIcon(LocaleController.getString(followed ? R.string.HashtagsPlusUnfollow : R.string.HashtagsPlusFollow), followed ? R.drawable.msg_unfave : R.drawable.msg_fave);
+        }
+        if (naPinSubItem != null) {
+            naPinSubItem.setTextAndIcon(LocaleController.getString(pinned ? R.string.HashtagsPlusUnpin : R.string.HashtagsPlusPin), pinned ? R.drawable.msg_unpin : R.drawable.msg_pin);
+        }
+    }
+
+    private void onHashtagsPlusMenu(int id) {
+        if (id == NA_MENU_FOLLOW) {
+            if (xyz.nextalone.nagram.helper.HashtagsPlusHelper.isFollowed(currentAccount, query)) {
+                xyz.nextalone.nagram.helper.HashtagsPlusHelper.unfollow(currentAccount, query);
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_delete, LocaleController.formatString(R.string.HashtagsPlusUnfollowed, query)).show();
+            } else if (xyz.nextalone.nagram.helper.HashtagsPlusHelper.follow(currentAccount, query)) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.formatString(R.string.HashtagsPlusFollowed, query)).show();
+            }
+            updateHashtagsPlusMenu();
+        } else if (id == NA_MENU_PIN) {
+            final boolean pinned = xyz.nextalone.nagram.helper.HashtagsPlusHelper.isPinned(currentAccount, query);
+            xyz.nextalone.nagram.helper.HashtagsPlusHelper.setPinned(currentAccount, query, !pinned);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(pinned ? R.string.HashtagsPlusUnpinned : R.string.HashtagsPlusPinned)).show();
+            updateHashtagsPlusMenu();
+        } else if (id == NA_MENU_LIST) {
+            presentFragment(new xyz.nextalone.nagram.ui.HashtagsPlusActivity());
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        updateHashtagsPlusMenu();
     }
 
     @Override

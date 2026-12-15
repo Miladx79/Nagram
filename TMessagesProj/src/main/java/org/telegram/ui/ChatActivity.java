@@ -15267,10 +15267,26 @@ public class ChatActivity extends BaseFragment implements
         if (getParentActivity() == null || fragmentView == null || !show && (slowModeHint == null || !slowModeHint.isShowing())) {
             return;
         }
+        if (!show && SystemClock.elapsedRealtime() < naSlowModeAutoSendHintUntil) {
+            return; // Nagram: keep the "scheduled for the end of slow mode" hint while it is shown
+        }
+        naSlowModeAutoSendHintUntil = 0;
         slowModeHint.setText(AndroidUtilities.replaceTags(LocaleController.formatString("SlowModeHint", R.string.SlowModeHint, time)));
         if (show) {
             slowModeHint.showForView(view, true);
         }
+    }
+
+    // Nagram: auto-send when slow mode ends (after Momogram's showSlowModeAutoSendHint)
+    private long naSlowModeAutoSendHintUntil;
+
+    public void showSlowModeAutoSendHint(View view, CharSequence time) {
+        if (getParentActivity() == null || fragmentView == null || slowModeHint == null || view == null) {
+            return;
+        }
+        naSlowModeAutoSendHintUntil = SystemClock.elapsedRealtime() + 3500;
+        slowModeHint.setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.AutoSendAfterSlowModeHint, time)));
+        slowModeHint.showForView(view, true);
     }
 
     public void showTimerHint() {

@@ -111,7 +111,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             VIEW_TYPE_GRAY_SECTION = 20,
             VIEW_TYPE_FORWARD_TO_STORIES_CELL = 21,
             VIEW_TYPE_HEADER_3 = 22,
-            VIEW_TYPE_DIALOG_COMMUNITY = 23;
+            VIEW_TYPE_DIALOG_COMMUNITY = 23,
+            VIEW_TYPE_NA_HASHTAG = 101; // Nagram Hashtags+: a hashtag pinned to the chat list
 
     private Context mContext;
     private ArchiveHintCell archiveHintCell;
@@ -183,6 +184,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
     public int fixPosition(int position) {
+        if (naHashtagRowsCount > 0 && position > naHashtagRowsStart) {
+            position -= Math.min(naHashtagRowsCount, position - naHashtagRowsStart);
+        }
         if (hasChatlistHint) {
             position--;
         }
@@ -437,6 +441,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
             if (viewType == VIEW_TYPE_EMPTY) {
                 return emptyType == itemInternal.emptyType;
+            }
+            if (viewType == VIEW_TYPE_NA_HASHTAG) {
+                return Objects.equals(title, itemInternal.title);
             }
             if (viewType == VIEW_TYPE_LAST_EMPTY) {
                 return false;
@@ -714,6 +721,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             case VIEW_TYPE_REQUIREMENTS:
                 view = new RequestPeerRequirementsCell(mContext);
                 break;
+            case VIEW_TYPE_NA_HASHTAG:
+                view = new xyz.nextalone.nagram.ui.HashtagPinCell(mContext);
+                break;
             case VIEW_TYPE_FLICKER:
             case VIEW_TYPE_CONTACTS_FLICKER:
                 FlickerLoadingView flickerLoadingView = new FlickerLoadingView(mContext);
@@ -936,6 +946,14 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int i) {
         switch (holder.getItemViewType()) {
+            case VIEW_TYPE_NA_HASHTAG: {
+                if (holder.itemView instanceof xyz.nextalone.nagram.ui.HashtagPinCell) {
+                    xyz.nextalone.nagram.ui.HashtagPinCell cell = (xyz.nextalone.nagram.ui.HashtagPinCell) holder.itemView;
+                    cell.updateColors();
+                    cell.setHashtag(i >= 0 && i < itemInternals.size() ? itemInternals.get(i).title : "");
+                }
+                break;
+            }
             case VIEW_TYPE_FORWARD_TO_STORIES_CELL: {
                 TLRPC.Dialog nextDialog = (TLRPC.Dialog) getItem(i + 1);
 
@@ -1614,6 +1632,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     private void updateItemListForCommunity() {
         itemInternals.clear();
+        naHashtagRowsStart = -1;
+        naHashtagRowsCount = 0;
         updateHasHints();
 
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
@@ -1664,6 +1684,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         }
 
         itemInternals.clear();
+        naHashtagRowsStart = -1;
+        naHashtagRowsCount = 0;
         updateHasHints();
 
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
@@ -1837,7 +1859,16 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         }
 
         if (!stopUpdate) {
+            // Nagram Hashtags+: the pinned hashtags go first, right after the archive row
+            final ArrayList<String> naPinnedHashtags = naPinnedHashtags();
+            boolean naHashtagsAdded = naPinnedHashtags.isEmpty();
             for (int k = 0; k < array.size(); k++) {
+                if (!naHashtagsAdded && !(array.get(k) instanceof TLRPC.TL_dialogFolder)) {
+                    naHashtagsAdded = true;
+                    for (String tag : naPinnedHashtags) {
+                        itemInternals.add(new ItemInternal(VIEW_TYPE_NA_HASHTAG, tag));
+                    }
+                }
                 if (dialogsType == DialogsActivity.DIALOGS_TYPE_ADD_USERS_TO && array.get(k) instanceof DialogsActivity.DialogsHeader) {
                     itemInternals.add(new ItemInternal(VIEW_TYPE_HEADER_2, array.get(k)));
                 } else {
@@ -1874,6 +1905,33 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 }
             }
         }
+
+        for (int i = 0; i < itemInternals.size(); ++i) {
+            if (itemInternals.get(i).viewType == VIEW_TYPE_NA_HASHTAG) {
+                if (naHashtagRowsStart < 0) naHashtagRowsStart = i;
+                naHashtagRowsCount++;
+            }
+        }
+    }
+
+    // Nagram Hashtags+: rows of hashtags pinned to the chat list (main list only, not in pickers, archive or folders)
+    private int naHashtagRowsStart = -1;
+    private int naHashtagRowsCount;
+
+    private ArrayList<String> naPinnedHashtags() {
+        if (dialogsType != DialogsActivity.DIALOGS_TYPE_DEFAULT || folderId != 0 || isOnlySelect || communityId != 0
+                || requestPeerType != null || collapsedView || isTransitionSupport
+                || parentFragment == null || parentFragment.isArchive() || parentFragment.isReplyTo) {
+            return new ArrayList<>();
+        }
+        return xyz.nextalone.nagram.helper.HashtagsPlusHelper.getPinned(currentAccount);
+    }
+
+    /** The hashtag of a pinned Hashtags+ row, or null. */
+    public String getPinnedHashtag(int position) {
+        if (position < 0 || position >= itemInternals.size()) return null;
+        ItemInternal item = itemInternals.get(position);
+        return item.viewType == VIEW_TYPE_NA_HASHTAG ? item.title : null;
     }
 
     public int getItemHeight(int position) {

@@ -1227,4 +1227,28 @@
     <string name="GhostChatHeaderIcon">Ghost icon in chat header</string>
     <string name="GhostChatHeaderIconInfo">A small ghost before the chat name in the header when your activity is hidden there</string>
     <string name="GhostIndicatorsHeader">Indicators</string>
+    <!-- Hashtags+ -->
+    <string name="HashtagsPlus">Hashtags+</string>
+    <string name="HashtagsPlusInfo">Follow hashtags and open a feed of public posts and stories that use them.</string>
+    <string name="HashtagsPlusAdd">Add hashtag</string>
+    <string name="HashtagsPlusAddMessage">Enter a hashtag to follow. Add @username to follow it in one channel only.</string>
+    <string name="HashtagsPlusAddHint">#hashtag</string>
+    <string name="HashtagsPlusAlready">You already follow this hashtag.</string>
+    <string name="HashtagsPlusPinnedValue">Pinned</string>
+    <string name="HashtagsPlusEmpty">You don't follow any hashtags yet. Add one here, or tap the star at the top of any hashtag's page.</string>
+    <string name="HashtagsPlusFooter">Tap a hashtag to open its feed. Long press for more options, such as pinning it to the chat list.</string>
+    <string name="HashtagsPlusOpen">Open feed</string>
+    <string name="HashtagsPlusPin">Pin to chat list</string>
+    <string name="HashtagsPlusUnpin">Unpin from chat list</string>
+    <string name="HashtagsPlusFollow">Follow hashtag</string>
+    <string name="HashtagsPlusUnfollow">Unfollow</string>
+    <string name="HashtagsPlusFollowed">You now follow %s. Find it in Hashtags+.</string>
+    <string name="HashtagsPlusUnfollowed">You no longer follow %s.</string>
+    <string name="HashtagsPlusPinned">Pinned to the chat list.</string>
+    <string name="HashtagsPlusUnpinned">Unpinned from the chat list.</string>
+    <string name="HashtagsPlusRowSubtitle">Public posts and stories</string>
+    <!-- Auto-send when slow mode ends -->
+    <string name="AutoSendAfterSlowMode">Send automatically after slow mode</string>
+    <string name="AutoSendAfterSlowModeDesc">In groups with slow mode, tapping send while the timer runs schedules the message to send when the timer ends (text, stickers and GIFs).</string>
+    <string name="AutoSendAfterSlowModeHint">Scheduled. It will be sent when slow mode ends, in **%1$s**.</string>
 </resources>
