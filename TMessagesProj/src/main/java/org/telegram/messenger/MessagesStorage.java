@@ -13277,6 +13277,13 @@ public class MessagesStorage extends BaseController {
                     int messageId = message.id;
                     MessageObject.getDialogId(message);
                     long topicId = MessageObject.getTopicId(currentAccount, message, getForumTypeFlags(message.dialog_id));
+                    // XF b455969c2: A message hidden by the filters or as from a blocked peer is stored as read, so it
+                    // adds to no unread or mention counter, including later recounts from the database.
+                    boolean hidden = !message.out && tw.nekomimi.nekogram.filters.AyuFilter.isBlockedOrFiltered(currentAccount, message);
+                    if (hidden) {
+                        message.unread = false;
+                        message.media_unread = false;
+                    }
 
                     if (message.mentioned && message.media_unread) {
                         ArrayList<Integer> ids = dialogMentionsIdsMap.get(message.dialog_id);
@@ -13311,7 +13318,7 @@ public class MessagesStorage extends BaseController {
                             dialogsReadMax.put(message.dialog_id, currentMaxId);
                         }
                         FileLog.d("update messageRead currentMaxId = " + currentMaxId + " dialogId = " + message.dialog_id);
-                        if (message.id < 0 || currentMaxId < message.id) {
+                        if (!hidden && (message.id < 0 || currentMaxId < message.id)) {
                             StringBuilder messageIds = messageIdsMap.get(message.dialog_id);
                             if (messageIds == null) {
                                 messageIds = new StringBuilder();

@@ -364,7 +364,9 @@ public class AyuFilter {
         }
 
         boolean result = isFilteredInternal(text, dialogId);
-        if (group != null || msg.getGroupId() == 0) {
+        // XF b455969c2: A push object shares the message id but has only the notification text, so its result
+        // must not be cached for the real message.
+        if (!msg.isFcmMessage() && (group != null || msg.getGroupId() == 0)) {
             AyuFilterCache.put(dialogId, msg, group, result);
         }
 
@@ -399,6 +401,26 @@ public class AyuFilter {
 
     public static boolean shouldHideFilteredMessage(MessageObject msg, MessageObject.GroupedMessages group) {
         return shouldHideFilteredMessages() && isFiltered(msg, group);
+    }
+
+    // XF b455969c2: one check for "hidden from the chat" (filtered or from an ignored blocked peer), used by
+    // notifications and by storage so hidden messages neither notify nor count as unread.
+    public static boolean isBlockedOrFiltered(int account, TLRPC.Message message) {
+        if (message == null) {
+            return false;
+        }
+        if (!shouldHideFilteredMessages() && !shouldHideIgnoredBlockedMessages()) {
+            return false;
+        }
+        return isBlockedOrFiltered(new MessageObject(account, message, false, false));
+    }
+
+    public static boolean isBlockedOrFiltered(MessageObject msgObj) {
+        if (msgObj == null) {
+            return false;
+        }
+        boolean blocked = shouldHideIgnoredBlockedMessages() && isIgnoredBlockedMessage(msgObj);
+        return blocked || shouldHideFilteredMessage(msgObj, null);
     }
 
     public static boolean shouldMaskFilteredMessage(MessageObject msg, MessageObject.GroupedMessages group) {
