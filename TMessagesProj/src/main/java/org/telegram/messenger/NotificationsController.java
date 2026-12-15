@@ -577,6 +577,12 @@ public class NotificationsController extends BaseController implements Notificat
         });
     }
 
+    // XF 33b359d0f: in a forum, only the open topic counts as "in chat"; other topics still notify
+    private boolean isOpenNotificationTopic(long dialogId, long topicId) {
+        return dialogId == openedDialogId && ApplicationLoader.isScreenOn
+                && (openedTopicId == 0 || topicId == openedTopicId);
+    }
+
     public void setOpenedInBubble(long dialogId, boolean opened) {
         notificationsQueue.postRunnable(() -> {
             if (opened) {
@@ -1082,6 +1088,105 @@ public class NotificationsController extends BaseController implements Notificat
         });
     }
 
+    // XF 33b359d0f + dd284dd05: reading a forum topic (chat or bot forum) clears only that topic's notifications
+    void processReadTopicMessages(long dialogId, long topicId, int maxId, boolean isForum) {
+        final long accountUserId = getUserConfig().getClientUserId();
+        // Unread snapshots also pass through the UI queue before reaching notificationsQueue.
+        AndroidUtilities.runOnUIThread(() -> notificationsQueue.postRunnable(() -> {
+            if (getUserConfig().getClientUserId() != accountUserId) {
+                return;
+            }
+            int removedCount = 0;
+            boolean hasRemainingMessages = false;
+            for (int i = pushMessages.size() - 1; i >= 0; i--) {
+                MessageObject message = pushMessages.get(i);
+                if (message.getDialogId() != dialogId) {
+                    continue;
+                }
+                if (!isReadTopicMessage(message, dialogId, topicId, maxId, isForum)) {
+                    hasRemainingMessages |= !message.isStoryPush && !message.isStoryReactionPush;
+                    continue;
+                }
+                pushMessages.remove(i);
+                removedCount++;
+                if (isPersonalMessage(message)) {
+                    personalCount--;
+                }
+                long key = getPushMessageKey(message);
+                SparseArray<MessageObject> messages = pushMessagesDict.get(key);
+                if (messages != null && isReadTopicMessage(messages.get(message.getId()), dialogId, topicId, maxId, isForum)) {
+                    messages.remove(message.getId());
+                    if (messages.size() == 0) {
+                        pushMessagesDict.remove(key);
+                    }
+                }
+            }
+            delayedPushMessages.removeIf(message -> isReadTopicMessage(message, dialogId, topicId, maxId, isForum));
+            if (removedCount == 0) {
+                return;
+            }
+            int oldCount = pushDialogs.get(dialogId, 0);
+            int newCount = Math.max(hasRemainingMessages ? 1 : 0, oldCount - removedCount);
+            if (newCount == 0) {
+                pushDialogs.remove(dialogId);
+                pushDialogsOverrideMention.remove(dialogId);
+                smartNotificationsDialogs.remove(dialogId);
+            } else {
+                pushDialogs.put(dialogId, newCount);
+            }
+            if (!getMessagesController().isCommunity(dialogId)) {
+                if (getMessagesController().isForum(dialogId)) {
+                    total_unread_count += (newCount > 0 ? 1 : 0) - (oldCount > 0 ? 1 : 0);
+                } else {
+                    total_unread_count += newCount - oldCount;
+                }
+            }
+            if (SharedConfig.showNotificationsForAllAccounts || currentAccount == UserConfig.selectedAccount) {
+                showOrUpdateNotification(false);
+            }
+            int pushDialogsCount = pushDialogs.size();
+            AndroidUtilities.runOnUIThread(() -> {
+                if (getUserConfig().getClientUserId() != accountUserId) {
+                    return;
+                }
+                if (popupMessages.removeIf(message -> isReadTopicMessage(message, dialogId, topicId, maxId, isForum))) {
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.pushMessagesUpdated);
+                }
+                popupReplyMessages.removeIf(message -> isReadTopicMessage(message, dialogId, topicId, maxId, isForum));
+                if (oldCount != newCount) {
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.notificationsCountUpdated, currentAccount);
+                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsUnreadCounterChanged, pushDialogsCount);
+                }
+            });
+            if (showBadgeNumber && oldCount != newCount) {
+                setBadge(getTotalAllUnreadCount());
+            }
+        }));
+    }
+
+    private static long getPushMessageKey(MessageObject message) {
+        if (message.isStoryReactionPush) {
+            return message.getDialogId();
+        }
+        return message.messageOwner.peer_id == null ? 0 : -message.messageOwner.peer_id.channel_id;
+    }
+
+    private long getPushTopicId(MessageObject messageObject) {
+        return getPushTopicId(messageObject, getMessagesController().isForum(messageObject));
+    }
+
+    // Bot forums have no General topic: messages outside topics belong to the dialog itself.
+    private long getPushTopicId(MessageObject messageObject, boolean isForum) {
+        return MessageObject.getTopicId(currentAccount, messageObject.messageOwner, isForum && !DialogObject.isUserDialog(messageObject.getDialogId()));
+    }
+
+    private boolean isReadTopicMessage(MessageObject message, long dialogId, long topicId, int maxId, boolean isForum) {
+        return message != null && message.getDialogId() == dialogId && message.getId() > 0 && message.getId() <= maxId
+                && !message.messageOwner.from_scheduled && !message.isReactionPush && !message.isStoryPush
+                && !message.isStoryReactionPush && !message.isLiveStoryPush && !message.isStoryMentionPush
+                && getPushTopicId(message, isForum) == topicId;
+    }
+
     private int addToPopupMessages(ArrayList<MessageObject> popupArrayAdd, MessageObject messageObject, long dialogId, boolean isChannel, SharedPreferences preferences) {
         if (messageObject.isStoryReactionPush) return 0;
         int popup = 0;
@@ -1384,8 +1489,8 @@ public class NotificationsController extends BaseController implements Notificat
                 }
 
                 long originalDialogId = dialogId;
-                long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(messageObject));
-                if (dialogId == openedDialogId && ApplicationLoader.isScreenOn && !messageObject.isStoryReactionPush && !messageObject.isOauthPush) {
+                long topicId = getPushTopicId(messageObject);
+                if (isOpenNotificationTopic(dialogId, topicId) && !messageObject.isStoryReactionPush && !messageObject.isOauthPush) {
                     if (!isFcm) {
                         playInChatSound();
                     }
@@ -1427,7 +1532,10 @@ public class NotificationsController extends BaseController implements Notificat
                         value = notifyOverride != 2;
                     }
 
-                    settingsCache.put(dialogId, value);
+                    // The cache is per dialog; topic-level results must not leak into it.
+                    if (topicId == 0) {
+                        settingsCache.put(dialogId, value);
+                    }
                 }
 
                 if (BuildVars.LOGS_ENABLED) {
@@ -1497,7 +1605,7 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     MessageObject messageObject = messageObjects.get(0);
                     long dialog_id = messageObject.getDialogId();
-                    long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(dialog_id));
+                    long topicId = getPushTopicId(messageObject);
                     Boolean isChannel;
                     if (messageObject.isFcmMessage()) {
                         isChannel = messageObject.localChannel;
@@ -1769,7 +1877,7 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     long dialog_id = messageObject.getDialogId();
                     long original_dialog_id = dialog_id;
-                    long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(messageObject));
+                    long topicId = getPushTopicId(messageObject);
                     if (messageObject.messageOwner.mentioned) {
                         dialog_id = messageObject.getFromChatId();
                     }
@@ -1784,9 +1892,11 @@ public class NotificationsController extends BaseController implements Notificat
                         } else {
                             value = notifyOverride != 2;
                         }
-                        settingsCache.put(dialog_id, value);
+                        if (topicId == 0) {
+                            settingsCache.put(dialog_id, value);
+                        }
                     }
-                    if (!value || dialog_id == openedDialogId && ApplicationLoader.isScreenOn) {
+                    if (!value || isOpenNotificationTopic(original_dialog_id, topicId)) {
                         continue;
                     }
                     if (sparseArray == null) {
@@ -1843,7 +1953,7 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     long dialogId = messageObject.getDialogId();
                     long originalDialogId = dialogId;
-                    long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(messageObject));
+                    long topicId = getPushTopicId(messageObject);
                     long randomId = messageObject.messageOwner.random_id;
                     if (messageObject.messageOwner.mentioned) {
                         dialogId = messageObject.getFromChatId();
@@ -1859,9 +1969,11 @@ public class NotificationsController extends BaseController implements Notificat
                         } else {
                             value = notifyOverride != 2;
                         }
-                        settingsCache.put(dialogId, value);
+                        if (topicId == 0) {
+                            settingsCache.put(dialogId, value);
+                        }
                     }
-                    if (!value || dialogId == openedDialogId && ApplicationLoader.isScreenOn) {
+                    if (!value || isOpenNotificationTopic(originalDialogId, topicId)) {
                         continue;
                     }
                     if (mid != 0) {
@@ -4448,7 +4560,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             long dialog_id = lastMessageObject.getDialogId();
-            long topicId = MessageObject.getTopicId(currentAccount, lastMessageObject.messageOwner, getMessagesController().isForum(lastMessageObject));
+            long topicId = getPushTopicId(lastMessageObject);
             boolean story = lastMessageObject.isStoryPush;
 
             boolean isChannel = false;
@@ -4821,6 +4933,9 @@ public class NotificationsController extends BaseController implements Notificat
                 if (pushDialogs.size() == 1) {
                     if (chatId != 0) {
                         intent.putExtra("chatId", chatId);
+                        if (topicId != 0) {
+                            intent.putExtra("topicId", topicId);
+                        }
                     } else if (userId != 0) {
                         intent.putExtra("userId", userId);
                     }
@@ -5139,7 +5254,7 @@ public class NotificationsController extends BaseController implements Notificat
         for (int a = 0; a < pushMessages.size(); a++) {
             MessageObject messageObject = pushMessages.get(a);
             long dialog_id = messageObject.getDialogId();
-            long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(messageObject));
+            long topicId = getPushTopicId(messageObject);
             int dismissDate = preferences.getInt("dismissDate" + dialog_id, 0);
             if (!messageObject.isStoryPush && (messageObject.messageOwner.date <= dismissDate && NaConfig.INSTANCE.getPushServiceType().Int() != 3)) {
                 FileLog.d("showExtraNotifications: dialog " + dialog_id + " is skipped, message date (" + messageObject.messageOwner.date + " <= " + dismissDate + ")");
@@ -5471,10 +5586,11 @@ public class NotificationsController extends BaseController implements Notificat
                 personCache.put(-chat.id, personBuilder.build());
             }
 
+            final Uri topicActionData = topicId == 0 ? null : Uri.parse("tg://notification/" + currentAccount + "/" + dialogId + "/" + topicId);
             NotificationCompat.Action wearReplyAction = null;
 
             if ((!isChannel || isSupergroup) && canReply && !SharedConfig.isWaitingForPasscodeEnter && selfUserId != dialogId && !UserObject.isReplyUser(dialogId) && MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(dialogId) <= 0) {
-                Intent replyIntent = new Intent(ApplicationLoader.applicationContext, WearReplyReceiver.class);
+                Intent replyIntent = new Intent(ApplicationLoader.applicationContext, WearReplyReceiver.class).setData(topicActionData);
                 replyIntent.putExtra("dialog_id", dialogId);
                 replyIntent.putExtra("max_id", maxId);
                 replyIntent.putExtra("topic_id", topicId);
@@ -5483,7 +5599,8 @@ public class NotificationsController extends BaseController implements Notificat
                     ArrayList<Integer> voiceIdsList = new ArrayList<>();
                     for (int vi = 0; vi < messageObjects.size(); vi++) {
                         MessageObject vmo = messageObjects.get(vi);
-                        if (vmo != null && vmo.isVoice() && vmo.isContentUnread() && !vmo.isOut()) {
+                        if (vmo != null && vmo.isVoice() && vmo.isContentUnread() && !vmo.isOut()
+                                && getPushTopicId(vmo) == topicId) {
                             voiceIdsList.add(vmo.getId());
                         }
                     }
@@ -5601,8 +5718,7 @@ public class NotificationsController extends BaseController implements Notificat
             } else {
                 for (int a = messageObjects.size() - 1; a >= 0; a--) {
                     final MessageObject messageObject = messageObjects.get(a);
-                    final boolean isForum = getMessagesController().isForum(messageObject);
-                    final long messageTopicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, isForum);
+                    final long messageTopicId = getPushTopicId(messageObject);
                     if (topicId != messageTopicId) {
                         FileLog.d("showExtraNotifications: ["+dialogId+"] continue; topic id is not equal: topicId=" + topicId + " messageTopicId=" + messageTopicId + "; selfId=" + getUserConfig().getClientUserId());
                         continue;
@@ -5610,7 +5726,7 @@ public class NotificationsController extends BaseController implements Notificat
                     if (NekoConfig.ignoreBlocked.Bool() && getMessagesController().blockePeers.indexOfKey(messageObject.getSenderId()) >= 0) {
                         continue;
                     }
-                    if (tw.nekomimi.nekogram.filters.AyuFilter.shouldHideIgnoredBlockedMessages() && tw.nekomimi.nekogram.filters.AyuFilter.isIgnoredBlockedMessage(messageObject)) {
+                    if (tw.nekomimi.nekogram.filters.AyuFilter.isBlockedOrFiltered(messageObject)) {
                         continue;
                     }
                     String message = getShortStringForMessage(messageObject, senderName, preview);
@@ -5927,10 +6043,11 @@ public class NotificationsController extends BaseController implements Notificat
             if (wearReplyAction != null) {
                 wearableExtender.addAction(wearReplyAction);
             }
-            Intent msgHeardIntent = new Intent(ApplicationLoader.applicationContext, AutoMessageHeardReceiver.class);
+            Intent msgHeardIntent = new Intent(ApplicationLoader.applicationContext, AutoMessageHeardReceiver.class).setData(topicActionData);
             msgHeardIntent.addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES);
             msgHeardIntent.setAction("org.telegram.messenger.ACTION_MESSAGE_HEARD");
             msgHeardIntent.putExtra("dialog_id", dialogId);
+            msgHeardIntent.putExtra("topic_id", topicId);
             msgHeardIntent.putExtra("max_id", maxId);
             msgHeardIntent.putExtra("currentAccount", currentAccount);
             PendingIntent readPendingIntent = PendingIntent.getBroadcast(ApplicationLoader.applicationContext, internalId, msgHeardIntent, PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
