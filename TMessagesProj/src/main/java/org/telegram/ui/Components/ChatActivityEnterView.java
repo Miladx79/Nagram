@@ -13765,7 +13765,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                                 .scaleX(attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f)
                                 .scaleY(attachHiddenBySend(captionNearAttach) ? 0.5f : 1.0f)
                                 .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-                                .setDuration(320);
+                                .setDuration(320)
+                                .withEndAction(() -> attachButtonAnimator = null); // XF 3599d8df0
                         attachButtonAnimator.start();
                     }
                 }
@@ -21577,7 +21578,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             .scaleX(inInput ? 1.0f : 0.5f)
             .scaleY(inInput ? 1.0f : 0.5f)
             .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
-            .setDuration(320);
+            .setDuration(320)
+            .withEndAction(() -> attachButtonAnimator = null); // XF 3599d8df0
         attachButtonAnimator.start();
     }
 
