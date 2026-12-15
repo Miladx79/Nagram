@@ -1253,6 +1253,11 @@
     <string name="VoiceChangerVolume">بلندی صدا</string>
     <string name="VoiceChangerToneHint">برحسب نیم‌پرده؛ مثبت صدا را زیرتر و منفی آن را بم‌تر می‌کند.</string>
     <string name="VoiceChangerSeconds">ثانیه</string>
+    <string name="VoiceChangerNormal">عادی</string>
+    <string name="VoiceChangerSpeedTitle">سرعت ضبط</string>
+    <string name="VoiceChangerAdvanced">پیشرفته</string>
+    <string name="VoiceChangerTone">زیر و بمی</string>
+    <string name="VoiceChangerBackToRecording">برگشت به ضبط</string>
     <!-- Hashtags+ -->
     <string name="HashtagsPlus">هشتگ‌ها+</string>
     <string name="HashtagsPlusInfo">هشتگ‌ها را دنبال کنید و فهرستی از پست‌ها و استوری‌های عمومی دارای آن‌ها را ببینید.</string>
