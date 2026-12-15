@@ -24,8 +24,10 @@ import org.telegram.tgnet.TLRPC;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 import tw.nekomimi.nekogram.utils.AlertUtil;
+import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Fallback for "no quote forward" (forward with drop_author).
@@ -34,6 +36,10 @@ import tw.nekomimi.nekogram.utils.AlertUtil;
  * the content is copied on the client side instead of relying on the server forward flag:
  * text is re-sent with its formatting entities, media is re-sent (protected media is
  * downloaded and uploaded again as a new file), albums are kept as albums.
+ * <p>
+ * Also the engine of AyuGram's "Ayu Forward" (Settings > Anti-delete, off by default): messages kept after
+ * deletion are re-sent from their saved local files. While a copy runs, its progress is shown in the target
+ * chat's bottom bar (tap to stop), like AyuForward in NagramX / AyuGram.
  */
 public class NoQuoteForwardHelper extends BaseController implements NotificationCenter.NotificationCenterDelegate {
 
@@ -50,7 +56,104 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         final ArrayList<Utilities.Callback<File>> callbacks = new ArrayList<>();
     }
 
+    /** Progress of a running copy, per target chat; read by ChatActivity's bottom bar. */
+    public static final class Progress {
+        public final long peer;
+        public volatile int total;
+        public volatile int sent;
+        public volatile boolean preparing;
+        volatile boolean stopRequested;
+
+        Progress(long peer, int total) {
+            this.peer = peer;
+            this.total = total;
+        }
+
+        public boolean isStopping() {
+            return stopRequested;
+        }
+    }
+
+    private static final ConcurrentHashMap<String, Progress> activeProgress = new ConcurrentHashMap<>();
+
+    private static String progressKey(int account, long peer) {
+        return account + "_" + peer;
+    }
+
+    /** The running copy into {@code peer}, or null. */
+    public static Progress getProgress(int account, long peer) {
+        return activeProgress.get(progressKey(account, peer));
+    }
+
+    /** Asks the running copy into {@code peer} to stop after the message being sent now. */
+    public static boolean requestStop(int account, long peer) {
+        Progress progress = getProgress(account, peer);
+        if (progress == null || progress.stopRequested) {
+            return false;
+        }
+        progress.stopRequested = true;
+        notifyProgress(account, peer);
+        return true;
+    }
+
+    private static void notifyProgress(int account, long peer) {
+        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.ayuForwardStatusChanged, peer));
+    }
+
+    // ---------------------------------------------------------------- Ayu Forward (AyuGram)
+
+    public static boolean isAyuForwardEnabled() {
+        return NaConfig.INSTANCE.getAyuForward().Bool();
+    }
+
+    /** Copy forwarding of chats that restrict forwarding: the old switch, or Ayu Forward. */
+    public static boolean isCopyProtectedEnabled() {
+        return NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool() || isAyuForwardEnabled();
+    }
+
+    /**
+     * A message kept after deletion that Ayu Forward can send again (AyuMessageUtils.canForwardAyuDeletedMessage
+     * in NagramX): text, or media whose file is still on this device.
+     */
+    public static boolean canForwardAyuDeleted(MessageObject messageObject) {
+        if (!isAyuForwardEnabled() || messageObject == null || messageObject.messageOwner == null || !messageObject.isAyuDeleted()) {
+            return false;
+        }
+        if (messageObject.isQuickReply() || messageObject.needDrawBluredPreview() || messageObject.isLiveLocation() || messageObject.type == MessageObject.TYPE_PHONE_CALL || messageObject.isSponsored()) {
+            return false;
+        }
+        if (messageObject.type == MessageObject.TYPE_TEXT || messageObject.isAnimatedEmoji()) {
+            return !TextUtils.isEmpty(messageObject.messageOwner.message);
+        }
+        if (messageObject.isPhoto() || messageObject.isVideo() || messageObject.isGif() || messageObject.getDocument() != null) {
+            return hasLocalForwardCopy(messageObject);
+        }
+        return false;
+    }
+
+    public static boolean containsAyuDeleted(ArrayList<MessageObject> messages) {
+        if (messages == null) {
+            return false;
+        }
+        for (int a = 0; a < messages.size(); a++) {
+            MessageObject messageObject = messages.get(a);
+            if (messageObject != null && messageObject.isAyuDeleted()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasLocalForwardCopy(MessageObject messageObject) {
+        messageObject.checkMediaExistance();
+        if (messageObject.attachPathExists || messageObject.mediaExists()) {
+            return true;
+        }
+        return !TextUtils.isEmpty(messageObject.messageOwner.attachPath) && new File(messageObject.messageOwner.attachPath).exists();
+    }
+
     private static class CopyTask {
+        Progress progress;
         long peer;
         boolean hideCaption;
         boolean notify;
@@ -182,11 +285,35 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
             units.add(current);
             currentGroupId = groupId;
         }
+        Progress progress = new Progress(peer, messages.size());
+        // a second copy into the same chat: the bar follows the newest one, the older one keeps running
+        activeProgress.put(progressKey(currentAccount, peer), progress);
+        task.progress = progress;
+        notifyProgress(currentAccount, peer);
         processUnit(task, units, 0);
     }
 
+    private void finishProgress(CopyTask task) {
+        Progress progress = task.progress;
+        if (progress == null) {
+            return;
+        }
+        task.progress = null;
+        activeProgress.remove(progressKey(currentAccount, progress.peer), progress);
+        notifyProgress(currentAccount, progress.peer);
+    }
+
     private void processUnit(CopyTask task, ArrayList<ArrayList<MessageObject>> units, int index) {
+        if (index < units.size() && task.progress != null && task.progress.stopRequested) {
+            AlertUtil.showToast(LocaleController.getString(R.string.ForceForwardStopped));
+            finishProgress(task);
+            if (task.onDone != null) {
+                task.onDone.run();
+            }
+            return;
+        }
         if (index >= units.size()) {
+            finishProgress(task);
             if (task.skipped > 0) {
                 AlertUtil.showToast(LocaleController.formatString(R.string.NoQuoteForwardCopySkipped, task.skipped));
             }
@@ -212,6 +339,11 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
             }
             AndroidUtilities.runOnUIThread(() -> {
                 sendUnit(task, unit, localMedia, files);
+                if (task.progress != null) {
+                    task.progress.preparing = false;
+                    task.progress.sent += unit.size();
+                    notifyProgress(currentAccount, task.peer);
+                }
                 processUnit(task, units, index + 1);
             });
         });
@@ -226,6 +358,10 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
                 continue;
             }
             waiting[0]++;
+            if (task.progress != null && !task.progress.preparing) {
+                task.progress.preparing = true;
+                notifyProgress(currentAccount, task.peer);
+            }
             final int fileIndex = a;
             download(messageObject, loadedFile -> {
                 files[fileIndex] = loadedFile;
@@ -354,6 +490,11 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         return messageObject.messageOwner.noforwards || getMessagesController().isPeerNoForwards(messageObject.getDialogId());
     }
 
+    /** Media that can't be re-sent by reference: protected, or kept after deletion (gone from the server). */
+    private boolean mustUploadAgain(MessageObject messageObject) {
+        return messageObject.isAyuDeleted() || isProtected(messageObject);
+    }
+
     /**
      * Protected media can't be re-sent by reference, so it has to be uploaded again from a local file.
      * Stickers are public documents and are always re-sent by reference.
@@ -361,9 +502,9 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
     private boolean needsLocalCopy(MessageObject messageObject) {
         TLRPC.MessageMedia media = messageObject.messageOwner.media;
         if (media instanceof TLRPC.TL_messageMediaPhoto) {
-            return media.photo instanceof TLRPC.TL_photo && isProtected(messageObject);
+            return media.photo instanceof TLRPC.TL_photo && mustUploadAgain(messageObject);
         } else if (media instanceof TLRPC.TL_messageMediaDocument) {
-            return media.document instanceof TLRPC.TL_document && !messageObject.isAnyKindOfSticker() && isProtected(messageObject);
+            return media.document instanceof TLRPC.TL_document && !messageObject.isAnyKindOfSticker() && mustUploadAgain(messageObject);
         }
         return false;
     }

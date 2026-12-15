@@ -223,6 +223,7 @@ public final class MenuOrderLayouts {
         NaConfig c = NaConfig.INSTANCE;
         ArrayList<Entry> l = new ArrayList<>();
         l.add(e("reply", R.drawable.menu_reply, R.string.Reply, ChatActivity.OPTION_REPLY));
+        l.add(e("reply_private", R.drawable.menu_reply, R.string.ReplyInPrivate, c.getShowReplyInPrivate(), ChatActivity.nkbtn_reply_private));
         l.add(e("copy", R.drawable.msg_copy, R.string.Copy, ChatActivity.OPTION_COPY));
         l.add(e("thread", R.drawable.msg_viewreplies, R.string.ViewThread, ChatActivity.OPTION_VIEW_REPLIES_OR_THREAD));
         l.add(e("copy_link", R.drawable.msg_link, R.string.CopyLink, ChatActivity.OPTION_COPY_LINK, ChatActivity.nkbtn_copy_link_in_pm));

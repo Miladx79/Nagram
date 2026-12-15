@@ -14,6 +14,15 @@
     <string name="EnableSaveEditsHistory">Save Edits History</string>
     <string name="ExportAyuDB">Export Database</string>
     <string name="ForwardsRestrictedInfoAyuDeleted">Forwarding is not allowed.</string>
+    <string name="AyuForward">Ayu Forward</string>
+    <string name="AyuForwardDesc">Forward messages kept after deletion, and selected messages from chats that restrict forwarding: they are downloaded and sent again as new messages, albums and captions kept. This goes against Telegram\'s Terms of Service, use at your own risk.</string>
+    <string name="ForceForwardStatusPreparingMedia">Preparing media</string>
+    <string name="ForceForwardStatusForwarding">Forwarding %1$d/%2$d</string>
+    <string name="ForceForwardStatusHoldToStop">tap to stop</string>
+    <string name="ForceForwardStopTitle">Stop forwarding?</string>
+    <string name="ForceForwardStopText">Messages that were already sent stay in the chat.</string>
+    <string name="ForceForwardStop">Stop</string>
+    <string name="ForceForwardStopped">Forwarding stopped</string>
     <string name="ImportAyuDB">Import Database</string>
     <string name="ImportAyuDBAlert">The current message database will be replaced. The app will restart after the import.</string>
     <string name="MessageSavingSaveMedia">Save Media</string>

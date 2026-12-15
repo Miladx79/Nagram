@@ -127,6 +127,9 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell editHistoryDiffRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEditHistoryDiff(), getString(R.string.EditHistoryDiffHint)));
     private final AbstractConfigCell rescueFromNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRescueFromNotifications(), getString(R.string.RescueFromNotificationsHint)));
     private final AbstractConfigCell keepDeletedNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepDeletedNotifications(), getString(R.string.KeepDeletedNotificationsHint)));
+    // AyuGram / Nagram XF "Ayu Forward": forward kept deleted messages and messages of chats that restrict forwarding
+    // by sending them again (ToS sensitive, off by default; progress and stop in the target chat's bottom bar)
+    private final AbstractConfigCell ayuForwardRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAyuForward(), getString(R.string.AyuForwardDesc)));
     // Anti-deletion > One-time media
     private final AbstractConfigCell dividerOneTime = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell headerOneTime = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.OneTimeHeader)));

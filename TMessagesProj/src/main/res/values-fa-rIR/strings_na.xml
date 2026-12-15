@@ -632,6 +632,9 @@
     <string name="ForwardProtectedAsCopyNotice">پیام‌های چت‌هایی که فوروارد را بسته‌اند، به‌صورت پیام جدید از طرف شما فرستاده می‌شوند. مدیای دانلودنشده اول دانلود می‌شود و آلبوم‌ها آلبوم می‌مانند. اگر سرور «فوروارد بدون نقل‌قول» را رد کند هم از همین روش استفاده می‌شود.</string>
     <string name="NoQuoteForwardCopyFallback">فوروارد نشد (%1$s)، به‌جایش کپی فرستاده می‌شود</string>
     <string name="NoQuoteForwardCopySkipped">%1$d پیام قابل کپی نبود و فرستاده نشد</string>
+    <string name="ReplyInPrivate">پاسخ در چت خصوصی</string>
+    <string name="NoCaptionForward">فوروارد بدون کپشن</string>
+    <string name="TranslateToAnotherLanguage">ترجمه به زبانی دیگر</string>
     <string name="ShareAlertForwardToggles">دکمه‌های سریع فوروارد در منوی اشتراک</string>
     <string name="ShareAlertForwardTogglesNotice">دکمه‌های کنار کادر جستجو: مخفی کردن اسم فرستنده، مخفی کردن کپشن، بی‌صدا؛ و یک دکمه برای فرستادن کامنت قبل یا بعد از پیام</string>
     <string name="ShareAlertForwardTextEdit">ویرایش متن قبل از فوروارد</string>

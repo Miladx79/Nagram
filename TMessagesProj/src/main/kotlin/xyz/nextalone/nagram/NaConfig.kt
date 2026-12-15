@@ -208,11 +208,18 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // NagramX 1257: off by default, "Forward" > long press opens the forward submenu that has it
     val showNoQuoteForward =
         addConfig(
             "NoQuoteForward",
             ConfigItem.configTypeBool,
-            true
+            false
+        )
+    val showReplyInPrivate =
+        addConfig(
+            "ReplyInPrivate",
+            ConfigItem.configTypeBool,
+            false
         )
     val showRepeatAsCopy =
         addConfig(
@@ -1842,6 +1849,13 @@ object NaConfig {
             "ForwardProtectedAsCopy",
             ConfigItem.configTypeBool,
             true
+        )
+    // AyuGram "Ayu Forward": forward messages kept after deletion by re-uploading them (ToS sensitive, off by default)
+    val ayuForward =
+        addConfig(
+            "AyuForward",
+            ConfigItem.configTypeBool,
+            false
         )
     val disableProfileAvatarBlur =
         addConfig(

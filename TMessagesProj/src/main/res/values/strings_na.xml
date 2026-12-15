@@ -635,6 +635,9 @@
     <string name="ForwardProtectedAsCopyNotice">Messages from chats that restrict forwarding are sent as new messages from you. Undownloaded media is downloaded first; albums stay albums. Also used when a no-quote forward is rejected by the server.</string>
     <string name="NoQuoteForwardCopyFallback">Forwarding failed (%1$s), sending a copy instead</string>
     <string name="NoQuoteForwardCopySkipped">%1$d message(s) can\'t be copied and were skipped</string>
+    <string name="ReplyInPrivate">Reply in Private Chat</string>
+    <string name="NoCaptionForward">NoCaption forward</string>
+    <string name="TranslateToAnotherLanguage">Translate to Another Language</string>
     <string name="ShareAlertForwardToggles">Forward toggles in share sheet</string>
     <string name="ShareAlertForwardTogglesNotice">Quick buttons next to the search field: hide sender name, hide captions, silent; plus a button to send the comment before or after the message</string>
     <string name="ShareAlertForwardTextEdit">Edit text before forwarding</string>

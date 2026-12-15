@@ -406,6 +406,7 @@ public class NotificationCenter {
     public static final int regexFiltersUpdated = totalEvents++; // Nagram XF message filters
     public static final int homeLayoutUpdated = totalEvents++;
     public static final int hiddenChatsLocked = totalEvents++;
+    public static final int ayuForwardStatusChanged = totalEvents++; // Ayu Forward / copy forward progress, args: peer
 
 
     private final SparseArray<ArrayList<NotificationCenterDelegate>> observers = new SparseArray<>();

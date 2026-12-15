@@ -2294,8 +2294,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
-        if (NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool() && !DialogObject.isEncryptedDialog(peer) && NoQuoteForwardHelper.containsProtected(currentAccount, messages)) {
+        if (!DialogObject.isEncryptedDialog(peer) && (NoQuoteForwardHelper.isCopyProtectedEnabled() && NoQuoteForwardHelper.containsProtected(currentAccount, messages)
+                || NoQuoteForwardHelper.isAyuForwardEnabled() && NoQuoteForwardHelper.containsAyuDeleted(messages))) {
             // Forward protected messages as copies: the server would reject the forward (CHAT_FORWARDS_RESTRICTED)
+            // Ayu Forward: messages kept after deletion no longer exist on the server, they are sent again from local copies
             final ArrayList<MessageObject> copyMessages = new ArrayList<>(messages);
             AndroidUtilities.runOnUIThread(() -> NoQuoteForwardHelper.getInstance(currentAccount).copyMessages(copyMessages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams));
             return 0;
@@ -2995,7 +2997,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                     getMessagesController().processUpdates(updates, false);
                                 }
                                 getStatsController().incrementSentItemsCount(ApplicationLoader.getCurrentNetworkType(), StatsController.TYPE_MESSAGES, sentCount);
-                            } else if (forwardFromMyName && NaConfig.INSTANCE.getForwardProtectedAsCopy().Bool() && NoQuoteForwardHelper.canFallbackToCopy(error)) {
+                            } else if (forwardFromMyName && NoQuoteForwardHelper.isCopyProtectedEnabled() && NoQuoteForwardHelper.canFallbackToCopy(error)) {
                                 // NoQuote forward failed (e.g. CHAT_FORWARDS_RESTRICTED): don't rely on the server
                                 // forward flag, drop the local placeholders and copy files / formatted text instead
                                 AndroidUtilities.runOnUIThread(() -> {
