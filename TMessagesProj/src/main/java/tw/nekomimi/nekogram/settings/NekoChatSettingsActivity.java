@@ -234,6 +234,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell roundVideoSingleCameraRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRoundVideoSingleCamera(), LocaleController.getString(R.string.RoundVideoSingleCameraDesc)));
     private final AbstractConfigCell roundVideoResolutionRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getRoundVideoResolution(), xyz.nextalone.nagram.helper.RoundRecorderHelper.resolutionLabels(), null));
     private final AbstractConfigCell roundVideoBitrateRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getRoundVideoBitrate(), xyz.nextalone.nagram.helper.RoundRecorderHelper.bitrateLabels(), null));
+    // voice changer for voice / round video messages (ported from Novagram); also above the pause button while recording
+    private final AbstractConfigCell voiceChangerRow = cellGroup.appendCell(new ConfigCellCustom("VoiceChanger", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.VoiceChanger));
     private final AbstractConfigCell muteSystemSoundsWhileRecordingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMuteSystemSoundsWhileRecording(), LocaleController.getString(R.string.MuteSystemSoundsWhileRecordingDesc)));
     private final AbstractConfigCell disableVideoMessageAutoplayRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableVideoMessageAutoplay(), LocaleController.getString(R.string.DisableVideoMessageAutoplayDesc)));
     private final AbstractConfigCell disableVibrationRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableVibration));
@@ -456,6 +458,10 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 }
             } else if (a instanceof ConfigCellCustom) { // Custom onclick
                 if (position == cellGroup.rows.indexOf(stickerShapeRow)) {
+                    return;
+                }
+                if (position == cellGroup.rows.indexOf(voiceChangerRow)) {
+                    xyz.nextalone.nagram.voicechanger.VoiceChangerSheet.show(getParentActivity(), getResourceProvider(), () -> listAdapter.notifyItemChanged(position));
                     return;
                 }
                 if (position == cellGroup.rows.indexOf(maxRecentStickerCountRow)) {
@@ -770,7 +776,9 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                     // Custom binds
                     if (holder.itemView instanceof TextSettingsCell) {
                         TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
-                        if (position == cellGroup.rows.indexOf(maxRecentStickerCountRow)) {
+                        if (position == cellGroup.rows.indexOf(voiceChangerRow)) {
+                            textCell.setTextAndValue(LocaleController.getString(R.string.VoiceChanger), xyz.nextalone.nagram.voicechanger.VoiceChanger.currentTitle(), divider);
+                        } else if (position == cellGroup.rows.indexOf(maxRecentStickerCountRow)) {
                             textCell.setTextAndValue(LocaleController.getString(R.string.maxRecentStickerCount), String.valueOf(NekoConfig.maxRecentStickerCount.Int()), divider);
                         } else if (position == cellGroup.rows.indexOf(doubleTapActionIncomingRow)) {
                             textCell.setTextAndValue(LocaleController.getString(R.string.DoubleTapActionIncoming), DoubleTap.doubleTapActionMap.get(NaConfig.INSTANCE.getDoubleTapActionIncoming().Int()), divider);

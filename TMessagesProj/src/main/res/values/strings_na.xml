@@ -1230,4 +1230,30 @@
     <string name="VideoPlayerAudioTrack">Audio track</string>
     <string name="VideoPlayerAudioTrackNumber">Track %1$d</string>
     <string name="VideoPlayerAudioTrackUnsupported">not supported</string>
+    <!-- voice changer (ported from Novagram) -->
+    <string name="VoiceChanger">Voice changer</string>
+    <string name="VoiceChangerOff">Off</string>
+    <string name="VoiceChangerSpeed">Record speed (thick or thin)</string>
+    <string name="VoiceChangerVeryThick">Very thick</string>
+    <string name="VoiceChangerThick">Thick</string>
+    <string name="VoiceChangerThin">Thin</string>
+    <string name="VoiceChangerVeryThin">Very thin</string>
+    <string name="VoiceChangerRobotic">Robotic</string>
+    <string name="VoiceChangerAlien">Alien</string>
+    <string name="VoiceChangerHoarseness">Hoarseness</string>
+    <string name="VoiceChangerModulation">Modulation</string>
+    <string name="VoiceChangerChild">Child</string>
+    <string name="VoiceChangerMouse">Mouse</string>
+    <string name="VoiceChangerMan">Man</string>
+    <string name="VoiceChangerWoman">Woman</string>
+    <string name="VoiceChangerMonster">Monster</string>
+    <string name="VoiceChangerEcho">Echo</string>
+    <string name="VoiceChangerNoise">Noise</string>
+    <string name="VoiceChangerHelium">Helium</string>
+    <string name="VoiceChangerHexafluoride">Hexafluoride</string>
+    <string name="VoiceChangerCave">Cave</string>
+    <string name="VoiceChangerDelay">Delay</string>
+    <string name="VoiceChangerVolume">Volume</string>
+    <string name="VoiceChangerToneHint">In semitones: + makes the voice higher, − lower.</string>
+    <string name="VoiceChangerSeconds">sec</string>
 </resources>

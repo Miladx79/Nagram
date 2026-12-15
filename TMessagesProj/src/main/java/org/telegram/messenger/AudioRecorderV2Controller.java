@@ -236,6 +236,11 @@ final class AudioRecorderV2Controller {
         return true;
     }
 
+    /** Nagram voice changer (from Novagram): a pause asked for, its segment still being finished (togglePause ignores this state). */
+    boolean isPausing() {
+        return session.getStateInfo().getState() == AudioRecordingSession.State.PAUSING;
+    }
+
     boolean isPreviewing() {
         return session.getStateInfo().getState() == AudioRecordingSession.State.PREVIEWING;
     }
