@@ -399,11 +399,14 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
                         voiceEffect.finish();
                         if (voiceEffect.available() > 0) {
                             ByteBuffer tailBuffer = audioCodec.getInputBuffer(index);
-                            int tailBytes = 0;
-                            if (tailBuffer != null) {
-                                tailBuffer.clear();
-                                tailBytes = voiceEffect.pull(tailBuffer, Math.min(tailBuffer.capacity(), AUDIO_BYTES_PER_INPUT * 2));
+                            if (tailBuffer == null) {
+                                // No buffer to write into: the tail is given up rather than retried forever.
+                                voiceEffect.clear();
+                                audioCodec.queueInputBuffer(index, 0, 0, audioBasePtsUs + framesToDurationUs(submittedFrames), 0);
+                                continue;
                             }
+                            tailBuffer.clear();
+                            int tailBytes = voiceEffect.pull(tailBuffer, Math.min(tailBuffer.capacity(), AUDIO_BYTES_PER_INPUT * 2));
                             audioCodec.queueInputBuffer(index, 0, tailBytes, audioBasePtsUs + framesToDurationUs(submittedFrames), 0);
                             submittedFrames += tailBytes / AUDIO_BYTES_PER_FRAME;
                             continue;

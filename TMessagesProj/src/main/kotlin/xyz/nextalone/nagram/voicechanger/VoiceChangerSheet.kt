@@ -58,6 +58,7 @@ object VoiceChangerSheet {
         title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider))
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f)
         title.typeface = AndroidUtilities.bold()
+        title.gravity = if (LocaleController.isRTL) Gravity.RIGHT else Gravity.LEFT
         content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 22f, 0f, 22f, 8f))
         content.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
 

@@ -241,7 +241,7 @@ final class AudioRecorderV2Controller {
         return session.getStateInfo().getState() == AudioRecordingSession.State.PAUSING;
     }
 
-        boolean isPreviewing() {
+    boolean isPreviewing() {
         return session.getStateInfo().getState() == AudioRecordingSession.State.PREVIEWING;
     }
 

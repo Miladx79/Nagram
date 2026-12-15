@@ -2227,7 +2227,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                     lockShadowDrawable.draw(canvas);
                     canvas.drawRoundRect(rectF, dpf2(18), dpf2(18), lockBackgroundPaint);
                 }
-                final float on = voiceChangerOn.set(xyz.nextalone.nagram.voicechanger.VoiceChanger.isOn());
+                // A tape speed is not applied to a round video (it would break lip sync), so there the button stays off.
+                final boolean effectOn = xyz.nextalone.nagram.voicechanger.VoiceChanger.isOn()
+                        && !(isInVideoMode() && xyz.nextalone.nagram.voicechanger.VoicePreset.isSpeed(xyz.nextalone.nagram.voicechanger.VoiceChanger.getPresetId()));
+                final float on = voiceChangerOn.set(effectOn);
                 if (on > 0) {
                     voiceChangerOnPaint.setAlpha((int) (0xFF * on));
                     canvas.drawCircle(rectF.centerX(), rectF.centerY(), dpf2(15) * on, voiceChangerOnPaint);

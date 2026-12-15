@@ -19,10 +19,16 @@ class RoundVideoEffect(private val sampleRate: Int) {
     private var preset: VoicePreset? = null
     private var effect: VoiceEffect? = null
     private var input = ShortArray(0)
-    private var queue = ShortArray(sampleRate)
+    // Allocated on first use, so a recording with the voice changer off costs nothing but the preset check.
+    private var queue = ShortArray(0)
     private var queueStart = 0
     private var queueSize = 0
     private var finished = false
+
+    // Samples the current effect took and gave: the difference is what it still holds (its pitch shifter's and formant
+    // warp's lag). Dropped with the effect at a switch, it is put back as silence (see [updatePreset]).
+    private var effectIn = 0L
+    private var effectOut = 0L
 
     /** True while chunks must go through [push] and [pull]: an effect is on, or some of its output is still queued. */
     fun isActive(): Boolean {
@@ -40,7 +46,10 @@ class RoundVideoEffect(private val sampleRate: Int) {
         pcm.asShortBuffer().get(input, 0, samples)
         val current = effect
         if (current != null) {
-            append(current.process(input, samples))
+            val out = current.process(input, samples)
+            effectIn += samples
+            effectOut += out.size
+            append(out)
         } else {
             append(input, samples)
         }
@@ -52,6 +61,12 @@ class RoundVideoEffect(private val sampleRate: Int) {
         finished = true
         effect?.let { append(it.drain()) }
         effect = null
+    }
+
+    /** Drops whatever is still queued. */
+    fun clear() {
+        queueStart = 0
+        queueSize = 0
     }
 
     /** Samples waiting to be handed to the encoder. */
@@ -84,7 +99,15 @@ class RoundVideoEffect(private val sampleRate: Int) {
         val chosen = VoiceChanger.preset
         if (chosen === preset) return
         preset = chosen
-        // The old effect's last few milliseconds, still inside it, are dropped at a switch.
+        // The old effect's last few milliseconds, still inside it, are dropped at a switch. Each output sample is dated
+        // by the samples queued before it, so as many samples of silence take their place: without them every later
+        // sample would be dated that much early and the voice would run ahead of the lips after each switch.
+        if (effect != null) {
+            val held = (effectIn - effectOut).coerceIn(0L, sampleRate.toLong()).toInt()
+            if (held > 0) append(ShortArray(held))
+        }
+        effectIn = 0L
+        effectOut = 0L
         effect = if (chosen.id == VoicePreset.OFF || VoicePreset.isSpeed(chosen.id)) null else VoiceEffect(chosen, sampleRate)
     }
 
@@ -106,7 +129,7 @@ class RoundVideoEffect(private val sampleRate: Int) {
 
     private fun ensureCapacity(size: Int) {
         if (size <= queue.size) return
-        var newSize = queue.size * 2
+        var newSize = maxOf(queue.size * 2, sampleRate / 4)
         while (newSize < size) newSize *= 2
         val grown = ShortArray(newSize)
         val firstPart = minOf(queueSize, queue.size - queueStart)
