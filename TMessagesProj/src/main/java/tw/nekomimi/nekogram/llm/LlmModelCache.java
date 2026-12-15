@@ -360,26 +360,47 @@ public final class LlmModelCache {
 
     // --- model choice per provider ---
 
+    /** True when {@code model} answered 404 for this key although the listing had it. */
+    public static boolean isUnavailable(int provider, String apiKey, String model) {
+        if (TextUtils.isEmpty(apiKey) || TextUtils.isEmpty(model)) return false;
+        String json = prefs().getString(cacheKey(provider, apiKey), null);
+        if (json == null) return false;
+        try {
+            JSONArray bad = new JSONObject(json).optJSONArray("u");
+            if (bad == null) return false;
+            String id = LlmModelFilter.stripModelsPrefix(model);
+            for (int i = 0; i < bad.length(); i++) {
+                if (id.equals(bad.optString(i))) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
     /**
-     * Makes the stored model of {@code provider} usable: when the key's list is known and does
-     * not contain it, it becomes the recommended / newest model; without a list, a model that
-     * obviously belongs to another provider is reset to the provider default. Returns true when
-     * the stored model changed.
+     * Makes the stored model of {@code provider} usable. Always replaced: an empty model, one
+     * that obviously belongs to another provider, a retired one and one that answered 404.
+     * With {@code strict} (provider switch, confirmed 404) also any model missing from the key's
+     * fetched list; without it a custom model id the user typed is kept. The replacement is the
+     * recommended / newest model of the list, else the provider default. Returns true when the
+     * stored model changed.
      */
-    public static boolean ensureValidModel(int provider) {
+    public static boolean ensureValidModel(int provider, boolean strict) {
         tw.nekomimi.nekogram.config.ConfigItem config = LLMTranslator.getModelConfig(provider);
-        if (config == null) return false;
-        String current = config.String();
+        if (config == null || provider == LlmProviders.CUSTOM) return false;
+        String current = config.String() == null ? "" : config.String().trim();
         String key = LlmKeyStore.getActiveKey(provider);
         List<String> models = get(provider, key);
-        String target = null;
-        if (models != null && !models.isEmpty()) {
-            if (TextUtils.isEmpty(current) || !models.contains(current.trim())) {
-                target = LlmModelFilter.pickPreferred(provider, models, LlmProviders.getDefaultModel(provider));
-            }
-        } else if (provider != LlmProviders.CUSTOM && (LlmModelFilter.looksForeign(provider, current) || LlmProviders.isRetired(provider, current))) {
-            target = LlmProviders.getDefaultModel(provider);
-        }
+        boolean hasList = models != null && !models.isEmpty();
+        boolean broken = current.isEmpty()
+                || LlmModelFilter.looksForeign(provider, current)
+                || LlmProviders.isRetired(provider, current)
+                || isUnavailable(provider, key, current);
+        boolean replace = broken || (strict && hasList && !models.contains(current));
+        if (!replace) return false;
+        String target = hasList
+                ? LlmModelFilter.pickPreferred(provider, models, LlmProviders.getDefaultModel(provider))
+                : LlmProviders.getDefaultModel(provider);
         if (target != null && !target.equals(current)) {
             config.setConfigString(target);
             return true;

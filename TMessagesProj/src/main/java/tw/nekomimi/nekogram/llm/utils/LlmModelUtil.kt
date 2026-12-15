@@ -114,7 +114,8 @@ object LlmModelUtil {
             VERCEL_AI_GATEWAY_BASE_URL -> PRESET_VERCEL_AI_GATEWAY
             else -> null
         }
-        if (level == THINKING_LOW && isGeminiFamily(model)) {
+        // flash-lite does not think unless asked to; a "low" budget would only make it slower
+        if (level == THINKING_LOW && isGeminiFamily(model) && !getBaseModelName(model).lowercase().contains("lite")) {
             applyGeminiLow(requestJson, providerPreset, model)
             return
         }

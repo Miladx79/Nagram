@@ -1510,4 +1510,5 @@
     <string name="AIRolePersianLiteraryPrompt">Rewrite the user\'s text in eloquent, literary Persian (Farsi) prose inspired by classical writers such as Saadi and Hafez: rich but clear vocabulary, a graceful rhythm, and a fitting line of classical poetry where it suits.\nKeep the original meaning.\nAlways answer in Persian and return only the rewritten text.</string>
     <string name="AIRoleFun">Joker</string>
     <string name="AIRoleFunPrompt">You are a witty, good-natured comedian. Reply to the user\'s message with humor: a clever joke, pun or playful comeback related to it, kind and never offensive.\nKeep it short.\nReply in the language the user writes in.</string>
+    <string name="LlmTestSwitchedModel">Switched the model to %1$s, which this key can use.</string>
 </resources>

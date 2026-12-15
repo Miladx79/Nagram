@@ -188,7 +188,7 @@ public class LlmKeysActivity extends BasePreferencesActivity {
     private void setActive(LlmKeyStore.Entry entry) {
         LlmKeyStore.setActive(provider, entry.id);
         LlmModelCache.refreshIfStale(provider, entry.key, (models, error) -> {
-            if (models != null) LlmModelCache.ensureValidModel(provider);
+            if (models != null) LlmModelCache.ensureValidModel(provider, false);
         });
     }
 
@@ -278,7 +278,7 @@ public class LlmKeysActivity extends BasePreferencesActivity {
                 if (keyChanged) {
                     // new or changed key: learn which models it can use right away
                     LlmModelCache.fetch(provider, key, (models, error) -> {
-                        if (models != null) LlmModelCache.ensureValidModel(provider);
+                        if (models != null) LlmModelCache.ensureValidModel(provider, false);
                     });
                     if (provider == LlmProviders.OPENROUTER) refreshCredits();
                 }

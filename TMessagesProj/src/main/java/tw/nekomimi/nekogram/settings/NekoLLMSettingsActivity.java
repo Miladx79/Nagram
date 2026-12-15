@@ -171,18 +171,18 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
     private void onProviderChanged() {
         int provider = currentProvider();
         LlmKeyStore.onProviderChanged();
-        LlmModelCache.ensureValidModel(provider);
+        LlmModelCache.ensureValidModel(provider, true);
         updateRows();
         refreshCredentialRows();
-        autoFetchModels(provider);
+        autoFetchModels(provider, true);
     }
 
-    private void autoFetchModels(int provider) {
+    private void autoFetchModels(int provider, boolean strict) {
         String key = LlmKeyStore.getActiveKey(provider);
         if (TextUtils.isEmpty(key)) return;
         LlmModelCache.refreshIfStale(provider, key, (models, error) -> {
             if (models != null && provider == currentProvider()) {
-                LlmModelCache.ensureValidModel(provider);
+                LlmModelCache.ensureValidModel(provider, strict);
                 refreshCredentialRows();
             }
         });
@@ -222,10 +222,10 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
         super.onResume();
         if (listAdapter != null) {
             int provider = currentProvider();
-            LlmModelCache.ensureValidModel(provider);
+            LlmModelCache.ensureValidModel(provider, false);
             updateRows();
             refreshCredentialRows();
-            autoFetchModels(provider);
+            autoFetchModels(provider, false);
         }
     }
 
@@ -367,14 +367,14 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
                     .show();
         } else {
             LlmErrors.Info error = LlmErrors.describe(result.code, result.raw, model);
-            LlmErrors.showDialog(context, getResourceProvider(), error, info.toString());
             if (result.code == 404) {
                 // the listed model is not usable with this key: move to a model that is
                 List<String> models = LlmModelCache.get(provider, account.key);
-                if (models != null && !models.isEmpty() && LlmModelCache.ensureValidModel(provider)) {
-                    refreshCredentialRows();
+                if (models != null && !models.isEmpty() && LlmModelCache.ensureValidModel(provider, true)) {
+                    info.append("\n\n").append(LocaleController.formatString(R.string.LlmTestSwitchedModel, LLMTranslator.getModel(provider)));
                 }
             }
+            LlmErrors.showDialog(context, getResourceProvider(), error, info.toString());
         }
         refreshCredentialRows();
     }
