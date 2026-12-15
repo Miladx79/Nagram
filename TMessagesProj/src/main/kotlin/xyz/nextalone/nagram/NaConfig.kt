@@ -221,6 +221,14 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // NagramX message menu submenus (Reply / Copy / Forward / Translate); also turns the Forward buttons
+    // (selected messages, media viewer, shared media, search results) into the same Forward menu. Off: stock behaviour.
+    val messageMenuSubmenus =
+        addConfig(
+            "MessageMenuSubmenus",
+            ConfigItem.configTypeBool,
+            true
+        )
     val showRepeatAsCopy =
         addConfig(
             "RepeatAsCopy",
