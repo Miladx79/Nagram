@@ -2978,47 +2978,96 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         /**
-         * Nagram voice changer (from Novagram): as in Graph, a voice recording pauses (exactly like the pause button)
-         * while the effects are open, and goes on by itself once they close, an effect picked or not; a recording that
-         * was already paused stays paused. The chosen effect applies from the resume: a new effect is made for each
-         * segment. A round video keeps recording, and its audio follows the new pick from the next moment.
+         * Nagram voice changer: the effects open in a bottom sheet over the recording, which goes on meanwhile; the
+         * sheet shows the recording's row (mic, waveform, timer) under the chips. A pick applies at once: a round video
+         * follows it from the next moment by itself, and a voice message switches to it by a quick pause and resume (a
+         * new effect is made for each segment, as with the pause button). A recording the user had paused stays paused
+         * and takes the pick when it goes on.
          */
         private void openVoiceChanger() {
-            final boolean video = isInVideoMode();
-            final boolean pausedHere = !video && !MediaController.getInstance().isRecordingPaused();
-            if (pausedHere) {
-                toggleVoiceRecordingPause();
-            }
             if (pauseHint != null && pauseHint.shown()) {
                 hideHintView();
             }
-            if (!video && audioTimelineView != null) {
-                audioTimelineView.setPlaying(false);
-            }
-            xyz.nextalone.nagram.voicechanger.VoiceChangerSheet.show(getContext(), resourcesProvider, () -> {
-                // The button shows whether an effect is on now.
-                invalidate();
-                // Resumed only if it was this list that paused it, and as long as the recording is still on screen (the
-                // pause button's own condition). Recorder V2 may still be finishing the pause: tried again shortly.
-                if (pausedHere) {
-                    resumeAfterVoiceChanger(VOICE_CHANGER_RESUME_TRIES);
+            xyz.nextalone.nagram.voicechanger.VoiceChangerSheet.show(getContext(), resourcesProvider, new xyz.nextalone.nagram.voicechanger.VoiceChangerSheet.Recording() {
+                @Override
+                public int account() {
+                    return currentAccount;
                 }
-            });
+
+                @Override
+                public long elapsedMs() {
+                    return recordTimerView != null ? recordTimerView.getElapsedMs() : 0;
+                }
+
+                @Override
+                public boolean isVideo() {
+                    return isInVideoMode();
+                }
+
+                @Override
+                public boolean isActive() {
+                    return sendButtonVisible;
+                }
+
+                @Override
+                public void onEffectChanged() {
+                    // The button shows whether an effect is on now.
+                    invalidate();
+                    // Picks in quick succession make one switch.
+                    AndroidUtilities.cancelRunOnUIThread(applyVoiceChangerRunnable);
+                    AndroidUtilities.runOnUIThread(applyVoiceChangerRunnable, VOICE_CHANGER_SWITCH_DELAY);
+                }
+            }, this::invalidate);
         }
 
-        /** Recorder V2 may still be finishing the pause; tries every 100 ms, about 5 s in all. */
+        /** How long after a pick a voice message switches, so that tapping through the chips makes one switch. */
+        private static final long VOICE_CHANGER_SWITCH_DELAY = 350;
+        /** The pause may take a moment (the older recorder takes it on its own queue, V2 in the background): tried every 100 ms, about 5 s in all. */
         private static final int VOICE_CHANGER_RESUME_TRIES = 50;
+
+        private boolean voiceChangerSwitching;
+        private boolean voiceChangerSwitchPending;
+        private final Runnable applyVoiceChangerRunnable = this::applyVoiceChangerToRecording;
+
+        /** Switches a running voice message to the chosen effect: pause, then resume once the pause is done. */
+        private void applyVoiceChangerToRecording() {
+            if (voiceChangerSwitching) {
+                // One switch at a time; another follows it, with the latest pick.
+                voiceChangerSwitchPending = true;
+                return;
+            }
+            if (isInVideoMode() || !sendButtonVisible) {
+                return;
+            }
+            final MediaController controller = MediaController.getInstance();
+            if (controller.isRecordingPaused() || controller.isRecordingPausing()) {
+                // Paused by the user: the effect is made anew when the recording goes on.
+                return;
+            }
+            voiceChangerSwitching = true;
+            toggleVoiceRecordingPause();
+            AndroidUtilities.runOnUIThread(() -> resumeAfterVoiceChanger(VOICE_CHANGER_RESUME_TRIES), 100);
+        }
 
         private void resumeAfterVoiceChanger(int triesLeft) {
             if (!sendButtonVisible) {
+                // Sent or cancelled meanwhile.
+                voiceChangerSwitching = voiceChangerSwitchPending = false;
                 return;
             }
             final MediaController controller = MediaController.getInstance();
             if (controller.isRecordingPaused()) {
                 toggleVoiceRecordingPause();
-            } else if (controller.isRecordingPausing() && triesLeft > 0) {
-                // A toggle now would be ignored: resume once the paused part is ready.
+            } else if (triesLeft > 0) {
+                // The pause is still on its way.
                 AndroidUtilities.runOnUIThread(() -> resumeAfterVoiceChanger(triesLeft - 1), 100);
+                return;
+            }
+            voiceChangerSwitching = false;
+            if (voiceChangerSwitchPending) {
+                voiceChangerSwitchPending = false;
+                // Once the resume has settled.
+                AndroidUtilities.runOnUIThread(applyVoiceChangerRunnable, VOICE_CHANGER_SWITCH_DELAY);
             }
         }
 
@@ -20451,6 +20500,14 @@ public class ChatActivityEnterView extends FrameLayout implements
             externalElapsedMs = milliseconds;
             lastSendTypingTime = startTime;
             invalidate();
+        }
+
+        /** The time this timer shows now (Nagram: the voice changer sheet shows it too). */
+        public long getElapsedMs() {
+            if (isRunning) {
+                return externalFrameClock ? externalElapsedMs : System.currentTimeMillis() - startTime;
+            }
+            return startTime > 0 ? Math.max(0, stopTime - startTime) : 0;
         }
 
         void setExternalFrameClock(boolean enabled) {

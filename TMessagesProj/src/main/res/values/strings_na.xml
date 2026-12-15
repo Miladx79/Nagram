@@ -1259,6 +1259,11 @@
     <string name="VoiceChangerVolume">Volume</string>
     <string name="VoiceChangerToneHint">In semitones: + makes the voice higher, − lower.</string>
     <string name="VoiceChangerSeconds">sec</string>
+    <string name="VoiceChangerNormal">Normal</string>
+    <string name="VoiceChangerSpeedTitle">Record speed</string>
+    <string name="VoiceChangerAdvanced">Advanced</string>
+    <string name="VoiceChangerTone">Tone</string>
+    <string name="VoiceChangerBackToRecording">Back to recording</string>
     <!-- Hashtags+ -->
     <string name="HashtagsPlus">Hashtags+</string>
     <string name="HashtagsPlusInfo">Follow hashtags and open a feed of public posts and stories that use them.</string>
