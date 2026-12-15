@@ -1,6 +1,5 @@
 package tw.nekomimi.nekogram.transtale.source
 
-import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -10,11 +9,17 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import tw.nekomimi.nekogram.config.ConfigItem
+import tw.nekomimi.nekogram.llm.LlmErrors
+import tw.nekomimi.nekogram.llm.LlmKeyStore
+import tw.nekomimi.nekogram.llm.LlmModelCache
+import tw.nekomimi.nekogram.llm.LlmProviders
+import tw.nekomimi.nekogram.llm.LlmQuotaStore
+import tw.nekomimi.nekogram.llm.utils.LlmModelUtil
 import tw.nekomimi.nekogram.transtale.Translator
 import xyz.nextalone.nagram.NaConfig
 import xyz.nextalone.nagram.network.NetworkRequestBuilder
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.pow
 import kotlin.random.Random
 
@@ -65,54 +70,19 @@ object LLMTranslator : Translator {
         PROVIDER_VERCEL_AI_GATEWAY to "https://ai-gateway.vercel.sh/v1",
     )
 
-    private val providerModels = mapOf(
-        PROVIDER_OPENAI to "gpt-4.1-mini",
-        PROVIDER_GEMINI to "gemini-2.5-flash",
-        PROVIDER_GROQ to "llama-3.3-70b-versatile",
-        PROVIDER_DEEPSEEK to "deepseek-chat",
-        PROVIDER_XAI to "grok-3-mini-fast",
-        PROVIDER_ZHIPUAI to "GLM-4-Flash",
-        PROVIDER_MISTRAL to "mistral-small-latest",
-        PROVIDER_OPENROUTER to "meta-llama/llama-3.3-70b-instruct",
-        PROVIDER_QWEN to "qwen-turbo-latest",
-        PROVIDER_MOONSHOT to "moonshot-v1-8k",
-        PROVIDER_SILICONFLOW to "Qwen/Qwen2.5-7B-Instruct",
-        PROVIDER_CEREBRAS to "llama-3.3-70b",
-        PROVIDER_OLLAMA_CLOUD to "gpt-oss:120b",
-        PROVIDER_VERCEL_AI_GATEWAY to "openai/gpt-4.1-mini",
-    )
+    // Defaults live in LlmProviders (Groq retired llama-3.3-70b-versatile; new Gemini keys get 3.5).
+    private val providerModels: Map<Int, String> = (0 until LlmProviders.COUNT)
+        .mapNotNull { p -> LlmProviders.getDefaultModel(p)?.let { p to it } }
+        .toMap()
 
-    private var apiKeys: List<String> = emptyList()
-    private val apiKeyIndex = AtomicInteger(0)
-    private var currentProvider = -1
-    private var cachedKeyString: String? = null
+    /** HTTP failure of a provider call: status code and raw body (mapped to text by LlmErrors). */
+    class LlmHttpException(val code: Int, val body: String) : Exception("HTTP $code: $body")
 
-    private fun updateApiKeys() {
-        val provider = NaConfig.llmProvider.Int()
-        val key = NaConfig.llmApiKeys.String() ?: ""
+    /** Keys to try, active first, then the others in the user's order. */
+    private fun rotationKeys(provider: Int): List<String> = LlmKeyStore.getRotation(provider, null)
 
-        if (currentProvider == provider && cachedKeyString == key) return
-
-        apiKeys = if (key.isNotBlank()) {
-            key.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        } else {
-            emptyList()
-        }
-        cachedKeyString = key
-        currentProvider = provider
-        apiKeyIndex.set(0)
-    }
-
-    private fun getNextApiKey(): String {
-        updateApiKeys()
-        if (apiKeys.isEmpty()) error("Missing LLM API Keys")
-
-        val index = apiKeyIndex.getAndIncrement() % apiKeys.size
-        if (apiKeyIndex.get() >= apiKeys.size * 2) {
-            apiKeyIndex.set(index + 1)
-        }
-        return apiKeys[index]
-    }
+    private fun mappedError(code: Int, raw: String, model: String?): Exception =
+        Exception(LlmErrors.describe(code, raw, model).shortText())
 
     override suspend fun doTranslate(from: String, to: String, query: String): String {
         return doTranslate(from, to, query, emptyList())
@@ -150,56 +120,88 @@ object LLMTranslator : Translator {
             legacySystemPrompt.isNotBlank()
         )
 
-        var lastException: Exception? = null
+        val keys = rotationKeys(provider)
+        if (keys.isEmpty()) throw mappedError(0, "API key is empty", model)
 
-        for (attempt in 0 until MAX_RETRY) {
+        // Rate limited keys hand over to the next key at once; only server errors and dropped
+        // connections are retried after a short wait. Other 4xx answers fail fast: retrying a
+        // wrong model or key only made the user wait several seconds for the same error.
+        var keyIndex = 0
+        var serverRetries = 0
+        var rateWaits = 0
+        while (true) {
+            val apiKey = keys[keyIndex]
             try {
-                val apiKey = getNextApiKey()
                 return when (apiFormat) {
                     API_FORMAT_OPENAI_RESPONSE -> doOpenAIResponseTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt, temperature)
                     API_FORMAT_ANTHROPIC -> doAnthropicTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt)
                     API_FORMAT_CUSTOM -> doCustomTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt, temperature)
                     else -> doOpenAIChatTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt, temperature)
                 }
-            } catch (e: RateLimitException) {
-                lastException = e
-                if (attempt < MAX_RETRY - 1) {
-                    delay(calculateBackoff(attempt))
-                    continue
+            } catch (e: LlmHttpException) {
+                when {
+                    e.code == 429 -> {
+                        if (keyIndex + 1 < keys.size) {
+                            keyIndex++
+                            continue
+                        }
+                        if (rateWaits < 1) {
+                            rateWaits++
+                            keyIndex = 0
+                            delay(calculateBackoff(0))
+                            continue
+                        }
+                    }
+                    (e.code == 401 || e.code == 403) && keyIndex + 1 < keys.size -> {
+                        keyIndex++
+                        continue
+                    }
+                    e.code >= 500 || e.code == 408 -> {
+                        if (serverRetries < MAX_RETRY - 2) {
+                            serverRetries++
+                            delay(BASE_WAIT * serverRetries)
+                            continue
+                        }
+                    }
+                    e.code == 404 -> LlmModelCache.markUnavailable(provider, apiKey, model)
                 }
+                throw mappedError(e.code, e.body, model)
             } catch (e: Exception) {
-                lastException = e
-                if (attempt < MAX_RETRY - 1) {
-                    delay(BASE_WAIT * (attempt + 1))
+                if (serverRetries < 1 && e !is kotlinx.coroutines.CancellationException) {
+                    serverRetries++
+                    delay(BASE_WAIT)
                     continue
                 }
+                throw mappedError(0, e.toString(), model)
             }
         }
-
-        throw lastException ?: Exception("Translation failed after $MAX_RETRY attempts")
     }
 
-    private fun getModel(provider: Int): String {
-        val config = when (provider) {
-            PROVIDER_OPENAI -> NaConfig.llmOpenAIModel
-            PROVIDER_GEMINI -> NaConfig.llmGeminiModel
-            PROVIDER_GROQ -> NaConfig.llmGroqModel
-            PROVIDER_DEEPSEEK -> NaConfig.llmDeepSeekModel
-            PROVIDER_XAI -> NaConfig.llmXAIModel
-            PROVIDER_ZHIPUAI -> NaConfig.llmZhipuAIModel
-            PROVIDER_MISTRAL -> NaConfig.llmMistralModel
-            PROVIDER_OPENROUTER -> NaConfig.llmOpenRouterModel
-            PROVIDER_QWEN -> NaConfig.llmQwenModel
-            PROVIDER_MOONSHOT -> NaConfig.llmMoonshotModel
-            PROVIDER_SILICONFLOW -> NaConfig.llmSiliconFlowModel
-            PROVIDER_CUSTOM -> NaConfig.llmCustomModel
-            PROVIDER_CEREBRAS -> NaConfig.llmCerebrasModel
-            PROVIDER_OLLAMA_CLOUD -> NaConfig.llmOllamaCloudModel
-            PROVIDER_VERCEL_AI_GATEWAY -> NaConfig.llmVercelAIGatewayModel
-            else -> null
-        }
-        val value = config?.String()
-        return if (value.isNullOrBlank()) providerModels[provider] ?: "gpt-4.1-mini" else value
+    /** The model setting of a provider (per provider slot), null for an unknown id. */
+    @JvmStatic
+    fun getModelConfig(provider: Int): ConfigItem? = when (provider) {
+        PROVIDER_OPENAI -> NaConfig.llmOpenAIModel
+        PROVIDER_GEMINI -> NaConfig.llmGeminiModel
+        PROVIDER_GROQ -> NaConfig.llmGroqModel
+        PROVIDER_DEEPSEEK -> NaConfig.llmDeepSeekModel
+        PROVIDER_XAI -> NaConfig.llmXAIModel
+        PROVIDER_ZHIPUAI -> NaConfig.llmZhipuAIModel
+        PROVIDER_MISTRAL -> NaConfig.llmMistralModel
+        PROVIDER_OPENROUTER -> NaConfig.llmOpenRouterModel
+        PROVIDER_QWEN -> NaConfig.llmQwenModel
+        PROVIDER_MOONSHOT -> NaConfig.llmMoonshotModel
+        PROVIDER_SILICONFLOW -> NaConfig.llmSiliconFlowModel
+        PROVIDER_CUSTOM -> NaConfig.llmCustomModel
+        PROVIDER_CEREBRAS -> NaConfig.llmCerebrasModel
+        PROVIDER_OLLAMA_CLOUD -> NaConfig.llmOllamaCloudModel
+        PROVIDER_VERCEL_AI_GATEWAY -> NaConfig.llmVercelAIGatewayModel
+        else -> null
+    }
+
+    @JvmStatic
+    fun getModel(provider: Int): String {
+        val value = getModelConfig(provider)?.String()
+        return if (value.isNullOrBlank()) providerModels[provider] ?: "gpt-4.1-mini" else value.trim()
     }
 
     private fun calculateBackoff(attempt: Int): Long {
@@ -212,15 +214,15 @@ object LLMTranslator : Translator {
     private suspend fun doOpenAIChatTranslate(
         baseUrl: String, apiKey: String, model: String, systemPrompt: String, userPrompt: String, temperature: Double
     ): String {
-        val requestBody = buildOpenAIChatRequestBody(model, systemPrompt, userPrompt, temperature)
+        val requestBody = withReasoning(buildOpenAIChatRequestBody(model, systemPrompt, userPrompt, temperature).toString(), baseUrl, model)
 
         val response = NetworkRequestBuilder.post("$baseUrl/chat/completions") {
             header("Authorization", "Bearer $apiKey")
             header("Content-Type", "application/json")
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }.execute()
 
-        checkResponseStatus(HttpStatusCode(response.statusCode, ""), response.body)
+        checkResponse(response, apiKey)
 
         val responseJson = Json.parseToJsonElement(response.body).jsonObject
         val choices = responseJson["choices"]?.jsonArray
@@ -247,7 +249,7 @@ object LLMTranslator : Translator {
             setBody(requestBody.toString())
         }.execute()
 
-        checkResponseStatus(HttpStatusCode(response.statusCode, ""), response.body)
+        checkResponse(response, apiKey)
 
         val responseJson = Json.parseToJsonElement(response.body).jsonObject
         val output = responseJson["output"]?.jsonArray
@@ -285,7 +287,7 @@ object LLMTranslator : Translator {
             setBody(requestBody.toString())
         }.execute()
 
-        checkResponseStatus(HttpStatusCode(response.statusCode, ""), response.body)
+        checkResponse(response, apiKey)
 
         val responseJson = Json.parseToJsonElement(response.body).jsonObject
         val content = responseJson["content"]?.jsonArray
@@ -308,15 +310,15 @@ object LLMTranslator : Translator {
     private suspend fun doCustomTranslate(
         fullUrl: String, apiKey: String, model: String, systemPrompt: String, userPrompt: String, temperature: Double
     ): String {
-        val requestBody = buildOpenAIChatRequestBody(model, systemPrompt, userPrompt, temperature)
+        val requestBody = withReasoning(buildOpenAIChatRequestBody(model, systemPrompt, userPrompt, temperature).toString(), fullUrl, model)
 
         val response = NetworkRequestBuilder.post(fullUrl) {
             header("Authorization", "Bearer $apiKey")
             header("Content-Type", "application/json")
-            setBody(requestBody.toString())
+            setBody(requestBody)
         }.execute()
 
-        checkResponseStatus(HttpStatusCode(response.statusCode, ""), response.body)
+        checkResponse(response, apiKey)
 
         val responseJson = Json.parseToJsonElement(response.body).jsonObject
         val choices = responseJson["choices"]?.jsonArray
@@ -381,18 +383,28 @@ object LLMTranslator : Translator {
         })
     }
 
-    private fun checkResponseStatus(status: HttpStatusCode, responseBody: String) {
-        if (status == HttpStatusCode.TooManyRequests) {
-            throw RateLimitException("LLM API rate limit exceeded")
-        } else if (status.value !in 200..299) {
-            val errorMsg = try {
-                val json = Json.parseToJsonElement(responseBody).jsonObject
-                json["error"]?.jsonObject?.get("message")?.jsonPrimitive?.content
-                    ?: "HTTP ${status.value}"
-            } catch (_: Exception) {
-                "HTTP ${status.value}: ${status.description}"
-            }
-            throw Exception(errorMsg)
+    /**
+     * Throws [LlmHttpException] for a failed call and records the provider's rate limit headers
+     * for the key that made it (Groq / OpenAI send them on every answer).
+     */
+    private fun checkResponse(response: xyz.nextalone.nagram.network.NetworkResponse, apiKey: String) {
+        LlmQuotaStore.capture(apiKey, response.statusCode, LlmQuotaStore.headerLookup(response.headers))
+        if (response.statusCode == 0) {
+            throw Exception(response.error ?: "Network error")
+        }
+        if (response.statusCode !in 200..299) {
+            throw LlmHttpException(response.statusCode, response.body)
+        }
+    }
+
+    /** Applies the thinking setting (reasoning effort) of reasoning models to a chat body. */
+    private fun withReasoning(json: String, baseUrl: String, model: String): String {
+        return try {
+            val obj = org.json.JSONObject(json)
+            LlmModelUtil.applyReasoningParameters(obj, baseUrl.removeSuffix("/chat/completions"), model)
+            obj.toString()
+        } catch (_: Exception) {
+            json
         }
     }
 
@@ -523,39 +535,53 @@ object LLMTranslator : Translator {
         return runBlocking { fetchModels(provider, apiKey, customBaseUrl) }
     }
 
+    /** Outcome of Test Connection: success with the reply, or the HTTP code and raw answer. */
+    class TestResult(
+        @JvmField val ok: Boolean,
+        @JvmField val code: Int,
+        @JvmField val raw: String,
+        @JvmField val reply: String,
+        @JvmField val latencyMs: Long,
+    )
+
     /**
-     * Test the LLM configuration by sending a minimal translation request.
-     * Returns null on success, or an error message on failure.
+     * Sends one tiny chat request with the given key and model and measures the round trip.
+     * Applies the same thinking setting as real requests, so the latency is representative.
      */
-    fun testConnectionBlocking(
+    @JvmStatic
+    fun testConnectionDetailed(
         provider: Int, apiKey: String, model: String,
-        customBaseUrl: String? = null, apiFormat: Int = API_FORMAT_OPENAI_CHAT
-    ): String? {
+        customBaseUrl: String?, apiFormat: Int
+    ): TestResult {
         return runBlocking {
+            val start = System.currentTimeMillis()
             try {
                 val format = if (provider != PROVIDER_CUSTOM) API_FORMAT_OPENAI_CHAT else apiFormat
                 val rawUrl = if (provider == PROVIDER_CUSTOM) {
-                    customBaseUrl?.ifEmpty { null } ?: return@runBlocking "API URL is empty"
+                    customBaseUrl?.ifEmpty { null } ?: return@runBlocking TestResult(false, 0, "API URL is empty", "", 0)
                 } else {
-                    providerUrls[provider] ?: return@runBlocking "Unknown provider"
+                    providerUrls[provider] ?: return@runBlocking TestResult(false, 0, "Unknown provider", "", 0)
                 }.removeSuffix("/")
 
                 val baseUrl = if (format == API_FORMAT_CUSTOM) rawUrl
                     else rawUrl.removeSuffix("/chat/completions").removeSuffix("/messages").removeSuffix("/responses")
 
-                val systemPrompt = "You are a translator. Translate the text to English."
-                val userPrompt = "Translate to English: <TEXT>测试</TEXT>"
+                val systemPrompt = "You are a connection test. Reply with the single word OK."
+                val userPrompt = "Reply with OK."
                 val temperature = 0.3
 
-                when (format) {
+                val reply = when (format) {
                     API_FORMAT_OPENAI_RESPONSE -> doOpenAIResponseTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt, temperature)
                     API_FORMAT_ANTHROPIC -> doAnthropicTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt)
                     API_FORMAT_CUSTOM -> doCustomTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt, temperature)
                     else -> doOpenAIChatTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt, temperature)
                 }
-                null // success
+                TestResult(true, 200, "", reply, System.currentTimeMillis() - start)
+            } catch (e: LlmHttpException) {
+                if (e.code == 404) LlmModelCache.markUnavailable(provider, apiKey, model)
+                TestResult(false, e.code, e.body, "", System.currentTimeMillis() - start)
             } catch (e: Exception) {
-                e.message ?: "Unknown error"
+                TestResult(false, 0, e.message ?: e.toString(), "", System.currentTimeMillis() - start)
             }
         }
     }
@@ -564,21 +590,21 @@ object LLMTranslator : Translator {
 
     fun getDefaultModel(provider: Int): String? = providerModels[provider]
 
-    // --- AI Chat (ported from Nagram XF) reuses the translator's provider, model and API keys ---
+    // --- AI Chat (ported from Nagram XF) reuses the translator's providers, models and API keys ---
 
-    /** True when the LLM translator has an API key, so AI Chat can borrow its provider. */
+    /** True when [provider] has a key (and, for Custom, a URL), so AI Chat can use it. */
     @JvmStatic
-    fun isAvailableForChat(): Boolean {
-        updateApiKeys()
-        if (apiKeys.isEmpty()) return false
-        val provider = NaConfig.llmProvider.Int()
+    fun isAvailableForChat(provider: Int): Boolean {
+        if (!LlmKeyStore.hasKeys(provider)) return false
         return providerUrls.containsKey(provider) || !NaConfig.llmApiUrl.String().isNullOrBlank()
     }
 
-    /** Base URL of the translator's provider without the endpoint suffix. */
     @JvmStatic
-    fun getChatBaseUrl(): String {
-        val provider = NaConfig.llmProvider.Int()
+    fun isAvailableForChat(): Boolean = isAvailableForChat(NaConfig.llmProvider.Int())
+
+    /** Base URL of [provider] without the endpoint suffix. */
+    @JvmStatic
+    fun getChatBaseUrl(provider: Int): String {
         val rawUrl = providerUrls[provider] ?: NaConfig.llmApiUrl.String().let {
             if (it.isNullOrBlank()) "https://api.openai.com/v1" else it
         }
@@ -587,24 +613,21 @@ object LLMTranslator : Translator {
     }
 
     @JvmStatic
+    fun getChatBaseUrl(): String = getChatBaseUrl(NaConfig.llmProvider.Int())
+
+    @JvmStatic
     fun getChatModel(): String = getModel(NaConfig.llmProvider.Int())
 
-    /** True when the translator talks to its custom endpoint with the Anthropic Messages API. */
+    /** True when [provider] is the custom endpoint speaking the Anthropic Messages API. */
     @JvmStatic
-    fun isChatAnthropicFormat(): Boolean {
-        val provider = NaConfig.llmProvider.Int()
+    fun isChatAnthropicFormat(provider: Int): Boolean {
         return !providerUrls.containsKey(provider) && NaConfig.llmApiFormat.Int() == API_FORMAT_ANTHROPIC
     }
 
-    /**
-     * First key of the translator's key list, or null. AI Chat keys its saved history by the
-     * service identity (URL, model, key), so it keeps one key instead of rotating per request.
-     */
     @JvmStatic
-    fun getFirstChatApiKey(): String? {
-        updateApiKeys()
-        return apiKeys.firstOrNull()
-    }
+    fun isChatAnthropicFormat(): Boolean = isChatAnthropicFormat(NaConfig.llmProvider.Int())
 
-    private class RateLimitException(message: String) : Exception(message)
+    /** Active key of the translator's provider, or null. */
+    @JvmStatic
+    fun getFirstChatApiKey(): String? = LlmKeyStore.getActiveKey(NaConfig.llmProvider.Int())
 }

@@ -1487,6 +1487,20 @@ object NaConfig {
             ConfigItem.configTypeString,
             ""
         )
+    // Named API keys per provider (JSON, see LlmKeyStore); replaces the single LLMApiKeys field
+    val llmKeyring =
+        addConfig(
+            "LLMKeyring",
+            ConfigItem.configTypeString,
+            ""
+        )
+    // Reasoning ("thinking") of Gemini 3.x and other reasoning models: 0 off/minimal, 1 low, 2 provider default
+    val llmThinkingLevel =
+        addConfig(
+            "LLMThinkingLevel",
+            ConfigItem.configTypeInt,
+            1
+        )
     val llmApiUrl =
         addConfig(
             "LLMApiUrl",
@@ -1503,13 +1517,13 @@ object NaConfig {
         addConfig(
             "LLMGeminiModel",
             ConfigItem.configTypeString,
-            "gemini-2.5-flash"
+            "gemini-3.5-flash-lite"
         )
     val llmGroqModel =
         addConfig(
             "LLMGroqModel",
             ConfigItem.configTypeString,
-            "llama-3.3-70b-versatile"
+            "openai/gpt-oss-120b"
         )
     val llmDeepSeekModel =
         addConfig(

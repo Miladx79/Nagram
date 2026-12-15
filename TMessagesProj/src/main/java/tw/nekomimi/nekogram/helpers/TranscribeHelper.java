@@ -128,15 +128,9 @@ public class TranscribeHelper {
         if (!apiKey.isEmpty()) {
             return apiKey;
         }
-        // Nagram: the LLM translator's keys, when its provider is Gemini
-        if (NaConfig.INSTANCE.getLlmProvider().Int() == LLMTranslator.PROVIDER_GEMINI) {
-            for (String key : NaConfig.INSTANCE.getLlmApiKeys().String().split(",")) {
-                if (!key.trim().isEmpty()) {
-                    return key.trim();
-                }
-            }
-        }
-        return "";
+        // Nagram: the active Gemini key of the LLM translator's key list
+        String llmKey = tw.nekomimi.nekogram.llm.LlmKeyStore.getActiveKey(LLMTranslator.PROVIDER_GEMINI);
+        return llmKey != null ? llmKey.trim() : "";
     }
 
     private static EditTextBoldCursor createAndSetupEditText(Context context, Theme.ResourcesProvider resourcesProvider, String initialText, String hintText, int imeOptions, boolean requestFocus) {
