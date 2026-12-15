@@ -89,7 +89,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 
-import tw.nekomimi.nekogram.settings.NekoLLMSettingsActivity;
 
 import io.noties.markwon.AbstractMarkwonPlugin;
 import io.noties.markwon.Markwon;
@@ -538,10 +537,10 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
             public void onError(int code, String message) {
                 stopThinking();
                 turnSaved = false;
-                if (webSearch) {
+                if (webSearch && code == 0) {
                     BulletinFactory.of((FrameLayout) containerView, resourcesProvider).createErrorBulletin(message).show();
                 } else {
-                    AiController.showErrorBulletin(containerView, resourcesProvider, code);
+                    AiController.showErrorBulletin(containerView, resourcesProvider, code, message);
                 }
                 adapter.updateMainView(textViewContainer);
                 updateMainButton(false, true);
@@ -855,7 +854,7 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
             titleTextView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
             titleTextView.setTextSize(AndroidUtilities.dp(20));
             titleTextView.setTypeface(AndroidUtilities.bold());
-            titleTextView.setText(AiController.getInstance().getSelectedRole().getName());
+            titleTextView.setText(AiController.getInstance().getSelectedRole().getDisplayName());
             titleTextView.setMaxWidth(Math.max(AndroidUtilities.dp(60), AndroidUtilities.displaySize.x - AndroidUtilities.dp(22) - AndroidUtilities.dp(112) - AndroidUtilities.dp(2)));
             titleTextView.setPivotX(0f);
             titleTextView.setPivotY(0f);
@@ -987,9 +986,12 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
         public void openModelSelect() {
             if (client.isGenerating()) return;
             if (AiConfig.useLlmProvider) {
-                if (fragment != null) {
-                    fragment.presentFragment(new NekoLLMSettingsActivity());
-                }
+                AiModelPicker.show(fragment, containerView, modelSelector, resourcesProvider, () -> {
+                    modelSelector.setText(AiModelPicker.chipText());
+                    adapter.updateMainView(loadingTextView);
+                    updateMainButton(true);
+                    generate();
+                });
                 return;
             }
             final ArrayList<Service> services = AiConfig.getServices();
@@ -1073,15 +1075,19 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
                     .setDimAlpha(0)
                     .setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
             for (Role role : roles) {
-                options.addChecked(role.isSelected(), role.getName(), () -> {
+                CharSequence label = role.getEmoji() != null
+                        ? Emoji.replaceEmoji(role.getEmoji() + "  " + role.getDisplayName(), null, false)
+                        : role.getDisplayName();
+                options.addChecked(role.isSelected(), label, () -> {
                     if (role.isSelected()) return;
-                    titleTextView.setText(role.getName());
+                    titleTextView.setText(role.getDisplayName());
                     AiConfig.setSelectedRole(role);
                     adapter.updateMainView(loadingTextView);
                     updateMainButton(true);
                     generate();
                 });
             }
+            options.setMaxHeight(AndroidUtilities.dp(420));
             options.show();
         }
 

@@ -27,6 +27,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
+import tw.nekomimi.nekogram.llm.LlmErrors;
+import tw.nekomimi.nekogram.llm.LlmKeyStore;
 import tw.nekomimi.nekogram.transtale.source.LLMTranslator;
 
 public class AiController {
@@ -181,14 +183,19 @@ public class AiController {
         return services.isEmpty() ? AiConfig.DEFAULT_SERVICE : services.get(0);
     }
 
-    /** The AI translator's provider (Settings > Translator > LLM) as an AI Chat service. */
+    /**
+     * The LLM translator's providers (Settings > Translator > LLM) as an AI Chat service: the
+     * provider, account and model AI Chat picked from its model chip, else the translator's own.
+     */
     private static Service getLlmProviderService() {
-        if (!LLMTranslator.isAvailableForChat()) return null;
-        String url = LLMTranslator.getChatBaseUrl();
-        String model = LLMTranslator.getChatModel();
-        String key = LLMTranslator.getFirstChatApiKey();
+        int provider = AiLlmSelection.getProvider();
+        if (!LLMTranslator.isAvailableForChat(provider)) return null;
+        String url = LLMTranslator.getChatBaseUrl(provider);
+        String model = AiLlmSelection.getModel(provider);
+        LlmKeyStore.Entry account = AiLlmSelection.getAccount(provider);
+        String key = account != null ? account.key : null;
         if (TextUtils.isEmpty(url) || TextUtils.isEmpty(model) || TextUtils.isEmpty(key)) return null;
-        int protocol = LLMTranslator.isChatAnthropicFormat() ? Service.PROTOCOL_CLAUDE : Service.PROTOCOL_OPENAI;
+        int protocol = LLMTranslator.isChatAnthropicFormat(provider) ? Service.PROTOCOL_CLAUDE : Service.PROTOCOL_OPENAI;
         return new Service(url, model, key, protocol, false);
     }
 
@@ -264,54 +271,25 @@ public class AiController {
 
 
     public static void showErrorBulletin(ViewGroup container, Theme.ResourcesProvider resourcesProvider, int code) {
-        showErrorBulletin(null, container, resourcesProvider, code);
+        showErrorBulletin(null, container, resourcesProvider, code, null);
     }
 
     public static void showErrorBulletin(BaseFragment fragment, int code) {
-        showErrorBulletin(fragment, null, null, code);
+        showErrorBulletin(fragment, null, null, code, null);
     }
 
-    private static void showErrorBulletin(BaseFragment fragment, ViewGroup container, Theme.ResourcesProvider resourcesProvider, int code) {
-        int titleRes, infoRes;
+    /** Plain explanation of a failed request plus a Details button with the raw answer. */
+    public static void showErrorBulletin(ViewGroup container, Theme.ResourcesProvider resourcesProvider, int code, String message) {
+        showErrorBulletin(null, container, resourcesProvider, code, message);
+    }
 
-        switch (code) {
-            case 400:
-                titleRes = R.string.AIError400;
-                infoRes = R.string.AIError400Info;
-                break;
-            case 401:
-                titleRes = R.string.AIError401;
-                infoRes = R.string.AIError401Info;
-                break;
-            case 402:
-                titleRes = R.string.AIError402;
-                infoRes = R.string.AIError402Info;
-                break;
-            case 403:
-                titleRes = R.string.AIError403;
-                infoRes = R.string.AIError403Info;
-                break;
-            case 408:
-                titleRes = R.string.AIError408;
-                infoRes = R.string.AIError408Info;
-                break;
-            case 429:
-                titleRes = R.string.AIError429;
-                infoRes = R.string.AIError429Info;
-                break;
-            case 502:
-                titleRes = R.string.AIError502;
-                infoRes = R.string.AIError502Info;
-                break;
-            case 503:
-                titleRes = R.string.AIError503;
-                infoRes = R.string.AIError503Info;
-                break;
-            default:
-                titleRes = R.string.AIError;
-                infoRes = R.string.AIErrorInfo;
-                break;
+    private static void showErrorBulletin(BaseFragment fragment, ViewGroup container, Theme.ResourcesProvider resourcesProvider, int code, String message) {
+        String model = null;
+        try {
+            model = getInstance().getSelected().getModel();
+        } catch (Exception ignored) {
         }
+        final LlmErrors.Info info = LlmErrors.describe(code, message, model);
 
         final BulletinFactory factory;
         if (container != null) {
@@ -321,10 +299,17 @@ public class AiController {
         } else {
             factory = BulletinFactory.global();
         }
+        final android.content.Context context = container != null ? container.getContext()
+                : fragment != null ? fragment.getParentActivity() : null;
 
-        final int t = titleRes, i = infoRes;
-        AndroidUtilities.runOnUIThread(() -> factory.createSimpleBulletin(
-                LocaleController.getString(t),
-                LocaleController.getString(i)).show());
+        AndroidUtilities.runOnUIThread(() -> {
+            if (context != null && !TextUtils.isEmpty(info.raw)) {
+                factory.createSimpleBulletin(R.raw.error, info.title, info.message,
+                        LocaleController.getString(R.string.LlmErrDetails),
+                        () -> LlmErrors.showDialog(context, resourcesProvider, info, null)).show();
+            } else {
+                factory.createSimpleBulletin(info.title, info.message).show();
+            }
+        });
     }
 }

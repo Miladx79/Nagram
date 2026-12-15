@@ -2,6 +2,8 @@ package com.exteragram.messenger.ai.ui;
 
 import android.content.Context;
 import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -65,6 +67,24 @@ public class GenerateFromMessageBottomSheet extends BottomSheet {
         linearLayout.setClipChildren(false);
         linearLayout.setClipToPadding(false);
         scrollView.addView(linearLayout, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 51));
+
+        if (AiConfig.useLlmProvider && AiController.canUseAI()) {
+            // same model chip as the Assistant sheet: switch provider / account / model for AI Chat
+            TextView modelChip = new TextView(context);
+            modelChip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            modelChip.setTextColor(getThemedColor(Theme.key_player_actionBarSubtitle));
+            modelChip.setSingleLine(true);
+            modelChip.setEllipsize(TextUtils.TruncateAt.END);
+            modelChip.setPadding(AndroidUtilities.dp(6), AndroidUtilities.dp(2), AndroidUtilities.dp(6), AndroidUtilities.dp(2));
+            modelChip.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(4),
+                    Theme.multAlpha(getThemedColor(Theme.key_player_actionBarSubtitle), 0.1175f),
+                    Theme.multAlpha(getThemedColor(Theme.key_player_actionBarSubtitle), 0.22f)));
+            modelChip.setText(AiModelPicker.chipText());
+            modelChip.setOnClickListener(v -> AiModelPicker.show(parentFragment, containerView, modelChip, resourcesProvider,
+                    () -> modelChip.setText(AiModelPicker.chipText())));
+            linearLayout.addView(modelChip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
+                    LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT, 2, 0, 0, 14));
+        }
 
         FrameLayout fieldFrame = new FrameLayout(context);
         fieldFrame.setClipChildren(false);

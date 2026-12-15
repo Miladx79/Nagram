@@ -1458,6 +1458,10 @@
     <string name="LlmTestAccount">Account: %1$s</string>
     <string name="LlmTestModel">Model: %1$s</string>
     <string name="LlmTestLatency">Response time: %1$s ms</string>
+    <string name="AIChatPickerProvider">Provider</string>
+    <string name="AIChatPickerAccount">Account</string>
+    <string name="AIChatPickerModel">Model</string>
+    <string name="AIChatPickerFollow">Use translator settings</string>
     <string name="AIRoleAssistant">Assistant</string>
     <string name="AIRoleAssistantPrompt">You are a helpful personal assistant inside a chat app.\nAdapt to the user\'s tone and context. Keep answers practical, concise, and easy to act on.\nAsk a clarifying question only when the request is ambiguous enough that answering directly would likely be wrong.\nReply in the language the user writes in.</string>
     <string name="AIRoleSummarizer">Summarizer</string>

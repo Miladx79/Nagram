@@ -1452,6 +1452,10 @@
     <string name="LlmTestAccount">حساب: %1$s</string>
     <string name="LlmTestModel">مدل: %1$s</string>
     <string name="LlmTestLatency">زمان پاسخ: %1$s میلی‌ثانیه</string>
+    <string name="AIChatPickerProvider">ارائه‌دهنده</string>
+    <string name="AIChatPickerAccount">حساب</string>
+    <string name="AIChatPickerModel">مدل</string>
+    <string name="AIChatPickerFollow">استفاده از تنظیمات مترجم</string>
     <string name="AIRoleAssistant">دستیار</string>
     <string name="AIRoleAssistantPrompt">تو یک دستیار شخصی مفید درون یک برنامهٔ پیام‌رسان هستی.\nبا لحن و موقعیت کاربر هماهنگ شو. پاسخ‌ها کاربردی، کوتاه و قابل اجرا باشند.\nفقط وقتی درخواست آن‌قدر مبهم است که پاسخ مستقیم احتمالاً اشتباه می‌شود، سؤال روشن‌کننده بپرس.\nبه همان زبانی پاسخ بده که کاربر می‌نویسد.</string>
     <string name="AIRoleSummarizer">خلاصه‌ساز</string>
