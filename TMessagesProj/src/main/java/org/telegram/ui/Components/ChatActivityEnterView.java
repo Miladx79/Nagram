@@ -1660,6 +1660,20 @@ public class ChatActivityEnterView extends FrameLayout implements
         private Drawable micDrawable;
         private Drawable vidDrawable;
 
+        // Nagram voice changer (from Novagram): a button above the pause button (above "once" when that is shown), as in
+        // Graph Messenger. It is drawn and pressed like "once", for voice and round video messages.
+        private Drawable voiceChangerDrawable;
+        private BlurredBackgroundDrawable voiceChangerBackgroundDrawable;
+        public final RectF voiceChangerRect = new RectF();
+        private boolean voiceChangerVisible;
+        private boolean voiceChangerPressed;
+        // While an effect is on, the button fills with the send button's colour (as "once" does when it is on), so a
+        // changed voice is never sent by surprise.
+        private final AnimatedFloat voiceChangerOn = new AnimatedFloat(this, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
+        private final Paint voiceChangerOnPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int voiceChangerIconColor;
+        private int voiceChangerIconDrawnColor;
+
         @Override
         public void setAlpha(float alpha) {
             super.setAlpha(alpha);
@@ -1703,6 +1717,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             micDrawable = getResources().getDrawable(R.drawable.input_mic).mutate();
             vidDrawable = getResources().getDrawable(R.drawable.input_video).mutate();
+            voiceChangerDrawable = getResources().getDrawable(R.drawable.msg_voice_changer).mutate();
 
             setWillNotDraw(false);
             updateColors();
@@ -2188,6 +2203,47 @@ public class ChatActivityEnterView extends FrameLayout implements
                 periodDrawable.draw(canvas);
                 canvas.restore();
             }
+            voiceChangerVisible = !dictHold();
+            if (voiceChangerVisible) {
+                final float top = (onceVisible ? onceRect.top : cy) - dpf2(36) - dpf2(12);
+                rectF.set(cx - dpf2(18), top, cx + dpf2(18), top + dpf2(36));
+                voiceChangerRect.set(rectF);
+                canvas.save();
+                final float s3 = controlsScale * (1f - exitTransition) * slideToCancelLockProgress * snapAnimationProgress;
+                canvas.scale(s3, s3, rectF.centerX(), rectF.centerY());
+                if (useGlassDesign) {
+                    drawFloatPill(canvas, rectF, dpf2(18), 0, 0, 0, 1f, floatGlass(3));
+                } else if (voiceChangerBackgroundDrawable != null) {
+                    voiceChangerBackgroundDrawable.setBounds(
+                        (int) (rectF.left - dpf2(3)), (int) (rectF.top - dpf2(3)),
+                        (int) (rectF.right + dpf2(3)), (int) (rectF.bottom + dpf2(3))
+                    );
+                    voiceChangerBackgroundDrawable.draw(canvas);
+                } else {
+                    lockShadowDrawable.setBounds(
+                            (int) (rectF.left - dpf2(3)), (int) (rectF.top - dpf2(3)),
+                            (int) (rectF.right + dpf2(3)), (int) (rectF.bottom + dpf2(3))
+                    );
+                    lockShadowDrawable.draw(canvas);
+                    canvas.drawRoundRect(rectF, dpf2(18), dpf2(18), lockBackgroundPaint);
+                }
+                final float on = voiceChangerOn.set(xyz.nextalone.nagram.voicechanger.VoiceChanger.isOn());
+                if (on > 0) {
+                    voiceChangerOnPaint.setAlpha((int) (0xFF * on));
+                    canvas.drawCircle(rectF.centerX(), rectF.centerY(), dpf2(15) * on, voiceChangerOnPaint);
+                }
+                final int iconColor = ColorUtils.blendARGB(voiceChangerIconColor, 0xFFFFFFFF, on);
+                if (iconColor != voiceChangerIconDrawnColor) {
+                    voiceChangerIconDrawnColor = iconColor;
+                    voiceChangerDrawable.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+                }
+                final int inset = dp(7);
+                voiceChangerDrawable.setBounds((int) rectF.left + inset, (int) rectF.top + inset, (int) rectF.right - inset, (int) rectF.bottom - inset);
+                voiceChangerDrawable.draw(canvas);
+                canvas.restore();
+            } else {
+                voiceChangerRect.setEmpty();
+            }
             drawNewVoiceOverlay(canvas);
         }
 
@@ -2566,6 +2622,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             tabsBackgroundDrawable.setRadius(dp(18));
             tabsBackgroundDrawable.setPadding(dp(3));
 
+            voiceChangerBackgroundDrawable = factory.create(this, colorProvider);
+            voiceChangerBackgroundDrawable.setRadius(dp(18));
+            voiceChangerBackgroundDrawable.setPadding(dp(3));
+
             dictTargetGlass = factory.create(this, colorProvider); // [DICTATION]
             dictTargetGlass.setRadius(dp(18)); // = lock pill
             dictTargetGlass.setShadowAlpha(0f); // its shadow is drawn unrotated by drawDictationTarget
@@ -2662,7 +2722,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         // [DICTATION] the hold pills' backdrop: pure blur (a colourless provider — the composer island's provider paints
         // a near-opaque fill that hid the blur); the tint + rim + shadow are drawn by drawFloatPill
-        private final BlurredBackgroundDrawable[] floatGlass = new BlurredBackgroundDrawable[3]; // lock, pause, →A
+        private final BlurredBackgroundDrawable[] floatGlass = new BlurredBackgroundDrawable[4]; // lock, pause, →A, voice changer
         private final org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider floatGlassColors = new org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider() {
             @Override public int getShadowColor() { return 0; }
             @Override public int getBackgroundColor() { return 0; }
@@ -2697,6 +2757,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (tabsBackgroundDrawable != null) {
                 tabsBackgroundDrawable.updateColors();
             }
+            if (voiceChangerBackgroundDrawable != null) {
+                voiceChangerBackgroundDrawable.updateColors();
+            }
             if (dictTargetGlass != null) { // [DICTATION]
                 dictTargetGlass.updateColors();
             }
@@ -2722,6 +2785,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             lockBackgroundPaint.setColor(getThemedColor(Theme.key_chat_messagePanelVoiceLockBackground));
             lockPaint.setColor(getThemedColor(useGlassDesign ? Theme.key_glass_defaultIcon : Theme.key_chat_messagePanelVoiceLock));
             lockOutlinePaint.setColor(getThemedColor(useGlassDesign ? Theme.key_glass_defaultIcon : Theme.key_chat_messagePanelVoiceLock));
+            voiceChangerIconColor = getThemedColor(useGlassDesign ? Theme.key_glass_defaultIcon : Theme.key_chat_messagePanelVoiceLock);
+            voiceChangerIconDrawnColor = voiceChangerIconColor;
+            voiceChangerDrawable.setColorFilter(new PorterDuffColorFilter(voiceChangerIconColor, PorterDuff.Mode.SRC_IN));
+            voiceChangerOnPaint.setColor(getThemedColor(Theme.key_chat_messagePanelVoiceBackground));
 
             final int lockIconColor = getThemedColor(useGlassDesign ? Theme.key_glass_defaultIcon : Theme.key_chat_messagePanelVoiceLock);
             if (!lockIconColorApplied || lockIconColor != lastLockIconColor) {
@@ -2810,6 +2877,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (onceVisible && (recordCircle != null && snapAnimationProgress > .1f)) {
                     oncePressed = onceRect.contains(x, y);
                 }
+                if (voiceChangerVisible && recordCircle != null && snapAnimationProgress > .1f) {
+                    voiceChangerPressed = voiceChangerRect.contains(x, y);
+                }
             } else if (event.getAction() == MotionEvent.ACTION_UP) {
                 AndroidUtilities.rectTmp.set(pauseRect);
                 AndroidUtilities.rectTmp.inset(-dp(10), -dp(10));
@@ -2885,12 +2955,73 @@ public class ChatActivityEnterView extends FrameLayout implements
                     invalidate();
                     pausePressed = oncePressed = false;
                     return true;
+                } else if (voiceChangerPressed && voiceChangerRect.contains(x, y)) {
+                    pausePressed = oncePressed = voiceChangerPressed = false;
+                    openVoiceChanger();
+                    return true;
                 }
-                pausePressed = oncePressed = false;
+                pausePressed = oncePressed = voiceChangerPressed = false;
             } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
-                pausePressed = oncePressed = false;
+                pausePressed = oncePressed = voiceChangerPressed = false;
             }
-            return pausePressed || oncePressed;
+            return pausePressed || oncePressed || voiceChangerPressed;
+        }
+
+        /**
+         * Nagram voice changer (from Novagram): as in Graph, a voice recording pauses (exactly like the pause button)
+         * while the effects are open, and goes on by itself once they close, an effect picked or not; a recording that
+         * was already paused stays paused. The chosen effect applies from the resume: a new effect is made for each
+         * segment. A round video keeps recording, and its audio follows the new pick from the next moment.
+         */
+        private void openVoiceChanger() {
+            final boolean video = isInVideoMode();
+            final boolean pausedHere = !video && !MediaController.getInstance().isRecordingPaused();
+            if (pausedHere) {
+                toggleVoiceRecordingPause();
+            }
+            if (pauseHint != null && pauseHint.shown()) {
+                hideHintView();
+            }
+            if (!video && audioTimelineView != null) {
+                audioTimelineView.setPlaying(false);
+            }
+            xyz.nextalone.nagram.voicechanger.VoiceChangerSheet.show(getContext(), resourcesProvider, () -> {
+                // The button shows whether an effect is on now.
+                invalidate();
+                // Resumed only if it was this list that paused it, and as long as the recording is still on screen (the
+                // pause button's own condition). Recorder V2 may still be finishing the pause: tried again shortly.
+                if (pausedHere) {
+                    resumeAfterVoiceChanger(VOICE_CHANGER_RESUME_TRIES);
+                }
+            });
+        }
+
+        /** Recorder V2 may still be finishing the pause; tries every 100 ms, about 5 s in all. */
+        private static final int VOICE_CHANGER_RESUME_TRIES = 50;
+
+        private void resumeAfterVoiceChanger(int triesLeft) {
+            if (!sendButtonVisible) {
+                return;
+            }
+            final MediaController controller = MediaController.getInstance();
+            if (controller.isRecordingPaused()) {
+                toggleVoiceRecordingPause();
+            } else if (controller.isRecordingPausing() && triesLeft > 0) {
+                // A toggle now would be ignored: resume once the paused part is ready.
+                AndroidUtilities.runOnUIThread(() -> resumeAfterVoiceChanger(triesLeft - 1), 100);
+            }
+        }
+
+        /** What the pause button does for a voice message, either way (without its trim step). */
+        private void toggleVoiceRecordingPause() {
+            if (sendButtonVisible) {
+                calledRecordRunnable = true;
+            }
+            MediaController.getInstance().toggleRecordingPause(voiceOnce);
+            delegate.needStartRecordAudio(0);
+            if (slideText != null) {
+                slideText.setEnabled(false);
+            }
         }
 
         @Override
@@ -2913,6 +3044,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (onceVisible && (recordCircle != null && snapAnimationProgress > .1f) && onceRect.contains(x, y)) {
                     return 4;
                 }
+                if (voiceChangerVisible && (recordCircle != null && snapAnimationProgress > .1f) && voiceChangerRect.contains(x, y)) {
+                    return 5;
+                }
                 return HOST_ID;
             }
 
@@ -2923,6 +3057,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 if (onceVisible && (recordCircle != null && snapAnimationProgress > .1f)) {
                     list.add(4);
+                }
+                if (voiceChangerVisible && (recordCircle != null && snapAnimationProgress > .1f)) {
+                    list.add(5);
                 }
             }
 
@@ -2936,6 +3073,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                     rect.set((int) onceRect.left, (int) onceRect.top, (int) onceRect.right, (int) onceRect.bottom);
                     info.setBoundsInParent(rect);
                     info.setText(getString(voiceOnce ? R.string.AccActionOnceDeactivate : R.string.AccActionOnceActivate));
+                } else if (id == 5) {
+                    rect.set((int) voiceChangerRect.left, (int) voiceChangerRect.top, (int) voiceChangerRect.right, (int) voiceChangerRect.bottom);
+                    info.setBoundsInParent(rect);
+                    info.setText(getString(R.string.VoiceChanger) + ", " + xyz.nextalone.nagram.voicechanger.VoiceChanger.currentTitle());
                 }
             }
 

@@ -1221,4 +1221,30 @@
     <string name="GhostChatHeaderIcon">نماد روح در سرصفحهٔ گفتگو</string>
     <string name="GhostChatHeaderIconInfo">یک روح کوچک پیش از نام گفتگو در سرصفحه، وقتی فعالیت شما در آن پنهان است</string>
     <string name="GhostIndicatorsHeader">نشانگرها</string>
+    <!-- voice changer (ported from Novagram) -->
+    <string name="VoiceChanger">تغییر صدا</string>
+    <string name="VoiceChangerOff">خاموش</string>
+    <string name="VoiceChangerSpeed">سرعت ضبط (کلفت یا نازک)</string>
+    <string name="VoiceChangerVeryThick">خیلی کلفت</string>
+    <string name="VoiceChangerThick">کلفت</string>
+    <string name="VoiceChangerThin">نازک</string>
+    <string name="VoiceChangerVeryThin">خیلی نازک</string>
+    <string name="VoiceChangerRobotic">رباتی</string>
+    <string name="VoiceChangerAlien">فضایی</string>
+    <string name="VoiceChangerHoarseness">گرفته</string>
+    <string name="VoiceChangerModulation">مدولاسیون</string>
+    <string name="VoiceChangerChild">کودک</string>
+    <string name="VoiceChangerMouse">موش</string>
+    <string name="VoiceChangerMan">مرد</string>
+    <string name="VoiceChangerWoman">زن</string>
+    <string name="VoiceChangerMonster">هیولا</string>
+    <string name="VoiceChangerEcho">پژواک</string>
+    <string name="VoiceChangerNoise">نویز</string>
+    <string name="VoiceChangerHelium">هلیوم</string>
+    <string name="VoiceChangerHexafluoride">هگزافلوئورید</string>
+    <string name="VoiceChangerCave">غار</string>
+    <string name="VoiceChangerDelay">تأخیر</string>
+    <string name="VoiceChangerVolume">بلندی</string>
+    <string name="VoiceChangerToneHint">به نیم‌پرده: + صدا را زیرتر و − بم‌تر می‌کند.</string>
+    <string name="VoiceChangerSeconds">ثانیه</string>
 </resources>

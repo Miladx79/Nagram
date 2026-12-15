@@ -2702,6 +2702,38 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // voice changer for voice / round video messages (ported from Novagram, Graph Messenger's presets):
+    // the chosen preset id (0 = off, the default) and the settings of Modulation, Echo and Noise
+    val voiceChangerPreset =
+        addConfig(
+            "VoiceChangerPreset",
+            ConfigItem.configTypeInt,
+            0
+        )
+    val voiceChangerTone =
+        addConfig(
+            "VoiceChangerTone",
+            ConfigItem.configTypeInt,
+            5
+        )
+    val voiceChangerEchoDelay =
+        addConfig(
+            "VoiceChangerEchoDelay",
+            ConfigItem.configTypeInt,
+            5
+        )
+    val voiceChangerEchoVolume =
+        addConfig(
+            "VoiceChangerEchoVolume",
+            ConfigItem.configTypeInt,
+            7
+        )
+    val voiceChangerNoiseVolume =
+        addConfig(
+            "VoiceChangerNoiseVolume",
+            ConfigItem.configTypeInt,
+            7
+        )
     // E217 (save-selected-files): download button when selecting files in profile media and search
     val saveSelectedFiles =
         addConfig(

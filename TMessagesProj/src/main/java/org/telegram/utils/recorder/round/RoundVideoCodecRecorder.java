@@ -52,6 +52,9 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
     private MediaCodec videoCodec;
     private MediaCodec audioCodec;
     private AudioRecord audioRecord;
+    // Nagram voice changer: this segment's effect, on the audio thread only (see RoundVideoEffect).
+    private final xyz.nextalone.nagram.voicechanger.RoundVideoEffect voiceEffect =
+            new xyz.nextalone.nagram.voicechanger.RoundVideoEffect(AUDIO_SAMPLE_RATE);
     private Surface videoInputSurface;
     private Thread videoDrainThread;
     private Thread audioThread;
@@ -390,6 +393,22 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
                 int index = audioCodec.dequeueInputBuffer(CODEC_TIMEOUT_US);
                 if (index < 0) continue;
                 if (stopping) {
+                    // Nagram voice changer: what the effect still holds goes in before the end of the stream (the
+                    // writer drops whatever lands after the video's end).
+                    if (audioBasePtsUs != Long.MIN_VALUE) {
+                        voiceEffect.finish();
+                        if (voiceEffect.available() > 0) {
+                            ByteBuffer tailBuffer = audioCodec.getInputBuffer(index);
+                            int tailBytes = 0;
+                            if (tailBuffer != null) {
+                                tailBuffer.clear();
+                                tailBytes = voiceEffect.pull(tailBuffer, Math.min(tailBuffer.capacity(), AUDIO_BYTES_PER_INPUT * 2));
+                            }
+                            audioCodec.queueInputBuffer(index, 0, tailBytes, audioBasePtsUs + framesToDurationUs(submittedFrames), 0);
+                            submittedFrames += tailBytes / AUDIO_BYTES_PER_FRAME;
+                            continue;
+                        }
+                    }
                     long ptsUs = audioBasePtsUs == Long.MIN_VALUE ? 0 : audioBasePtsUs + framesToDurationUs(submittedFrames);
                     audioCodec.queueInputBuffer(index, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
                     inputEnded = true;
@@ -428,6 +447,17 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
                             + ", timestampSource="
                             + (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
                             ? "AudioTimestamp" : "read completion"));
+                }
+                if (voiceEffect.isActive()) {
+                    // Nagram voice changer: the chunk goes through the effect, and the encoder gets what the effect
+                    // has given so far (nothing while it fills up), dated from the first microphone sample on.
+                    voiceEffect.push(buffer, framesRead * AUDIO_BYTES_PER_FRAME);
+                    buffer.clear();
+                    framesRead = voiceEffect.pull(buffer, Math.min(buffer.capacity(), AUDIO_BYTES_PER_INPUT * 2)) / AUDIO_BYTES_PER_FRAME;
+                    if (framesRead == 0) {
+                        audioCodec.queueInputBuffer(index, 0, 0, audioBasePtsUs + framesToDurationUs(submittedFrames), 0);
+                        continue;
+                    }
                 }
                 long ptsUs = audioBasePtsUs + framesToDurationUs(submittedFrames);
                 audioCodec.queueInputBuffer(index, 0, framesRead * AUDIO_BYTES_PER_FRAME, ptsUs, 0);
