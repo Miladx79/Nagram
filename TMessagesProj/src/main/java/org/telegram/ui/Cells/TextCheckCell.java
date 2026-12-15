@@ -67,6 +67,7 @@ public class TextCheckCell extends FrameLayout {
     private ObjectAnimator animator;
     private boolean drawCheckRipple;
     private int padding;
+    private int defaultPadding = 21; // constructor padding, restored by removeIcon()
     private Theme.ResourcesProvider resourcesProvider;
     ImageView imageView;
     private boolean isRTL;
@@ -105,6 +106,7 @@ public class TextCheckCell extends FrameLayout {
         this.resourcesProvider = resourcesProvider;
 
         this.padding = padding;
+        this.defaultPadding = padding;
 
         textView = new TextView(context);
         ThemeBind.textColor(textView, dialog ? Theme.key_dialogTextBlack : Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
@@ -553,8 +555,8 @@ public class TextCheckCell extends FrameLayout {
             return;
         }
         imageView.setVisibility(GONE);
-        padding = AndroidUtilities.dp(20); // divider start, as drawn for cells without an icon
-        final int margin = AndroidUtilities.dp(21);
+        padding = defaultPadding; // same units as the constructor stores (divider start)
+        final int margin = AndroidUtilities.dp(defaultPadding);
         MarginLayoutParams textParams = (MarginLayoutParams) textView.getLayoutParams();
         if (LocaleController.isRTL) {
             textParams.rightMargin = margin;
