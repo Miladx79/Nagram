@@ -12608,7 +12608,12 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     /** Text in the field while the slow mode timer runs: schedule it for the end of the timer. */
     private boolean naAutoSendTextAfterSlowMode(View anchor) {
-        if (messageEditText == null || TextUtils.isEmpty(AndroidUtilities.getTrimmedString(messageEditText.getTextToUse())) || richDraftActive) {
+        if (messageEditText == null || richDraftActive) {
+            return false;
+        }
+        final CharSequence text = AndroidUtilities.getTrimmedString(messageEditText.getTextToUse());
+        // empty, or too long for one message (slow mode allows a single one): the stock hint / alert
+        if (TextUtils.isEmpty(text) || text.length() > accountInstance.getMessagesController().getMaxMessageLength()) {
             return false;
         }
         final int date = naSlowModeScheduleDate();
