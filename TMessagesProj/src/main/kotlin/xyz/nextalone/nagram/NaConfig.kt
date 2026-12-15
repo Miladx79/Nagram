@@ -515,6 +515,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val autoTranslatePolls =
+        addConfig(
+            "AutoTranslatePolls",
+            ConfigItem.configTypeBool,
+            true
+        )
     val typeMessageHintUseGroupName =
         addConfig(
             "TypeMessageHintUseGroupName",
