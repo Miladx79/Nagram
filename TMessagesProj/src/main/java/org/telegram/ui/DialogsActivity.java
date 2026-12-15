@@ -4662,13 +4662,21 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     // An avatar with stories or a community avatar never gets here: DialogCell.storyParams takes those taps first.
                     long dialogId = dialogCell.getDialogId();
                     if (NaConfig.INSTANCE.getDialogAvatarOpensProfile().Bool() && !onlySelect && dialogId != 0 && !DialogObject.isEncryptedDialog(dialogId) && !DialogObject.isFolderDialogId(dialogId) && AndroidUtilities.rectTmp.contains(x, y)) {
-                        Bundle args = new Bundle();
-                        if (dialogId < 0) {
-                            args.putLong("chat_id", -dialogId);
+                        // r5: route like the chat's header (ChatAvatarContainer.openProfile): a bot with a profile page
+                        // opens that page, a channel's direct messages open the channel's profile
+                        if (dialogId > 0) {
+                            final TLRPC.User user = getMessagesController().getUser(dialogId);
+                            presentFragment(UserObject.isBotForum(user) ? ProfileActivity.of(dialogId) : BotProfileWidgetActivity.profileOf(currentAccount, dialogId));
                         } else {
-                            args.putLong("user_id", dialogId);
+                            TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+                            long chatId = -dialogId;
+                            if (chat != null && chat.monoforum && chat.linked_monoforum_id != 0) {
+                                chatId = chat.linked_monoforum_id;
+                            }
+                            Bundle args = new Bundle();
+                            args.putLong("chat_id", chatId);
+                            presentFragment(new ProfileActivity(args));
                         }
-                        presentFragment(new ProfileActivity(args));
                         return;
                     }
                 }
