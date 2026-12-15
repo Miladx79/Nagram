@@ -73,6 +73,8 @@ import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.ReportBottomSheet;
 import org.telegram.ui.SearchAdsInfoBottomSheet;
 
+import tw.nekomimi.nekogram.menu.forward.ForwardItem;
+import tw.nekomimi.nekogram.menu.forward.ForwardMenu;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -986,54 +988,88 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
             MessageObject messageObject = selectedFiles.values().iterator().next();
             goToMessage(messageObject);
         } else if (id == forwardItemId) {
-            Bundle args = new Bundle();
-            args.putBoolean("onlySelect", true);
-            args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
-            DialogsActivity fragment = new DialogsActivity(args);
-            fragment.setDelegate((fragment1, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
-                ArrayList<MessageObject> fmessages = new ArrayList<>();
-                Iterator<FilteredSearchView.MessageHashId> idIterator = selectedFiles.keySet().iterator();
-                while (idIterator.hasNext()) {
-                    FilteredSearchView.MessageHashId hashId = idIterator.next();
-                    fmessages.add(selectedFiles.get(hashId));
-                }
-                selectedFiles.clear();
-
-                showActionMode(false);
-
-                if (dids.size() > 1 || dids.get(0).dialogId == AccountInstance.getInstance(currentAccount).getUserConfig().getClientUserId() || message != null) {
-                    for (int a = 0; a < dids.size(); a++) {
-                        long did = dids.get(a).dialogId;
-                        if (message != null) {
-                            AccountInstance.getInstance(currentAccount).getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, true, 0, 0, null, false));
-                        }
-                        AccountInstance.getInstance(currentAccount).getSendMessagesHelper().sendMessage(fmessages, did, false,false, true, 0, 0);
+            if (ForwardMenu.isEnabled() && forwardItem != null && parent != null) {
+                // the Forward menu of the message menu (message menu submenus on), plus a plain Forward
+                final long selfId = AccountInstance.getInstance(currentAccount).getUserConfig().getClientUserId();
+                ForwardMenu.show(ItemOptions.makeOptions(parent, forwardItem), ForwardItem.hasCaption(selectedFiles.values()), true, itemId -> {
+                    if (selectedFiles.isEmpty()) {
+                        return;
                     }
-                    fragment1.finishFragment();
-                } else {
-                    long did = dids.get(0).dialogId;
-                    Bundle args1 = new Bundle();
-                    args1.putBoolean("scrollToTopOnResume", true);
-                    if (DialogObject.isEncryptedDialog(did)) {
-                        args1.putInt("enc_id", DialogObject.getEncryptedChatId(did));
+                    if (itemId == ForwardItem.ID_SAVE_MESSAGE) {
+                        ArrayList<MessageObject> fmessages = takeSelectedForForward();
+                        AccountInstance.getInstance(currentAccount).getSendMessagesHelper().sendMessage(fmessages, selfId, false, false, true, 0, 0);
+                        BulletinFactory.of(parent).createSimpleBulletin(R.raw.saved_messages, AndroidUtilities.replaceTags(getString(fmessages.size() <= 1 ? R.string.FwdMessageToSavedMessages : R.string.FwdMessagesToSavedMessages))).show();
                     } else {
-                        if (DialogObject.isUserDialog(did)) {
-                            args1.putLong("user_id", did);
-                        } else {
-                            args1.putLong("chat_id", -did);
-                        }
-                        if (!AccountInstance.getInstance(currentAccount).getMessagesController().checkCanOpenChat(args1, fragment1)) {
-                            return true;
-                        }
+                        forwardSelected(itemId == ForwardItem.ID_FORWARD_NOQUOTE, itemId == ForwardItem.ID_FORWARD_NOCAPTION);
                     }
-                    ChatActivity chatActivity = new ChatActivity(args1);
-                    fragment1.presentFragment(chatActivity, true);
-                    chatActivity.showFieldPanelForForward(true, fmessages);
-                }
-                return true;
-            });
-            parent.presentFragment(fragment);
+                });
+                return;
+            }
+            forwardSelected(false, false);
         }
+    }
+
+    /** The selected messages, taken out of the selection (which closes). */
+    private ArrayList<MessageObject> takeSelectedForForward() {
+        ArrayList<MessageObject> fmessages = new ArrayList<>();
+        Iterator<FilteredSearchView.MessageHashId> idIterator = selectedFiles.keySet().iterator();
+        while (idIterator.hasNext()) {
+            FilteredSearchView.MessageHashId hashId = idIterator.next();
+            fmessages.add(selectedFiles.get(hashId));
+        }
+        selectedFiles.clear();
+
+        showActionMode(false);
+        return fmessages;
+    }
+
+    /** Forward of the selected messages: stock flow, without the senders' names (noQuote) or captions (noCaption) when asked. */
+    private void forwardSelected(boolean noQuote, boolean noCaption) {
+        Bundle args = new Bundle();
+        args.putBoolean("onlySelect", true);
+        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+        DialogsActivity fragment = new DialogsActivity(args);
+        fragment.setDelegate((fragment1, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+            ArrayList<MessageObject> fmessages = takeSelectedForForward();
+
+            if (dids.size() > 1 || dids.get(0).dialogId == AccountInstance.getInstance(currentAccount).getUserConfig().getClientUserId() || message != null) {
+                for (int a = 0; a < dids.size(); a++) {
+                    long did = dids.get(a).dialogId;
+                    if (message != null) {
+                        AccountInstance.getInstance(currentAccount).getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, true, 0, 0, null, false));
+                    }
+                    AccountInstance.getInstance(currentAccount).getSendMessagesHelper().sendMessage(fmessages, did, noQuote, noCaption, true, 0, 0);
+                }
+                fragment1.finishFragment();
+            } else {
+                long did = dids.get(0).dialogId;
+                Bundle args1 = new Bundle();
+                if (noQuote) {
+                    args1.putBoolean("forward_noquote", true);
+                }
+                if (noCaption) {
+                    args1.putBoolean("forward_nocaption", true);
+                }
+                args1.putBoolean("scrollToTopOnResume", true);
+                if (DialogObject.isEncryptedDialog(did)) {
+                    args1.putInt("enc_id", DialogObject.getEncryptedChatId(did));
+                } else {
+                    if (DialogObject.isUserDialog(did)) {
+                        args1.putLong("user_id", did);
+                    } else {
+                        args1.putLong("chat_id", -did);
+                    }
+                    if (!AccountInstance.getInstance(currentAccount).getMessagesController().checkCanOpenChat(args1, fragment1)) {
+                        return true;
+                    }
+                }
+                ChatActivity chatActivity = new ChatActivity(args1);
+                fragment1.presentFragment(chatActivity, true);
+                chatActivity.showFieldPanelForForward(true, fmessages);
+            }
+            return true;
+        });
+        parent.presentFragment(fragment);
     }
 
     @Override
