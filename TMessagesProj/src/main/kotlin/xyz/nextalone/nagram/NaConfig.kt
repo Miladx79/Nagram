@@ -3117,6 +3117,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // Plus Messenger 11.9.0.1 / Momogram: tapping send while the slow mode timer runs schedules the message for the end of the timer
+    val autoSendAfterSlowMode =
+        addConfig(
+            "AutoSendAfterSlowMode",
+            ConfigItem.configTypeBool,
+            true
+        )
     // entinyGram message bookmarks: master switch (entinyGram default off) and the message menu item
     val bookmarksEnabled =
         addConfig(

@@ -223,6 +223,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     // Interactions
     private final AbstractConfigCell headerInteractions = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("InteractionSettings")));
     private final AbstractConfigCell hideKeyboardOnChatScrollRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideKeyboardOnChatScroll));
+    private final AbstractConfigCell autoSendAfterSlowModeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoSendAfterSlowMode(), LocaleController.getString(R.string.AutoSendAfterSlowModeDesc)));
     private final AbstractConfigCell shorterSwipeGesturesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShorterSwipeGestures(), LocaleController.getString(R.string.ShorterSwipeGesturesDesc)));
     private final AbstractConfigCell rearVideoMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.rearVideoMessages));
     private final AbstractConfigCell cameraMirrorFrontAttachRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCameraMirrorFrontAttach(), LocaleController.getString(R.string.CameraMirrorFrontAttachDesc)));

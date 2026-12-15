@@ -8577,6 +8577,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 MessagesController.DialogFilter dialogFilter = getMessagesController().selectedDialogFilter[dialogsType == DIALOGS_TYPE_FOLDER1 ? 0 : 1];
                 filterId = dialogFilter == null ? 0 : dialogFilter.id;
             }
+            // Nagram Hashtags+: a hashtag pinned to the chat list opens its feed
+            final String naPinnedHashtag = dialogsAdapter.getPinnedHashtag(position);
+            if (naPinnedHashtag != null) {
+                if (!actionBar.isActionModeShowed(null)) {
+                    presentFragment(new org.telegram.ui.Components.HashtagActivity(naPinnedHashtag, getResourceProvider()));
+                }
+                return;
+            }
             Object object = dialogsAdapter.getItem(position);
             if (delegate != null && dialogsAdapter.isAllowForwardAsStories() && adapter.getItemViewType(position) == DialogsAdapter.VIEW_TYPE_FORWARD_TO_STORIES_CELL) {
                 delegate.didSelectStories(this);
@@ -8985,6 +8993,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         updateVisibleRows(MessagesController.UPDATE_MASK_SELECT_DIALOG);
     }
 
+    // Nagram Hashtags+: options of a hashtag pinned to the chat list
+    private boolean onPinnedHashtagLongClick(View view, String hashtag) {
+        if (getParentActivity() == null || actionBar.isActionModeShowed(null)) {
+            return false;
+        }
+        ItemOptions.makeOptions(this, view)
+                .add(R.drawable.menu_hashtag, getString(R.string.HashtagsPlusOpen), () -> presentFragment(new org.telegram.ui.Components.HashtagActivity(hashtag, getResourceProvider())))
+                .add(R.drawable.msg_unpin, getString(R.string.HashtagsPlusUnpin), () -> xyz.nextalone.nagram.helper.HashtagsPlusHelper.setPinned(currentAccount, hashtag, false))
+                .add(R.drawable.msg_list, getString(R.string.HashtagsPlus), () -> presentFragment(new xyz.nextalone.nagram.ui.HashtagsPlusActivity()))
+                .show();
+        return true;
+    }
+
     private boolean onItemLongClick(RecyclerListView listView, View view, int position, float x, float y, int dialogsType, RecyclerListView.Adapter adapter) {
         if (getParentActivity() == null || view instanceof DialogsHintCell) {
             return false;
@@ -9060,6 +9081,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return false;
         } else {
             DialogsAdapter dialogsAdapter = (DialogsAdapter) adapter;
+
+            final String naPinnedHashtag = dialogsAdapter.getPinnedHashtag(position);
+            if (naPinnedHashtag != null) {
+                return onPinnedHashtagLongClick(view, naPinnedHashtag);
+            }
 
             Object item = dialogsAdapter.getItem(position);
             if (item instanceof TLRPC.Dialog) {
@@ -12214,7 +12240,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             RecyclerListView listView = p.listView;
             for (int i = 0; i < listView.getChildCount(); i++) {
                 View v = listView.getChildAt(i);
-                if (v != null && listView.getChildAdapterPosition(v) >= p.dialogsAdapter.getDialogsCount() + 1) {
+                if (v != null && listView.getChildAdapterPosition(v) >= p.dialogsAdapter.getDialogsCount() + 1 + p.dialogsAdapter.getNaHashtagRowsCount()) {
                     v.setAlpha(alpha);
                 }
             }
@@ -14544,6 +14570,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         nkMenuVisible.put(DialogsMenuLayout.BOOKMARKS, NaConfig.INSTANCE.getBookmarksEnabled().Bool() && DialogsMenuLayout.isEnabled(DialogsMenuLayout.BOOKMARKS));
         nkMenuAdders.put(DialogsMenuLayout.BOOKMARKS, () -> io.add(R.drawable.msg_fave, getString(R.string.InuBookmarks), () -> {
             if (NaConfig.INSTANCE.getBookmarksEnabled().Bool()) presentFragment(new xyz.nextalone.nagram.ui.BookmarksManagerActivity());
+        }));
+        // Hashtags+: followed hashtags, each opening its public posts feed
+        nkMenuVisible.put(DialogsMenuLayout.HASHTAGS, DialogsMenuLayout.isEnabled(DialogsMenuLayout.HASHTAGS));
+        nkMenuAdders.put(DialogsMenuLayout.HASHTAGS, () -> io.add(R.drawable.menu_hashtag, getString(R.string.HashtagsPlus), () -> {
+            presentFragment(new xyz.nextalone.nagram.ui.HashtagsPlusActivity());
         }));
         nkMenuVisible.put(DialogsMenuLayout.NEW_GROUP, DialogsMenuLayout.isEnabled(DialogsMenuLayout.NEW_GROUP));
         nkMenuAdders.put(DialogsMenuLayout.NEW_GROUP, () -> io.add(R.drawable.msg_groups, getString(R.string.NewGroup), () -> {

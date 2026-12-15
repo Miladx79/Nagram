@@ -1250,4 +1250,28 @@
     <string name="VoiceChangerVolume">بلندی صدا</string>
     <string name="VoiceChangerToneHint">برحسب نیم‌پرده؛ مثبت صدا را زیرتر و منفی آن را بم‌تر می‌کند.</string>
     <string name="VoiceChangerSeconds">ثانیه</string>
+    <!-- Hashtags+ -->
+    <string name="HashtagsPlus">هشتگ‌ها+</string>
+    <string name="HashtagsPlusInfo">هشتگ‌ها را دنبال کنید و فهرستی از پست‌ها و استوری‌های عمومی دارای آن‌ها را ببینید.</string>
+    <string name="HashtagsPlusAdd">افزودن هشتگ</string>
+    <string name="HashtagsPlusAddMessage">هشتگی را که می‌خواهید دنبال کنید بنویسید. برای دنبال کردن آن فقط در یک کانال، ‎@نام‌کاربری را هم اضافه کنید.</string>
+    <string name="HashtagsPlusAddHint">#هشتگ</string>
+    <string name="HashtagsPlusAlready">این هشتگ را از قبل دنبال می‌کنید.</string>
+    <string name="HashtagsPlusPinnedValue">سنجاق‌شده</string>
+    <string name="HashtagsPlusEmpty">هنوز هیچ هشتگی را دنبال نمی‌کنید. از همین‌جا یکی اضافه کنید، یا در صفحهٔ هر هشتگ روی ستارهٔ بالای صفحه بزنید.</string>
+    <string name="HashtagsPlusFooter">برای دیدن پست‌های یک هشتگ روی آن بزنید. برای گزینه‌های بیشتر، مثل سنجاق کردن در فهرست گفتگوها، آن را نگه دارید.</string>
+    <string name="HashtagsPlusOpen">نمایش پست‌ها</string>
+    <string name="HashtagsPlusPin">سنجاق در فهرست گفتگوها</string>
+    <string name="HashtagsPlusUnpin">برداشتن از فهرست گفتگوها</string>
+    <string name="HashtagsPlusFollow">دنبال کردن هشتگ</string>
+    <string name="HashtagsPlusUnfollow">لغو دنبال کردن</string>
+    <string name="HashtagsPlusFollowed">اکنون %s را دنبال می‌کنید. آن را در هشتگ‌ها+ پیدا می‌کنید.</string>
+    <string name="HashtagsPlusUnfollowed">دیگر %s را دنبال نمی‌کنید.</string>
+    <string name="HashtagsPlusPinned">در فهرست گفتگوها سنجاق شد.</string>
+    <string name="HashtagsPlusUnpinned">از فهرست گفتگوها برداشته شد.</string>
+    <string name="HashtagsPlusRowSubtitle">پست‌ها و استوری‌های عمومی</string>
+    <!-- Auto-send when slow mode ends -->
+    <string name="AutoSendAfterSlowMode">ارسال خودکار پس از حالت آهسته</string>
+    <string name="AutoSendAfterSlowModeDesc">در گروه‌هایی که حالت آهسته دارند، اگر پیش از پایان زمان‌سنج روی ارسال بزنید، پیام برای لحظهٔ پایان آن زمان‌بندی می‌شود (متن، استیکر و گیف).</string>
+    <string name="AutoSendAfterSlowModeHint">زمان‌بندی شد. پیام با پایان حالت آهسته، **%1$s** دیگر فرستاده می‌شود.</string>
 </resources>
