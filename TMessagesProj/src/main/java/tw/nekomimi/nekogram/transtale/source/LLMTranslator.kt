@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import tw.nekomimi.nekogram.config.ConfigItem
 import tw.nekomimi.nekogram.llm.LlmErrors
+import tw.nekomimi.nekogram.llm.LlmKeyFailover
 import tw.nekomimi.nekogram.llm.LlmKeyStore
 import tw.nekomimi.nekogram.llm.LlmModelCache
 import tw.nekomimi.nekogram.llm.LlmProviders
@@ -78,9 +79,6 @@ object LLMTranslator : Translator {
     /** HTTP failure of a provider call: status code and raw body (mapped to text by LlmErrors). */
     class LlmHttpException(val code: Int, val body: String) : Exception("HTTP $code: $body")
 
-    /** Keys to try, active first, then the others in the user's order. */
-    private fun rotationKeys(provider: Int): List<String> = LlmKeyStore.getRotation(provider, null)
-
     private fun mappedError(code: Int, raw: String, model: String?): Exception =
         Exception(LlmErrors.describe(code, raw, model).shortText())
 
@@ -120,17 +118,18 @@ object LLMTranslator : Translator {
             legacySystemPrompt.isNotBlank()
         )
 
-        val keys = rotationKeys(provider)
+        // Active key first, then the provider's other keys in the user's order (only the active
+        // key when "Switch key when quota runs out" is off).
+        val keys = LlmKeyFailover.forProvider(provider, null)
         if (keys.isEmpty()) throw mappedError(0, "API key is empty", model)
 
         // Rate limited keys hand over to the next key at once; only server errors and dropped
         // connections are retried after a short wait. Other 4xx answers fail fast: retrying a
         // wrong model or key only made the user wait several seconds for the same error.
-        var keyIndex = 0
         var serverRetries = 0
         var rateWaits = 0
         while (true) {
-            val apiKey = keys[keyIndex]
+            val apiKey = keys.currentKey()
             try {
                 return when (apiFormat) {
                     API_FORMAT_OPENAI_RESPONSE -> doOpenAIResponseTranslate(baseUrl, apiKey, model, systemPrompt, userPrompt, temperature)
@@ -140,20 +139,19 @@ object LLMTranslator : Translator {
                 }
             } catch (e: LlmHttpException) {
                 when {
-                    e.code == 429 -> {
-                        if (keyIndex + 1 < keys.size) {
-                            keyIndex++
+                    LlmKeyFailover.isQuotaExhausted(e.code, e.body) -> {
+                        if (keys.switchToNext() != null) {
                             continue
                         }
-                        if (rateWaits < 1) {
+                        if (e.code == 429 && rateWaits < 1) {
                             rateWaits++
-                            keyIndex = 0
+                            keys.restart()
                             delay(calculateBackoff(0))
                             continue
                         }
                     }
-                    (e.code == 401 || e.code == 403) && keyIndex + 1 < keys.size -> {
-                        keyIndex++
+                    (e.code == 401 || e.code == 403) && keys.hasNext() -> {
+                        keys.skipToNext()
                         continue
                     }
                     e.code >= 500 || e.code == 408 -> {

@@ -1444,6 +1444,9 @@
     <string name="LlmKeysNone">تنظیم نشده</string>
     <string name="LlmKeysActiveOf">%1$s (+%2$d)</string>
     <string name="LlmKeysManage">مدیریت کلیدها</string>
+    <string name="LLMKeyFailover">تعویض کلید هنگام تمام شدن سهمیه</string>
+    <string name="LLMKeyFailoverNotice">وقتی سهمیه یا محدودیت یک کلید تمام شود، همان درخواست با کلید بعدی همان ارائه‌دهنده دوباره فرستاده می‌شود (مترجم، چت هوش مصنوعی، رونویسی صدا).</string>
+    <string name="LLMKeySwitched">سهمیه‌ی %1$s تمام شد؛ به %2$s تغییر کرد</string>
     <string name="LLMThinkingLevel">تفکر</string>
     <string name="LLMThinkingOff">خاموش (سریع‌ترین)</string>
     <string name="LLMThinkingLow">کم</string>

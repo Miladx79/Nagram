@@ -79,6 +79,7 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell llmApiKeysRow = cellGroup.appendCell(new ConfigCellCustom("LlmKeysRow", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell llmModelRow = cellGroup.appendCell(new ConfigCellCustom("LLMModel", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell llmFetchModelsRow = cellGroup.appendCell(new ConfigCellCustom("LLMFetchModels", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell llmKeyFailoverRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getLlmKeyFailover(), LocaleController.getString(R.string.LLMKeyFailoverNotice)));
     private final AbstractConfigCell dividerCredential = cellGroup.appendCell(new ConfigCellDivider());
 
     // --- Advanced section ---

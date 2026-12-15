@@ -269,15 +269,30 @@ public final class LlmKeyStore {
         }
     }
 
+    /** Same order as {@link #getRotation}, as entries (with their labels). */
+    public static List<Entry> getRotationEntries(int provider, String startId) {
+        synchronized (sync) {
+            ArrayList<Entry> out = new ArrayList<>();
+            for (Entry e : rotationEntriesLocked(provider, startId)) out.add(e.copy());
+            return out;
+        }
+    }
+
     private static List<String> rotationLocked(int provider, String startId) {
-        ProviderKeys pk = get(provider);
         ArrayList<String> out = new ArrayList<>();
+        for (Entry e : rotationEntriesLocked(provider, startId)) out.add(e.key);
+        return out;
+    }
+
+    private static List<Entry> rotationEntriesLocked(int provider, String startId) {
+        ProviderKeys pk = get(provider);
+        ArrayList<Entry> out = new ArrayList<>();
         if (pk.keys.isEmpty()) return out;
         int start = indexOfId(pk, startId != null ? startId : pk.activeId);
         if (start < 0) start = 0;
-        out.add(pk.keys.get(start).key);
+        out.add(pk.keys.get(start));
         for (int i = 0; i < pk.keys.size(); i++) {
-            if (i != start) out.add(pk.keys.get(i).key);
+            if (i != start) out.add(pk.keys.get(i));
         }
         return out;
     }

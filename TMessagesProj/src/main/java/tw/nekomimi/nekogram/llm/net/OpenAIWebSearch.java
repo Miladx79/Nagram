@@ -18,6 +18,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import okio.BufferedSource;
+import tw.nekomimi.nekogram.llm.LlmKeyFailover;
 
 /**
  * Runs an OpenAI-compatible chat completion loop with an optional {@code web_search} function tool.
@@ -56,7 +57,11 @@ public final class OpenAIWebSearch {
         }
     }
 
-    public static void execute(OkHttpClient client, String baseUrl, String apiKey, String json,
+    /**
+     * {@code keys} supplies the API key; a round refused for quota (429 / RESOURCE_EXHAUSTED) is
+     * sent again with the provider's next key, searches already done are kept.
+     */
+    public static void execute(OkHttpClient client, String baseUrl, LlmKeyFailover keys, String json,
                                boolean stream, Predicate<Call> register, Search search,
                                OpenAICompatClient.StreamCallback callback) throws Exception {
         JSONObject request;
@@ -89,7 +94,7 @@ public final class OpenAIWebSearch {
                 } else {
                     request.put("tool_choice", "none");
                 }
-                call = OpenAICompatClient.newChatCompletionsCall(client, baseUrl, apiKey, request.toString());
+                call = OpenAICompatClient.newChatCompletionsCall(client, baseUrl, keys.currentKey(), request.toString());
             } catch (Exception e) {
                 FileLog.e("OpenAIWebSearch call creation failed", e);
                 call = null;
@@ -110,12 +115,15 @@ public final class OpenAIWebSearch {
                 if (!response.isSuccessful()) {
                     int code = response.code();
                     FileLog.e("OpenAIWebSearch HTTP " + code);
-                    if (executedSearches == 0 && (code == 400 || code == 404 || code == 422 || code == 501)) {
-                        throw new ToolsUnsupportedException(code);
-                    }
                     ResponseBody errorBody = response.body();
                     String errorText = errorBody != null ? errorBody.string() : "";
                     if (errorText.length() > 4096) errorText = errorText.substring(0, 4096);
+                    if (keys.switchOnQuota(code, errorText) != null) {
+                        continue; // same round again with the next key
+                    }
+                    if (executedSearches == 0 && (code == 400 || code == 404 || code == 422 || code == 501)) {
+                        throw new ToolsUnsupportedException(code);
+                    }
                     callback.onError(code, "HTTP " + code + " : " + errorText);
                     return;
                 }
@@ -212,16 +220,11 @@ public final class OpenAIWebSearch {
                 // this the final turn (one search round, up to MAX_SEARCHES parallel queries).
                 request.put("tool_choice", "none");
                 request.put("stream", true);
-                Call finalCall = OpenAICompatClient.newChatCompletionsCall(client, baseUrl, apiKey, request.toString());
-                if (finalCall == null) {
-                    callback.onError(0, "Failed to create web-search request");
-                    return;
-                }
-                if (!register.test(finalCall)) {
-                    finalCall.cancel();
-                    return;
-                }
-                OpenAICompatClient.streamChatCompletions(finalCall, STREAM_CHUNK_CHARS, callback);
+                String finalJson = request.toString();
+                keys.stream(key -> OpenAICompatClient.newChatCompletionsCall(client, baseUrl, key, finalJson),
+                        register,
+                        (finalCall, cb) -> OpenAICompatClient.streamChatCompletions(finalCall, STREAM_CHUNK_CHARS, cb),
+                        callback);
                 return;
             }
         }

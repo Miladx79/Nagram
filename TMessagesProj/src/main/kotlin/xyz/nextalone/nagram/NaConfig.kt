@@ -1494,6 +1494,14 @@ object NaConfig {
             ConfigItem.configTypeString,
             ""
         )
+    // Retry a request with the provider's next key when the current one runs out of quota
+    // (translator, AI Chat, Gemini transcription)
+    val llmKeyFailover =
+        addConfig(
+            "LLMKeyFailover",
+            ConfigItem.configTypeBool,
+            true
+        )
     // Reasoning ("thinking") of Gemini 3.x and other reasoning models: 0 off/minimal, 1 low, 2 provider default
     val llmThinkingLevel =
         addConfig(
