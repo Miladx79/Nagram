@@ -2379,6 +2379,35 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     private boolean isForwardTextEditMode;
     private CharSequence savedForwardComment;
     private MessageObject forwardTextEditableMessage;
+    // the edit field's starting text with the message's formatting; what the user changed is measured against it
+    private CharSequence forwardTextPrefill;
+
+    /** Whether the user changed the words of the forwarded text (the copy notice). */
+    private boolean isForwardTextChanged() {
+        if (forwardTextEditableMessage == null || commentTextView == null) {
+            return false;
+        }
+        final String current = commentTextView.getText().toString();
+        if (forwardTextPrefill == null) {
+            return ForwardTextEdit.hasForwardTextChanged(current, forwardTextEditableMessage);
+        }
+        return !TextUtils.equals(forwardTextPrefill.toString(), current);
+    }
+
+    /** Whether the user changed the text or only its formatting; an untouched text is still sent as a real forward. */
+    private boolean isForwardTextEdited() {
+        if (isForwardTextChanged()) {
+            return true;
+        }
+        if (forwardTextPrefill == null || commentTextView == null) {
+            return false;
+        }
+        // copies: getEntities may rewrite the text it is given (markdown)
+        final MediaDataController mediaDataController = MediaDataController.getInstance(currentAccount);
+        final ArrayList<TLRPC.MessageEntity> now = mediaDataController.getEntities(new CharSequence[] { new SpannableStringBuilder(commentTextView.getText()) }, true);
+        final ArrayList<TLRPC.MessageEntity> before = mediaDataController.getEntities(new CharSequence[] { new SpannableStringBuilder(forwardTextPrefill) }, true);
+        return !ForwardTextEdit.sameEntities(now, before);
+    }
 
     private boolean isForwardNotifyEffective() {
         if (com.radolyn.ayugram.AyuGhostConfig.isSendWithoutSound(currentAccount)) {
@@ -2608,8 +2637,10 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         isForwardTextEditMode = true;
         savedForwardComment = commentTextView.getText();
         commentTextView.setHint(LocaleController.getString(R.string.ForwardTextPlaceholder));
-        CharSequence text = ForwardTextEdit.getForwardText(forwardTextEditableMessage);
-        commentTextView.setText(text != null ? text : "");
+        // with the message's formatting as editable spans, like Telegram's message editor
+        CharSequence text = ForwardTextEdit.getForwardTextForEditing(forwardTextEditableMessage, commentTextView.getEditText().getPaint().getFontMetricsInt());
+        forwardTextPrefill = text != null ? text : "";
+        commentTextView.setText(forwardTextPrefill);
         forwardTextEditButton.setContentDescription(LocaleController.getString(R.string.Cancel));
         swapForwardTextEditIcon(R.drawable.baseline_close_24);
         if (toggleForwardCommentPositionButton != null) {
@@ -2627,6 +2658,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             return;
         }
         isForwardTextEditMode = false;
+        forwardTextPrefill = null;
         commentTextView.setHint(LocaleController.getString(R.string.ShareComment));
         commentTextView.setText(savedForwardComment != null ? savedForwardComment : "");
         forwardTextEditButton.setContentDescription(LocaleController.getString(R.string.AccDescrForwardTextEdit));
@@ -2653,7 +2685,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         boolean textEmpty = isForwardTextEditMode && forwardTextEditableMessage != null && commentTextView != null
                 && ForwardTextEdit.isTextOnlyMessage(forwardTextEditableMessage) && commentTextView.getText().toString().trim().isEmpty();
         boolean textChanged = isForwardTextEditMode && forwardTextEditableMessage != null && commentTextView != null
-                && ForwardTextEdit.hasForwardTextChanged(commentTextView.getText().toString(), forwardTextEditableMessage);
+                && isForwardTextChanged();
         if (textEmpty) {
             forwardTextCopyNotice.setText(LocaleController.getString(R.string.ForwardTextEmptyNotice));
             forwardTextCopyNotice.setVisibility(View.VISIBLE);
@@ -2969,7 +3001,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
         if (isForwardTextEditMode && forwardTextEditableMessage != null && commentTextView != null) {
             String editedText = commentTextView.getText().toString();
-            if (ForwardTextEdit.hasForwardTextChanged(editedText, forwardTextEditableMessage)) {
+            if (isForwardTextEdited()) {
                 if (ForwardTextEdit.isTextOnlyMessage(forwardTextEditableMessage) && editedText.trim().isEmpty()) {
                     updateForwardTextCopyNotice();
                     return;
