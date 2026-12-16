@@ -524,6 +524,7 @@
     <string name="AppIconTelegramOriginal">Original</string>
     <string name="ForwardViaShareSheet">Forward via share sheet</string>
     <string name="ForwardViaShareSheetNotice">Forward and NoQuote forward in the message menu open the quick share sheet</string>
+    <string name="ForwardWithShareSheet">Forward with share sheet</string>
     <string name="ShareAlertFolderTabs">Folder tabs in share sheet</string>
     <string name="ShareAlertFolderTabsNotice">Pick a folder under the search field when forwarding or sharing</string>
     <string name="MainTabsCustomize">Customize Bottom Tabs</string>

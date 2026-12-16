@@ -521,6 +521,7 @@
     <string name="AppIconTelegramOriginal">اصلی</string>
     <string name="ForwardViaShareSheet">هدایت با صفحهٔ اشتراک‌گذاری</string>
     <string name="ForwardViaShareSheetNotice">هدایت و هدایت بدون نقل‌قول در منوی پیام، صفحهٔ سریع اشتراک‌گذاری را باز می‌کنند</string>
+    <string name="ForwardWithShareSheet">فوروارد با برگه‌ی اشتراک</string>
     <string name="ShareAlertFolderTabs">برگه‌های پوشه در صفحهٔ اشتراک‌گذاری</string>
     <string name="ShareAlertFolderTabsNotice">هنگام هدایت یا اشتراک‌گذاری، پوشه را از زیر کادر جستجو انتخاب کنید</string>
     <string name="MainTabsCustomize">شخصی‌سازی برگه‌های پایین</string>

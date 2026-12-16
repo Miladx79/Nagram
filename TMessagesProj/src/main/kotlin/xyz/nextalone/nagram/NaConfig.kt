@@ -1849,6 +1849,14 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // r6: Forward on selected messages (chat top / bottom bar), media viewer, shared media and search results opens the
+    // share sheet instead of the full-screen "Forward to..." chat picker. Off: stock picker.
+    val forwardWithShareSheet =
+        addConfig(
+            "ForwardWithShareSheet",
+            ConfigItem.configTypeBool,
+            true
+        )
     val shareAlertForwardToggles =
         addConfig(
             "ShareAlertForwardToggles",

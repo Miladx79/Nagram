@@ -78,6 +78,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Set;
 
+import tw.nekomimi.nekogram.helpers.ForwardShareSheetHelper;
+
 public class SearchViewPager extends ViewPagerFixed implements FilteredSearchView.UiCallback, NotificationCenter.NotificationCenterDelegate, IBlur3Capture {
 
     protected final ViewPagerAdapter viewPagerAdapter;
@@ -938,6 +940,37 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
         return false;
     }
 
+    /**
+     * r6: Forward of the selected search results opens the share sheet instead of the "Forward to..." screen
+     * (N-Settings > Chat > Forward with share sheet). Returns false to keep the stock forward.
+     */
+    private boolean nkForwardViaShareSheet() {
+        if (!ForwardShareSheetHelper.isEnabled() || parent == null || parent.getParentActivity() == null) {
+            return false;
+        }
+        // the same messages in the same order as the stock forward
+        final ArrayList<MessageObject> fmessages = new ArrayList<>();
+        Iterator<FilteredSearchView.MessageHashId> idIterator = selectedFiles.keySet().iterator();
+        while (idIterator.hasNext()) {
+            MessageObject messageObject = selectedFiles.get(idIterator.next());
+            if (messageObject != null) {
+                fmessages.add(messageObject);
+            }
+        }
+        if (!ForwardShareSheetHelper.canUse(currentAccount, fmessages)) {
+            return false;
+        }
+        parent.showDialog(new ShareAlert(getContext(), null, fmessages, null, null, false, null, null, false, false, false, null, parent.getResourceProvider()) {
+            @Override
+            protected void onSend(androidx.collection.LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+                // leave selection mode as the stock forward does once the chats are picked
+                selectedFiles.clear();
+                showActionMode(false);
+            }
+        });
+        return true;
+    }
+
     public void onActionBarItemClick(int id) {
         if (id == inuSaveItemId) {
             if (parent != null) {
@@ -986,6 +1019,9 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
             MessageObject messageObject = selectedFiles.values().iterator().next();
             goToMessage(messageObject);
         } else if (id == forwardItemId) {
+            if (nkForwardViaShareSheet()) {
+                return;
+            }
             Bundle args = new Bundle();
             args.putBoolean("onlySelect", true);
             args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);

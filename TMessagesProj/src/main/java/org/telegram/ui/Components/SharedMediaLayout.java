@@ -187,6 +187,7 @@ import java.util.Objects;
 
 import kotlin.Unit;
 import tw.nekomimi.nekogram.NekoXConfig;
+import tw.nekomimi.nekogram.helpers.ForwardShareSheetHelper;
 import tw.nekomimi.nekogram.ui.BottomBuilder;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 import tw.nekomimi.nekogram.utils.ProxyUtil;
@@ -3746,6 +3747,67 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return 0;
     }
 
+    /**
+     * r6: Forward of the selected shared media opens the share sheet instead of the "Forward to..." screen
+     * (N-Settings > Chat > Forward with share sheet). Returns false to keep the stock forward.
+     */
+    private boolean nkForwardViaShareSheet() {
+        if (!ForwardShareSheetHelper.isEnabled() || profileActivity == null || profileActivity.getParentActivity() == null) {
+            return false;
+        }
+        // the same messages in the same order as the stock forward
+        final ArrayList<MessageObject> fmessages = new ArrayList<>();
+        for (int a = 1; a >= 0; a--) {
+            ArrayList<Integer> ids = new ArrayList<>();
+            for (int b = 0; b < selectedFiles[a].size(); b++) {
+                ids.add(selectedFiles[a].keyAt(b));
+            }
+            Collections.sort(ids);
+            for (Integer id1 : ids) {
+                if (id1 > 0) {
+                    MessageObject messageObject = selectedFiles[a].get(id1);
+                    if (messageObject != null) {
+                        fmessages.add(messageObject);
+                    }
+                }
+            }
+        }
+        if (!ForwardShareSheetHelper.canUse(profileActivity.getCurrentAccount(), fmessages)) {
+            return false;
+        }
+        profileActivity.showDialog(new ShareAlert(getContext(), null, fmessages, null, null, false, null, null, false, false, false, null, resourcesProvider) {
+            @Override
+            protected void onSend(androidx.collection.LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+                // leave selection mode as the stock forward does once the chats are picked
+                for (int a = 1; a >= 0; a--) {
+                    selectedFiles[a].clear();
+                }
+                cantDeleteMessagesCount = 0;
+                showActionMode(false);
+                if (savedDialogsAdapter != null) {
+                    savedDialogsAdapter.unselectAll();
+                }
+                updateRowsSelection(true);
+
+                if (!showToast) {
+                    return;
+                }
+                UndoView undoView = null;
+                if (profileActivity instanceof ProfileActivity) {
+                    undoView = ((ProfileActivity) profileActivity).getUndoView();
+                }
+                if (undoView != null) {
+                    if (dids.size() == 1) {
+                        undoView.showWithAction(dids.valueAt(0).id, UndoView.ACTION_FWD_MESSAGES, count, topic, null, null);
+                    } else {
+                        undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, count, dids.size(), null, null);
+                    }
+                }
+            }
+        });
+        return true;
+    }
+
     private void updateForwardItem() {
         if (forwardItem == null) {
             return;
@@ -5296,6 +5358,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     fwdRestrictedHint.setText(getString("ForwardsRestrictedInfoBot", R.string.ForwardsRestrictedInfoBot));
                     fwdRestrictedHint.showForView(v, true);
                 }
+                return;
+            }
+            if (id == forward && nkForwardViaShareSheet()) {
                 return;
             }
 

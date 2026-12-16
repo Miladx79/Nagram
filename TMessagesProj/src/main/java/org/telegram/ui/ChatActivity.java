@@ -444,6 +444,7 @@ import xyz.nextalone.nagram.helper.MessageHelper;
 import xyz.nextalone.nagram.helper.MessageMenuCompact;
 import tw.nekomimi.nekogram.menu.copy.CopyPopupWrapper;
 import tw.nekomimi.nekogram.menu.forward.ForwardPopupWrapper;
+import tw.nekomimi.nekogram.helpers.ForwardShareSheetHelper;
 import tw.nekomimi.nekogram.menu.reply.ReplyPopupWrapper;
 import tw.nekomimi.nekogram.menu.translate.TranslatePopupWrapper;
 import xyz.nextalone.nagram.helper.MotionPhotoHelper;
@@ -4371,7 +4372,9 @@ public class ChatActivity extends BaseFragment implements
                         messagePreviewParams.setHideForwardSendersName(noForwardQuote);
                         messagePreviewParams.hideCaption = noForwardCaption;
                     }
-                    openForward(true);
+                    if (!nkForwardSelectedViaShareSheet()) {
+                        openForward(true);
+                    }
                 } else if (id == share) {
                     share();
                 } else if (id == open_direct) {
@@ -8989,7 +8992,11 @@ public class ChatActivity extends BaseFragment implements
         }
 
         actionsButtonsLayout = new ChatActivityActionsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
-        actionsButtonsLayout.setForwardButtonOnClickListener(v -> openForward(false));
+        actionsButtonsLayout.setForwardButtonOnClickListener(v -> {
+            if (!nkForwardSelectedViaShareSheet()) {
+                openForward(false);
+            }
+        });
         actionsButtonsLayout.setReplyButtonOnClickListener(v -> {
             MessageObject messageObject = null;
             for (int a = 1; a >= 0; a--) {
@@ -14285,6 +14292,85 @@ public class ChatActivity extends BaseFragment implements
         });
         AndroidUtilities.setAdjustResizeToNothing(getParentActivity(), classGuid);
         fragmentView.requestLayout();
+    }
+
+    /**
+     * r6: Forward button of the selected messages (top action bar or bottom bar) opens the share sheet instead of the
+     * "Forward to..." screen (N-Settings > Chat > Forward with share sheet). Returns false to keep the stock forward:
+     * setting off, scheduled messages, and protected or kept-deleted messages (openForward shows the hint or forwards as copies).
+     */
+    private boolean nkForwardSelectedViaShareSheet() {
+        if (!ForwardShareSheetHelper.isEnabled() || getParentActivity() == null || fragmentView == null || chatMode == MODE_SCHEDULED || getDialogId() == UserObject.VERIFY) {
+            return false;
+        }
+        if (isPeerNoForwardsRaw() || isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage()) {
+            return false;
+        }
+        // the same messages in the same order as the stock forward (didSelectDialogs)
+        final ArrayList<MessageObject> fmessages = new ArrayList<>();
+        for (int a = 1; a >= 0; a--) {
+            ArrayList<Integer> ids = new ArrayList<>();
+            for (int b = 0; b < selectedMessagesIds[a].size(); b++) {
+                ids.add(selectedMessagesIds[a].keyAt(b));
+            }
+            Collections.sort(ids);
+            for (int b = 0; b < ids.size(); b++) {
+                MessageObject messageObject = selectedMessagesIds[a].get(ids.get(b));
+                if (messageObject != null) {
+                    fmessages.add(messageObject);
+                }
+            }
+        }
+        if (!ForwardShareSheetHelper.canUse(currentAccount, fmessages)) {
+            return false;
+        }
+        if (selectionReactionsOverlay != null && selectionReactionsOverlay.isVisible()) {
+            selectionReactionsOverlay.setHiddenByScroll(true);
+        }
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.closeKeyboard();
+        }
+        final MessageObject firstMessage = fmessages.get(0);
+        // the channel's message link (Copy link); only for a message of the channel itself, not of a migrated group
+        final boolean channel = ChatObject.isChannel(currentChat) && firstMessage.messageOwner.peer_id != null && firstMessage.messageOwner.peer_id.channel_id != 0;
+        showDialog(new ShareAlert(getContext(), ChatActivity.this, fmessages, null, null, channel, null, null, false, false, false, null, themeDelegate) {
+            @Override
+            public void dismissInternal() {
+                AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
+                super.dismissInternal();
+                if (chatActivityEnterView != null && chatActivityEnterView.getVisibility() == View.VISIBLE && fragmentView != null) {
+                    fragmentView.requestLayout();
+                }
+            }
+
+            @Override
+            protected void onSend(LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+                // leave selection mode as the stock forward does once the chats are picked (didSelectDialogs)
+                for (int a = 1; a >= 0; a--) {
+                    selectedMessagesCanCopyIds[a].clear();
+                    selectedMessagesCanStarIds[a].clear();
+                    selectedMessagesIds[a].clear();
+                }
+                hideActionMode();
+                updatePinnedMessageView(true);
+                updateVisibleRows();
+
+                createUndoView();
+                if (undoView == null || !showToast) {
+                    return;
+                }
+                if (dids.size() == 1) {
+                    if (dids.valueAt(0).id != getUserConfig().getClientUserId() || !BulletinFactory.of(ChatActivity.this).showForwardedBulletinWithTag(dids.valueAt(0).id, count)) {
+                        undoView.showWithAction(dids.valueAt(0).id, UndoView.ACTION_FWD_MESSAGES, count, topic, null, null);
+                    }
+                } else {
+                    undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, count, dids.size(), null, null);
+                }
+            }
+        });
+        AndroidUtilities.setAdjustResizeToNothing(getParentActivity(), classGuid);
+        fragmentView.requestLayout();
+        return true;
     }
 
     private void openForward(boolean fromActionBar) {
