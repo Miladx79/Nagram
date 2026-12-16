@@ -4205,6 +4205,8 @@ public class Theme {
             preferences.edit().remove("overrideThemeWallpaper").remove("selectedBackground2").apply();
         }
 
+        checkFreshInstallDefaultTheme(themeConfig, preferences);
+
         int switchToTheme = needSwitchToTheme();
         if (switchToTheme == 2) {
             applyingTheme = currentNightTheme;
@@ -7019,6 +7021,7 @@ public class Theme {
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.themeListUpdated);
                 }
                 MediaDataController.getInstance(currentAccount).generateEmojiPreviewThemes(emojiPreviewThemes, currentAccount);
+                applyFreshInstallDefaultTheme(currentAccount, emojiPreviewThemes);
             } else if (response instanceof TL_account.TL_themesNotModified) {
                 if (defaultEmojiThemes.isEmpty() && !tryToFixMissingEmojiThemes) {
                     // Fix Missing Emoji Themes in v8.3.0-preview01?
@@ -7028,6 +7031,97 @@ public class Theme {
                 }
             }
         }));
+    }
+
+    // Nagram: on a genuine fresh install the day theme defaults to the server "teacher" color theme (👨‍🏫 / 🧑‍🏫, the
+    // math-formula pattern), the same as tapping its tile in Settings > Chat Settings > Color theme. It is a server theme
+    // (account.getThemes, isDefault), so it is applied once, when the themes first load; until then, or if they never load,
+    // the stock default stays. Never applied on upgrade or over a theme the user chose.
+    private static final String FRESH_DEFAULT_THEME_CHECKED = "nagram_fresh_default_theme_checked";
+    private static final String FRESH_DEFAULT_THEME_PENDING = "nagram_fresh_default_theme_pending";
+
+    private static void checkFreshInstallDefaultTheme(SharedPreferences themeConfig, SharedPreferences mainConfig) {
+        try {
+            if (themeConfig.contains(FRESH_DEFAULT_THEME_CHECKED)) {
+                return;
+            }
+            boolean fresh = false;
+            if (mainConfig.getString("theme", null) == null) {
+                android.content.pm.PackageInfo packageInfo = ApplicationLoader.applicationContext.getPackageManager().getPackageInfo(ApplicationLoader.applicationContext.getPackageName(), 0);
+                // equal only when the app has never been updated over an older install
+                fresh = packageInfo.firstInstallTime == packageInfo.lastUpdateTime;
+            }
+            themeConfig.edit().putBoolean(FRESH_DEFAULT_THEME_CHECKED, true).putBoolean(FRESH_DEFAULT_THEME_PENDING, fresh).commit();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static boolean isFreshDefaultThemeEmoticon(String emoticon) {
+        // 👨‍🏫 or 🧑‍🏫: both end with ZWJ + 🏫 (school)
+        return emoticon != null && emoticon.contains("\u200D\uD83C\uDFEB");
+    }
+
+    private static void applyFreshInstallDefaultTheme(int currentAccount, ArrayList<TLRPC.TL_theme> defaultThemes) {
+        try {
+            SharedPreferences themeConfig = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+            if (!themeConfig.getBoolean(FRESH_DEFAULT_THEME_PENDING, false)) {
+                return;
+            }
+            TLRPC.TL_theme theme = null;
+            for (int a = 0; a < defaultThemes.size(); a++) {
+                TLRPC.TL_theme t = defaultThemes.get(a);
+                if (t != null && isFreshDefaultThemeEmoticon(t.emoticon) && t.settings != null && !t.settings.isEmpty()) {
+                    theme = t;
+                    break;
+                }
+            }
+            if (theme == null) {
+                // the theme list loaded but has no such theme: keep the stock default for good
+                themeConfig.edit().putBoolean(FRESH_DEFAULT_THEME_PENDING, false).commit();
+                return;
+            }
+            themeConfig.edit().putBoolean(FRESH_DEFAULT_THEME_PENDING, false).commit();
+
+            String themeKey = MessagesController.getGlobalMainSettings().getString("theme", null);
+            boolean untouched = currentDayTheme == defaultTheme
+                    && (themeKey == null || themeKey.equals(defaultTheme.getKey()))
+                    && defaultTheme.currentAccentId == DEFALT_THEME_ACCENT_ID
+                    && defaultTheme.overrideWallpaper == null;
+            if (!untouched) {
+                return;
+            }
+            // the light variant, as the tile in day mode (EmojiThemes item 0 = settings 0)
+            TLRPC.ThemeSettings settings = theme.settings.get(0);
+            ThemeInfo info = getTheme(getBaseThemeKey(settings));
+            if (info == null || info.isDark() || info.themeAccents == null) {
+                return;
+            }
+            ThemeAccent accent = info.accentsByThemeId.get(theme.id);
+            if (accent == null) {
+                accent = info.createNewAccent(theme, currentAccount);
+                if (accent == null) {
+                    return;
+                }
+                saveThemeAccents(info, true, false, false, false);
+            }
+            final int accentId = accent.id;
+            final boolean dayIsShown = currentTheme == currentDayTheme;
+
+            info.setCurrentAccentId(accentId);
+            saveThemeAccents(info, true, false, true, false);
+            currentDayTheme = info;
+            MessagesController.getGlobalMainSettings().edit().putString("theme", info.getKey()).apply();
+            themeConfig.edit().putString("lastDayTheme", info.getKey()).apply();
+
+            if (dayIsShown) {
+                // instant switch, no reveal (same notification as the tile, which LaunchActivity applies)
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, info, false, null, accentId);
+            }
+            // night shown (auto-night or the intro toggle): only the day theme changes; night mode stays as it is
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
     }
 
     public static String getBaseThemeKey(TLRPC.ThemeSettings settings) {
