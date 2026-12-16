@@ -187,8 +187,6 @@ import java.util.Objects;
 
 import kotlin.Unit;
 import tw.nekomimi.nekogram.NekoXConfig;
-import tw.nekomimi.nekogram.menu.forward.ForwardItem;
-import tw.nekomimi.nekogram.menu.forward.ForwardMenu;
 import tw.nekomimi.nekogram.ui.BottomBuilder;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 import tw.nekomimi.nekogram.utils.ProxyUtil;
@@ -3748,174 +3746,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return 0;
     }
 
-    /** Forward of the selection in a chat that restricts forwarding, or with a protected message: shows why and returns true. */
-    private boolean isForwardRestricted(View v) {
-        if (userInfo != null) {
-            if (profileActivity.getMessagesController().isUserNoForwards(userInfo)) {
-                if (fwdRestrictedHint != null) {
-                    fwdRestrictedHint.setText(getString(R.string.ForwardsRestrictedInfoUser));
-                    fwdRestrictedHint.showForView(v, true);
-                }
-                return true;
-            }
-        }
-        if (info != null) {
-            TLRPC.Chat chat = profileActivity.getMessagesController().getChat(info.id);
-            if (profileActivity.getMessagesController().isChatNoForwards(chat)) {
-                if (fwdRestrictedHint != null) {
-                    fwdRestrictedHint.setText(ChatObject.isChannel(chat) && !chat.megagroup ? getString(R.string.ForwardsRestrictedInfoChannel) :
-                            getString(R.string.ForwardsRestrictedInfoGroup));
-                    fwdRestrictedHint.showForView(v, true);
-                }
-                return true;
-            }
-        }
-        if (hasNoforwardsMessage()) {
-            if (fwdRestrictedHint != null) {
-                fwdRestrictedHint.setText(getString("ForwardsRestrictedInfoBot", R.string.ForwardsRestrictedInfoBot));
-                fwdRestrictedHint.showForView(v, true);
-            }
-            return true;
-        }
-        return false;
-    }
-
-    /**
-     * Forward button with the message menu submenus on (N-Settings > Chat): the Forward menu of the message menu,
-     * plus a plain Forward, for all the selected files.
-     */
-    private void showForwardMenu(View anchor) {
-        final ArrayList<MessageObject> selected = new ArrayList<>();
-        for (int a = 1; a >= 0; a--) {
-            for (int b = 0; b < selectedFiles[a].size(); b++) {
-                selected.add(selectedFiles[a].valueAt(b));
-            }
-        }
-        final boolean canSave = dialog_id != profileActivity.getUserConfig().getClientUserId();
-        ForwardMenu.show(ItemOptions.makeOptions(profileActivity, anchor), ForwardItem.hasCaption(selected), canSave, itemId -> {
-            if (selectedFiles[0].size() + selectedFiles[1].size() == 0) {
-                return;
-            }
-            if (itemId == ForwardItem.ID_SAVE_MESSAGE) {
-                saveSelectedToSavedMessages();
-            } else {
-                forwardSelected(itemId == ForwardItem.ID_FORWARD_NOQUOTE, itemId == ForwardItem.ID_FORWARD_NOCAPTION);
-            }
-        });
-    }
-
-    /** The selected messages in chat order, taken out of the selection (which closes). */
-    private ArrayList<MessageObject> takeSelectedForForward() {
-        ArrayList<MessageObject> fmessages = new ArrayList<>();
-        for (int a = 1; a >= 0; a--) {
-            ArrayList<Integer> ids = new ArrayList<>();
-            for (int b = 0; b < selectedFiles[a].size(); b++) {
-                ids.add(selectedFiles[a].keyAt(b));
-            }
-            Collections.sort(ids);
-            for (Integer id1 : ids) {
-                if (id1 > 0) {
-                    fmessages.add(selectedFiles[a].get(id1));
-                }
-            }
-            selectedFiles[a].clear();
-        }
-        cantDeleteMessagesCount = 0;
-        showActionMode(false);
-        if (savedDialogsAdapter != null) {
-            savedDialogsAdapter.unselectAll();
-        }
-        return fmessages;
-    }
-
-    /** Forward menu > Add to Saved Messages. */
-    private void saveSelectedToSavedMessages() {
-        final long selfId = profileActivity.getUserConfig().getClientUserId();
-        ArrayList<MessageObject> fmessages = takeSelectedForForward();
-        updateRowsSelection(true);
-        if (fmessages.isEmpty()) {
-            return;
-        }
-        profileActivity.getSendMessagesHelper().sendMessage(fmessages, selfId, false, false, true, 0, 0);
-        if (profileActivity instanceof ProfileActivity) {
-            UndoView undoView = ((ProfileActivity) profileActivity).getUndoView();
-            if (undoView != null) {
-                undoView.showWithAction(selfId, UndoView.ACTION_FWD_MESSAGES, fmessages.size());
-            }
-        }
-    }
-
-    /** Forward of the selected files: stock flow, without the senders' names (noQuote) or captions (noCaption) when asked. */
-    private void forwardSelected(boolean noQuote, boolean noCaption) {
-        Bundle args = new Bundle();
-        args.putBoolean("onlySelect", true);
-        args.putBoolean("canSelectTopics", true);
-        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
-        DialogsActivity fragment = new DialogsActivity(args);
-        fragment.setDelegate((fragment1, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
-            ArrayList<MessageObject> fmessages = takeSelectedForForward();
-
-            if (dids.size() > 1 || dids.get(0).dialogId == profileActivity.getUserConfig().getClientUserId() || message != null) {
-                updateRowsSelection(true);
-                for (int a = 0; a < dids.size(); a++) {
-                    long did = dids.get(a).dialogId;
-                    if (message != null) {
-                        profileActivity.getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, true, 0, 0, null, false));
-                    }
-                    if (noQuote) {
-                        //profileActivity.getMessageHelper().processForwardFromMyName(fmessages, did, true, 0);
-                        profileActivity.getSendMessagesHelper().sendMessage(fmessages, did, true, noCaption, true, 0, 0);
-                    } else {
-                        profileActivity.getSendMessagesHelper().sendMessage(fmessages, did, false, noCaption, true, 0, 0);
-                    }
-                }
-                fragment1.finishFragment();
-                UndoView undoView = null;
-                if (profileActivity instanceof ProfileActivity) {
-                    undoView = ((ProfileActivity) profileActivity).getUndoView();
-                }
-                if (undoView != null) {
-                    if (dids.size() == 1) {
-                        undoView.showWithAction(dids.get(0).dialogId, UndoView.ACTION_FWD_MESSAGES, fmessages.size());
-                    } else {
-                        undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, fmessages.size(), dids.size(), null, null);
-                    }
-                }
-            } else {
-                long did = dids.get(0).dialogId;
-                Bundle args1 = new Bundle();
-                if (noQuote) {
-                    args1.putBoolean("forward_noquote", true);
-                }
-                if (noCaption) {
-                    args1.putBoolean("forward_nocaption", true);
-                }
-                args1.putBoolean("scrollToTopOnResume", true);
-                if (DialogObject.isEncryptedDialog(did)) {
-                    args1.putInt("enc_id", DialogObject.getEncryptedChatId(did));
-                } else {
-                    if (DialogObject.isUserDialog(did)) {
-                        args1.putLong("user_id", did);
-                    } else {
-                        args1.putLong("chat_id", -did);
-                    }
-                    if (!profileActivity.getMessagesController().checkCanOpenChat(args1, fragment1)) {
-                        return true;
-                    }
-                }
-
-                profileActivity.getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
-
-                ChatActivity chatActivity = new ChatActivity(args1);
-                ForumUtilities.applyTopic(chatActivity, dids.get(0));
-                fragment1.presentFragment(chatActivity, true);
-                chatActivity.showFieldPanelForForward(true, fmessages);
-            }
-            return true;
-        });
-        profileActivity.presentFragment(fragment);
-    }
-
     private void updateForwardItem() {
         if (forwardItem == null) {
             return;
@@ -5441,14 +5271,116 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 cantDeleteMessagesCount = 0;
             }, null, resourcesProvider);
         } else if (id == forward || id == forward_noquote) {
-            if (isForwardRestricted(v)) {
+            if (userInfo != null) {
+                if (profileActivity.getMessagesController().isUserNoForwards(userInfo)) {
+                    if (fwdRestrictedHint != null) {
+                        fwdRestrictedHint.setText(getString(R.string.ForwardsRestrictedInfoUser));
+                        fwdRestrictedHint.showForView(v, true);
+                    }
+                    return;
+                }
+            }
+            if (info != null) {
+                TLRPC.Chat chat = profileActivity.getMessagesController().getChat(info.id);
+                if (profileActivity.getMessagesController().isChatNoForwards(chat)) {
+                    if (fwdRestrictedHint != null) {
+                        fwdRestrictedHint.setText(ChatObject.isChannel(chat) && !chat.megagroup ? getString(R.string.ForwardsRestrictedInfoChannel) :
+                                getString(R.string.ForwardsRestrictedInfoGroup));
+                        fwdRestrictedHint.showForView(v, true);
+                    }
+                    return;
+                }
+            }
+            if (hasNoforwardsMessage()) {
+                if (fwdRestrictedHint != null) {
+                    fwdRestrictedHint.setText(getString("ForwardsRestrictedInfoBot", R.string.ForwardsRestrictedInfoBot));
+                    fwdRestrictedHint.showForView(v, true);
+                }
                 return;
             }
-            if (id == forward && ForwardMenu.isEnabled() && v != null) {
-                showForwardMenu(v);
-                return;
-            }
-            forwardSelected(id == forward_noquote, false);
+
+            Bundle args = new Bundle();
+            args.putBoolean("onlySelect", true);
+            args.putBoolean("canSelectTopics", true);
+            args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+            DialogsActivity fragment = new DialogsActivity(args);
+            fragment.setDelegate((fragment1, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+                ArrayList<MessageObject> fmessages = new ArrayList<>();
+                for (int a = 1; a >= 0; a--) {
+                    ArrayList<Integer> ids = new ArrayList<>();
+                    for (int b = 0; b < selectedFiles[a].size(); b++) {
+                        ids.add(selectedFiles[a].keyAt(b));
+                    }
+                    Collections.sort(ids);
+                    for (Integer id1 : ids) {
+                        if (id1 > 0) {
+                            fmessages.add(selectedFiles[a].get(id1));
+                        }
+                    }
+                    selectedFiles[a].clear();
+                }
+                cantDeleteMessagesCount = 0;
+                showActionMode(false);
+                if (savedDialogsAdapter != null) {
+                    savedDialogsAdapter.unselectAll();
+                }
+
+                if (dids.size() > 1 || dids.get(0).dialogId == profileActivity.getUserConfig().getClientUserId() || message != null) {
+                    updateRowsSelection(true);
+                    for (int a = 0; a < dids.size(); a++) {
+                        long did = dids.get(a).dialogId;
+                        if (message != null) {
+                            profileActivity.getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, true, 0, 0, null, false));
+                        }
+                        if (id == forward_noquote) {
+                            //profileActivity.getMessageHelper().processForwardFromMyName(fmessages, did, true, 0);
+                            profileActivity.getSendMessagesHelper().sendMessage(fmessages, did, true,false, true, 0, 0);
+                        } else {
+                            profileActivity.getSendMessagesHelper().sendMessage(fmessages, did, false,false, true, 0, 0);
+                        }
+                    }
+                    fragment1.finishFragment();
+                    UndoView undoView = null;
+                    if (profileActivity instanceof ProfileActivity) {
+                        undoView = ((ProfileActivity) profileActivity).getUndoView();
+                    }
+                    if (undoView != null) {
+                        if (dids.size() == 1) {
+                            undoView.showWithAction(dids.get(0).dialogId, UndoView.ACTION_FWD_MESSAGES, fmessages.size());
+                        } else {
+                            undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, fmessages.size(), dids.size(), null, null);
+                        }
+                    }
+                } else {
+                    long did = dids.get(0).dialogId;
+                    Bundle args1 = new Bundle();
+                    if (id == forward_noquote) {
+                        args1.putBoolean("forward_noquote", true);
+                    }
+                    args1.putBoolean("scrollToTopOnResume", true);
+                    if (DialogObject.isEncryptedDialog(did)) {
+                        args1.putInt("enc_id", DialogObject.getEncryptedChatId(did));
+                    } else {
+                        if (DialogObject.isUserDialog(did)) {
+                            args1.putLong("user_id", did);
+                        } else {
+                            args1.putLong("chat_id", -did);
+                        }
+                        if (!profileActivity.getMessagesController().checkCanOpenChat(args1, fragment1)) {
+                            return true;
+                        }
+                    }
+
+                    profileActivity.getNotificationCenter().postNotificationName(NotificationCenter.closeChats);
+
+                    ChatActivity chatActivity = new ChatActivity(args1);
+                    ForumUtilities.applyTopic(chatActivity, dids.get(0));
+                    fragment1.presentFragment(chatActivity, true);
+                    chatActivity.showFieldPanelForForward(true, fmessages);
+                }
+                return true;
+            });
+            profileActivity.presentFragment(fragment);
         } else if (id == gotochat) {
             if (selectedFiles[0].size() + selectedFiles[1].size() != 1) {
                 return;

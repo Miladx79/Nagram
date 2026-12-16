@@ -502,8 +502,6 @@
     <string name="NkSettingsSearchHint">Search settings</string>
     <string name="GroupedMessageMenu">Quick action bar</string>
     <string name="GroupedMessageMenuNotice">Show Reply, Copy, Delete and Forward as icons at the bottom of the message menu</string>
-    <string name="MessageMenuSubmenus">Message menu submenus</string>
-    <string name="MessageMenuSubmenusNotice">Long press Reply, Copy or Forward (or tap the arrow next to Translate) for more options. Forward on selected messages, in the media viewer, in shared media and in search results opens the same Forward menu</string>
     <string name="TranslatorSettingsTitle">Translator</string>
     <string name="DialogsMenuBots">Mini app bots</string>
     <string name="DialogsMenuAccounts">Accounts</string>
