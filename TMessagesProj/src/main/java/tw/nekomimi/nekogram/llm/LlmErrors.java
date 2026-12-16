@@ -50,9 +50,14 @@ public final class LlmErrors {
      * @param model model name of the request, may be null
      */
     public static Info describe(int code, String raw, String model) {
+        return describe(code, raw, model, null);
+    }
+
+    /** @param cfRay the response's cf-ray header (Cloudflare), may be null; shown in Details */
+    public static Info describe(int code, String raw, String model, String cfRay) {
         String text = raw == null ? "" : raw;
         if (code == 0) code = LlmErrorClassifier.codeFromText(text);
-        int kind = LlmErrorClassifier.classify(code, text);
+        int kind = LlmErrorClassifier.classify(code, text, cfRay);
         String m = TextUtils.isEmpty(model) ? "?" : model;
         String title;
         String message;
@@ -72,6 +77,10 @@ public final class LlmErrors {
             case LlmErrorClassifier.KIND_PAYMENT:
                 title = LocaleController.getString(R.string.LlmErrPayment);
                 message = LocaleController.getString(R.string.LlmErrPaymentInfo);
+                break;
+            case LlmErrorClassifier.KIND_NETWORK_BLOCKED:
+                title = LocaleController.getString(R.string.LlmErrBlocked);
+                message = LocaleController.getString(R.string.LlmErrBlockedInfo);
                 break;
             case LlmErrorClassifier.KIND_FORBIDDEN:
                 title = LocaleController.getString(R.string.LlmErrForbidden);
@@ -115,13 +124,22 @@ public final class LlmErrors {
         if (code > 0) {
             title = title + " (" + code + ")";
         }
-        return new Info(kind, code, title, message, buildRaw(code, text));
+        return new Info(kind, code, title, message, buildRaw(code, text, cfRay));
     }
 
-    private static String buildRaw(int code, String text) {
-        String providerMessage = LlmErrorClassifier.extractMessage(text);
+    private static String buildRaw(int code, String text, String cfRay) {
         StringBuilder sb = new StringBuilder();
         if (code > 0 && !text.contains("HTTP " + code)) sb.append("HTTP ").append(code).append('\n');
+        String ray = !TextUtils.isEmpty(cfRay) ? cfRay.trim() : LlmErrorClassifier.rayIdFromBody(text);
+        if (!TextUtils.isEmpty(ray)) sb.append("cf-ray: ").append(ray).append('\n');
+        if (LlmErrorClassifier.looksLikeHtml(text)) {
+            // a CDN / firewall page: its readable text, not kilobytes of markup
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(LlmErrorClassifier.htmlExcerpt(text, 600));
+            return sb.toString().trim();
+        }
+        if (sb.length() > 0) sb.append('\n');
+        String providerMessage = LlmErrorClassifier.extractMessage(text);
         if (!TextUtils.isEmpty(providerMessage)) sb.append(providerMessage).append("\n\n");
         sb.append(text.length() > 6000 ? text.substring(0, 6000) + "…" : text);
         return sb.toString().trim();

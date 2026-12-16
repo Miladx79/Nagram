@@ -131,13 +131,15 @@ public final class LlmKeyFailover {
     /**
      * True for an answer meaning "this key has no quota left right now": HTTP 429, a
      * RESOURCE_EXHAUSTED status, or a 403 that talks about quota / billing. A region block (403
-     * from OpenAI) is not a quota error: the next key would be refused the same way.
+     * from OpenAI) or a network / region block (Cloudflare page) is not a quota error: the next
+     * key would be refused the same way.
      */
     public static boolean isQuotaExhausted(int code, String body) {
         if (code == 429) return true;
         if (code <= 0) return false;
         String s = body == null ? "" : body.toLowerCase(Locale.ROOT);
-        if (LlmErrorClassifier.classify(code, body) == LlmErrorClassifier.KIND_REGION) return false;
+        int kind = LlmErrorClassifier.classify(code, body);
+        if (kind == LlmErrorClassifier.KIND_REGION || kind == LlmErrorClassifier.KIND_NETWORK_BLOCKED) return false;
         if (s.contains("resource_exhausted") || s.contains("insufficient_quota")) return true;
         return code == 403 && (s.contains("quota") || s.contains("rate limit") || s.contains("rate_limit")
                 || s.contains("exceeded") || s.contains("billing") || s.contains("credit"));
