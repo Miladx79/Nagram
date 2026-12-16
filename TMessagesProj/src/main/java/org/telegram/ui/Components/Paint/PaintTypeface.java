@@ -28,6 +28,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class PaintTypeface {
@@ -40,7 +41,29 @@ public class PaintTypeface {
     public static final PaintTypeface ROBOTO_MONO = new PaintTypeface ("mono", "PhotoEditorTypefaceMono", new LazyTypeface(() -> AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MONO)));
     public static final PaintTypeface MW_BOLD = new PaintTypeface("mw_bold", "PhotoEditorTypefaceMerriweather", new LazyTypeface(() -> AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_MERRIWEATHER_BOLD)));
 
-    public final static List<PaintTypeface> BUILT_IN_FONTS = Arrays.asList(ROBOTO_MEDIUM, ROBOTO_ITALIC, ROBOTO_SERIF, ROBOTO_CONDENSED, ROBOTO_MONO, MW_BOLD);
+    // Bundled OFL fonts, see assets/fonts/licenses. The display name is fixed (not localized) and drawn in the font itself.
+    // Asset names must avoid the substrings AndroidUtilities.getTypeface() matches (medium, italic, mono, mw_bold, rbold).
+    public static final PaintTypeface MONTSERRAT = bundled("montserrat", "Montserrat", "fonts/p_montserrat.ttf");
+    public static final PaintTypeface PLAYFAIR = bundled("playfair", "Playfair Display", "fonts/p_playfair.ttf");
+    public static final PaintTypeface PACIFICO = bundled("pacifico", "Pacifico", "fonts/p_pacifico.ttf");
+    public static final PaintTypeface LOBSTER = bundled("lobster", "Lobster", "fonts/p_lobster.ttf");
+    public static final PaintTypeface BEBAS_NEUE = bundled("bebas_neue", "Bebas Neue", "fonts/p_bebas_neue.ttf");
+    public static final PaintTypeface DANCING_SCRIPT = bundled("dancing_script", "Dancing Script", "fonts/p_dancing_script.ttf");
+    public static final PaintTypeface OSWALD = bundled("oswald", "Oswald", "fonts/p_oswald.ttf");
+
+    public final static List<PaintTypeface> BUILT_IN_FONTS = Arrays.asList(ROBOTO_MEDIUM, ROBOTO_ITALIC, ROBOTO_SERIF, ROBOTO_CONDENSED, ROBOTO_MONO, MW_BOLD,
+        MONTSERRAT, PLAYFAIR, PACIFICO, LOBSTER, BEBAS_NEUE, DANCING_SCRIPT, OSWALD);
+
+    // System font families now bundled: the system copy is not listed again, and entities saved with its key
+    // (the family name, or "family subfamily") resolve to the bundled font.
+    private static final HashMap<String, PaintTypeface> BUNDLED_SYSTEM_FAMILIES = new HashMap<>();
+    static {
+        BUNDLED_SYSTEM_FAMILIES.put("Dancing Script", DANCING_SCRIPT);
+    }
+
+    private static PaintTypeface bundled(String key, String name, String assetPath) {
+        return new PaintTypeface(key, name, new LazyTypeface(() -> AndroidUtilities.getTypeface(assetPath)), true);
+    }
 
     private static final List<String> preferable = Arrays.asList(
         "Google Sans",
@@ -91,6 +114,15 @@ public class PaintTypeface {
         this.key = key;
         this.nameKey = nameKey;
         this.name = null;
+        this.typeface = null;
+        this.lazyTypeface = lazyTypeface;
+        this.font = null;
+    }
+
+    private PaintTypeface(String key, String name, LazyTypeface lazyTypeface, boolean fixedName) {
+        this.key = key;
+        this.nameKey = null;
+        this.name = name;
         this.typeface = null;
         this.lazyTypeface = lazyTypeface;
         this.font = null;
@@ -170,6 +202,9 @@ public class PaintTypeface {
                 }
 
                 for (String familyName : preferable) {
+                    if (BUNDLED_SYSTEM_FAMILIES.containsKey(familyName)) {
+                        continue;
+                    }
                     Family family = families.get(familyName);
                     if (family != null) {
                         FontData font = family.getBold();
@@ -207,6 +242,12 @@ public class PaintTypeface {
             PaintTypeface typeface = typefaces.get(i);
             if (typeface != null && TextUtils.equals(key, typeface.key)) {
                 return typeface;
+            }
+        }
+        for (Map.Entry<String, PaintTypeface> e : BUNDLED_SYSTEM_FAMILIES.entrySet()) {
+            final String family = e.getKey();
+            if (key.equals(family) || key.startsWith(family + " ")) {
+                return e.getValue();
             }
         }
         return null;
