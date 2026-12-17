@@ -7472,6 +7472,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onResume() {
         super.onResume();
+        getWindow().getDecorView().setVisibility(View.VISIBLE);
         HiddenChatsHelper.onAppResumeAll();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
