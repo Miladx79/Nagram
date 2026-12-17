@@ -284,6 +284,38 @@ import static xyz.nextalone.nagram.helper.MessageHelper.showForwardDate;
 public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate, ImageReceiver.ImageReceiverDelegate,
         DownloadController.FileDownloadProgressListener, TextSelectionHelper.SelectableView,
         NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target, IMessageCell, ItemOptions.ScrimView {
+
+    // I462: for a reply to a chat we can't open, the server sends the replied text as quote_text; show it in full.
+    private static boolean isReplyToInaccessibleChat(int currentAccount, MessageObject msg) {
+        if (msg == null || msg.messageOwner == null || msg.messageOwner.reply_to == null) {
+            return false;
+        }
+        final TLRPC.MessageReplyHeader replyTo = msg.messageOwner.reply_to;
+        final long dialogId = msg.getDialogId();
+        final TLRPC.Peer peerId = replyTo.reply_to_peer_id;
+        final TLRPC.MessageFwdHeader replyFrom = replyTo.reply_from;
+        long did;
+        if (peerId instanceof TLRPC.TL_peerUser) {
+            if (DialogObject.getPeerDialogId(peerId) != dialogId) return true;
+            did = dialogId;
+        } else if (peerId != null) {
+            did = DialogObject.getPeerDialogId(peerId);
+        } else if (replyFrom == null) {
+            did = dialogId;
+        } else if (replyFrom.from_id != null) {
+            if (replyFrom.from_id instanceof TLRPC.TL_peerUser) return true;
+            did = DialogObject.getPeerDialogId(replyFrom.from_id);
+        } else if (replyFrom.saved_from_peer != null) {
+            did = DialogObject.getPeerDialogId(replyFrom.saved_from_peer);
+        } else {
+            return true;
+        }
+        if (did >= 0 || did == dialogId) return false;
+        final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
+        if (chat == null) return false;
+        return !ChatObject.isPublic(chat) && (chat.left || chat.kicked);
+    }
+
     private final static int TIME_APPEAR_MS = 200;
     private final static int UPLOADING_ALLOWABLE_ERROR = 1024 * 1024;
     private final static int STICKER_STATUS_OFFSET = 6;
@@ -16880,7 +16912,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
                 CharSequence name = null;
                 hasReplyQuote = messageObject.messageOwner.reply_to != null && (messageObject.messageOwner.reply_to.flags & 64) != 0 && messageObject.messageOwner.reply_to.quote_text != null;
-                isReplyQuote = hasReplyQuote && messageObject.messageOwner.reply_to.quote;
+                isReplyQuote = hasReplyQuote && (messageObject.messageOwner.reply_to.quote || isReplyToInaccessibleChat(currentAccount, messageObject));
                 final boolean showQuote = isReplyQuote && messageObject.messageOwner.reply_to.quote;
                 if (isReplyQuote && showQuote && replyQuoteDrawable == null) {
                     replyQuoteDrawable = getContext().getResources().getDrawable(R.drawable.mini_quote).mutate();
