@@ -499,8 +499,6 @@
     <string name="NkSettingsSearchHint">جستجو در تنظیمات</string>
     <string name="GroupedMessageMenu">نوار دکمه‌های سریع</string>
     <string name="GroupedMessageMenuNotice">نمایش پاسخ، کپی، حذف و فوروارد به صورت آیکون در پایین منوی پیام</string>
-    <string name="MessageMenuSubmenus">زیرمنوهای منوی پیام</string>
-    <string name="MessageMenuSubmenusNotice">با نگه داشتن پاسخ، کپی یا فوروارد (یا زدن فلش کنار ترجمه) گزینه‌های بیشتری باز می‌شود. دکمهٔ فوروارد پیام‌های انتخاب‌شده، نمایشگر مدیا، رسانه‌های پروفایل و نتایج جستجو هم همین منوی فوروارد را باز می‌کند</string>
     <string name="TranslatorSettingsTitle">مترجم</string>
     <string name="DialogsMenuBots">مینی‌اپ‌ها</string>
     <string name="DialogsMenuAccounts">حساب‌ها</string>
@@ -523,6 +521,7 @@
     <string name="AppIconTelegramOriginal">اصلی</string>
     <string name="ForwardViaShareSheet">هدایت با صفحهٔ اشتراک‌گذاری</string>
     <string name="ForwardViaShareSheetNotice">هدایت و هدایت بدون نقل‌قول در منوی پیام، صفحهٔ سریع اشتراک‌گذاری را باز می‌کنند</string>
+    <string name="ForwardWithShareSheet">فوروارد با برگه‌ی اشتراک</string>
     <string name="ShareAlertFolderTabs">برگه‌های پوشه در صفحهٔ اشتراک‌گذاری</string>
     <string name="ShareAlertFolderTabsNotice">هنگام هدایت یا اشتراک‌گذاری، پوشه را از زیر کادر جستجو انتخاب کنید</string>
     <string name="MainTabsCustomize">شخصی‌سازی برگه‌های پایین</string>

@@ -221,14 +221,6 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
-    // NagramX message menu submenus (Reply / Copy / Forward / Translate); also turns the Forward buttons
-    // (selected messages, media viewer, shared media, search results) into the same Forward menu. Off: stock behaviour.
-    val messageMenuSubmenus =
-        addConfig(
-            "MessageMenuSubmenus",
-            ConfigItem.configTypeBool,
-            true
-        )
     val showRepeatAsCopy =
         addConfig(
             "RepeatAsCopy",
@@ -1854,6 +1846,14 @@ object NaConfig {
     val forwardViaShareSheet =
         addConfig(
             "ForwardViaShareSheet",
+            ConfigItem.configTypeBool,
+            true
+        )
+    // r6: Forward on selected messages (chat top / bottom bar), media viewer, shared media and search results opens the
+    // share sheet instead of the full-screen "Forward to..." chat picker. Off: stock picker.
+    val forwardWithShareSheet =
+        addConfig(
+            "ForwardWithShareSheet",
             ConfigItem.configTypeBool,
             true
         )
