@@ -5476,13 +5476,9 @@ public class AndroidUtilities {
     // do not use it: Use setLightNavigationBar for activity or dialog.
     public static void setLightNavigationBar(View view, boolean enable) {
         if (view != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // no WindowInsetsController.setSystemBarsAppearance here: on Android 11-14 its first call marks the window's
+            // appearance as app-controlled, after which SYSTEM_UI_FLAG_LIGHT_STATUS_BAR is ignored and status bar icons stay white
             changeSetSystemUiVisibility(view, View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR, enable);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                final android.view.WindowInsetsController controller = view.getWindowInsetsController();
-                if (controller != null) {
-                    controller.setSystemBarsAppearance(enable ? android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0, android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-                }
-            }
         }
     }
 
