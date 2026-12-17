@@ -4430,6 +4430,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
         } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
+            if (replyPressed) cancelCheckLongPress();
             replyPressed = false;
             replySelectorPressed = false;
             if (replySelector != null) {
@@ -4441,6 +4442,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
             if (!(x >= replyStartX && x <= replyEnd && y >= replyStartY && y <= replyStartY + replyHeight)) {
+                if (replyPressed) cancelCheckLongPress();
                 replyPressed = false;
                 replySelectorPressed = false;
                 replySelectorCanBePressed = false;
@@ -25076,7 +25078,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public void drawVideoTimestamps(Canvas canvas, int color) {
         if (currentMessageObject == null || currentMessageObject.isLivePhoto() || controlsAlpha <= 0 || !photoImage.getVisible()) return;
         float progress;
-        if (!currentMessageObject.openedInViewer && currentMessageObject.getVideoStartsTimestamp() != -1) {
+        AnimatedFileDrawable inu_playingAnimation = documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO && autoPlayingMedia ? photoImage.getAnimation() : null;
+        if (documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO && MediaController.getInstance().isPlayingMessage(currentMessageObject)) {
+            progress = currentMessageObject.audioProgress;
+        } else if (inu_playingAnimation != null && inu_playingAnimation.getDurationMs() > 0 && inu_playingAnimation.getCurrentProgressMs() > 0) {
+            progress = inu_playingAnimation.getCurrentProgressMs() / (float) inu_playingAnimation.getDurationMs();
+        } else if (!currentMessageObject.openedInViewer && currentMessageObject.getVideoStartsTimestamp() != -1) {
             progress = currentMessageObject.getVideoStartsTimestamp() / (float) currentMessageObject.getDuration();
         } else {
             progress = currentMessageObject.getVideoSavedProgress();
