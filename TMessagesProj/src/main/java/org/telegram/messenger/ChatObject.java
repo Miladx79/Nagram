@@ -86,6 +86,7 @@ public class ChatObject {
     public static final int ACTION_SEND_REACTIONS = 26;
     public static final int ACTION_MANAGE_LINKED_CHATS = 27;
     public static final int ACTION_MANAGE_WELCOME = 28;
+    public static final int ACTION_SEND_INLINE = 29;
 
     public final static int VIDEO_FRAME_NO_FRAME = 0;
     public final static int VIDEO_FRAME_REQUESTING = 1;
@@ -1637,6 +1638,7 @@ public class ChatObject {
             case ACTION_SEND_REACTIONS:
             case ACTION_SEND_PLAIN:
             case ACTION_MANAGE_LINKED_CHATS:
+            case ACTION_SEND_INLINE:
                 return true;
         }
         return false;
@@ -1702,6 +1704,8 @@ public class ChatObject {
                 return rights.send_plain;
             case ACTION_MANAGE_LINKED_CHATS:
                 return rights.manage_linked_peers;
+            case ACTION_SEND_INLINE:
+                return rights.send_inline;
         }
         return false;
     }
@@ -2168,6 +2172,13 @@ public class ChatObject {
 
     public static boolean canManageCalls(TLRPC.Chat chat) {
         return canUserDoAction(chat, ACTION_MANAGE_CALLS);
+    }
+
+    public static boolean canSendInline(TLRPC.Chat chat) {
+        if (isIgnoredChatRestrictionsForBoosters(chat)) {
+            return true;
+        }
+        return canUserDoAction(chat, ACTION_SEND_INLINE);
     }
 
     public static boolean canSendStickers(TLRPC.Chat chat) {
