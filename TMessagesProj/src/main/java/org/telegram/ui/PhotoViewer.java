@@ -6955,8 +6955,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
                 if (usedSurfaceView) {
                     Bitmap toBitmap = Bitmap.createBitmap(videoSurfaceView.getWidth(), videoSurfaceView.getHeight(), Bitmap.Config.ARGB_8888);
-                    AndroidUtilities.getBitmapFromSurface(videoSurfaceView, toBitmap, () -> {
-                        onFrame.run(toBitmap);
+                    AndroidUtilities.getBitmapFromSurface(videoSurfaceView, toBitmap, success -> {
+                        if (success) {
+                            onFrame.run(toBitmap);
+                        } else {
+                            onFrame.run(SendMessagesHelper.createVideoThumbnailAtTime(entry.path, time, null, true));
+                        }
                     });
                 } else {
                     Bitmap src = videoTextureView.getBitmap(videoTextureView.getWidth(), videoTextureView.getHeight());
@@ -9657,8 +9661,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     try {
                         if (usedSurfaceView) {
                             Bitmap toBitmap = Bitmap.createBitmap(bitmap);
-                            AndroidUtilities.getBitmapFromSurface(videoSurfaceView, toBitmap, () -> {
-                                if (animation == null) return;
+                            AndroidUtilities.getBitmapFromSurface(videoSurfaceView, toBitmap, success -> {
+                                if (!success || animation == null) return;
                                 animation.replaceAnimatedBitmap(toBitmap);
                                 animation.invalidateInternal();
                             });
@@ -9733,31 +9737,23 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 Bitmap bitmap = Bitmaps.createBitmap(videoSurfaceView.getWidth(), videoSurfaceView.getHeight(), Bitmap.Config.ARGB_8888);
                 awaitBeforeAnimation = true;
                 final boolean[] started = new boolean[1];
-                AndroidUtilities.getBitmapFromSurface(videoSurfaceView, bitmap, () -> {
-                    if (textureImageView != null) {
+                final Runnable startOnce = () -> {
+                    if (started[0]) return;
+                    started[0] = true;
+                    start.run();
+                };
+                AndroidUtilities.getBitmapFromSurface(videoSurfaceView, bitmap, success -> {
+                    if (started[0]) return;
+                    if (success && textureImageView != null) {
                         textureImageView.setImageBitmap(bitmap);
                         textureImageView.setVisibility(View.VISIBLE);
                         if (videoSurfaceView != null) {
                             videoSurfaceView.setVisibility(View.INVISIBLE);
                         }
-                        if (!started[0]) {
-                            started[0] = true;
-                            start.run();
-                        }
                     }
+                    startOnce.run();
                 });
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (!started[0]) {
-                        if (textureImageView != null) {
-                            textureImageView.setVisibility(View.VISIBLE);
-                        }
-                        if (videoSurfaceView != null) {
-                            videoSurfaceView.setVisibility(View.INVISIBLE);
-                        }
-                        started[0] = true;
-                        start.run();
-                    }
-                }, 600);
+                AndroidUtilities.runOnUIThread(startOnce, 600);
             } else {
                 textureImageView.setVisibility(View.VISIBLE);
                 videoSurfaceView.setVisibility(View.INVISIBLE);
@@ -24908,7 +24904,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private boolean captureCurrentVideoFrameToClipboard() {
         if (usedSurfaceView && videoSurfaceView != null && videoSurfaceView.getWidth() > 0 && videoSurfaceView.getHeight() > 0) {
             Bitmap bitmap = Bitmaps.createBitmap(videoSurfaceView.getWidth(), videoSurfaceView.getHeight(), Bitmap.Config.ARGB_8888);
-            AndroidUtilities.getBitmapFromSurface(videoSurfaceView, bitmap, () -> tw.nekomimi.nekogram.helpers.MessageHelper.saveFrameBitmapToClipboard(bitmap, containerView, resourcesProvider));
+            AndroidUtilities.getBitmapFromSurface(videoSurfaceView, bitmap, success -> {
+                if (success) tw.nekomimi.nekogram.helpers.MessageHelper.saveFrameBitmapToClipboard(bitmap, containerView, resourcesProvider);
+            });
             return true;
         } else if (videoTextureView != null && videoTextureView.getWidth() > 0 && videoTextureView.getHeight() > 0) {
             Bitmap bitmap = videoTextureView.getBitmap();
