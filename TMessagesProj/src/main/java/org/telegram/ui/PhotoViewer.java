@@ -4950,6 +4950,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         animatingImageView.setAnimationValues(animationValues, false, false);
         windowView.addView(animatingImageView, LayoutHelper.createFrame(40, 40));
 
+        photoCropView = null;
+        captionScrollView = null;
+        captionContainer = null;
+        textureImageView = null;
         containerView = new FrameLayoutDrawer(activity, activity);
         containerView.setFocusable(false);
         if (framesRewinder != null) {
@@ -17709,6 +17713,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         if (currentThumb != null) {
                             imageReceiver.setOrientation(currentThumb.orientation, false);
                         }
+                    } else if (currentThumb != null && imageReceiver == centerImage) {
+                        imageReceiver.setImageBitmap(new BitmapDrawable(currentThumb.bitmap));
+                        imageReceiver.setOrientation(currentThumb.orientation, false);
                     } else {
                         imageReceiver.setImageBitmap(parentActivity.getResources().getDrawable(R.drawable.photoview_placeholder));
                     }

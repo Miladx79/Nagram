@@ -2247,8 +2247,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         }
 
         View wrappedView = fragmentView;
-        containerViewBack.addView(wrappedView);
         containerViewBack.setShouldHandleBottomInsets(!preview ? edgeToEdgeSupportMode : EdgeToEdgeSupportMode.NONE);
+        containerViewBack.addView(wrappedView);
         containerViewBack.setDrawNavigationBar(!preview && drawNavigationBar);
         int menuHeight = 0;
         if (menu != null) {

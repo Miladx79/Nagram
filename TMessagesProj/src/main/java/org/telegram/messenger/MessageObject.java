@@ -13113,7 +13113,7 @@ public class MessageObject {
         if (userSpan[a] == null) {
             userSpan[a] = new SpannableStringBuilder("u");
             ColoredImageSpan span = new ColoredImageSpan(R.drawable.mini_reply_user);
-            span.spaceScaleX = .9f;
+            // E067: no spaceScaleX .9f, it reserved less width than the icon draws and overlapped the text
             if (a == 0) {
                 span.translate(0, AndroidUtilities.dp(1));
             }
