@@ -14379,6 +14379,24 @@ public class ChatActivity extends BaseFragment implements
         return true;
     }
 
+
+    // E327: slow mode counts a forwarded album once, as it goes out as one send
+    private static int getSlowmodeSendCount(SparseArray<MessageObject>[] selected) {
+        final HashSet<Long> groups = new HashSet<>();
+        int singles = 0;
+        for (SparseArray<MessageObject> side : selected) {
+            for (int i = 0; i < side.size(); i++) {
+                final long groupId = side.valueAt(i).getGroupId();
+                if (groupId == 0) {
+                    singles++;
+                } else {
+                    groups.add(groupId);
+                }
+            }
+        }
+        return singles + groups.size();
+    }
+
     private void openForward(boolean fromActionBar) {
         boolean hasSelectedAyuDeletedMessage = hasSelectedAyuDeletedMessage();
         if ((isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage) && !canCopyForwardSelected()) {
@@ -14452,6 +14470,7 @@ public class ChatActivity extends BaseFragment implements
         args.putBoolean("onlySelect", true);
         args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
         args.putInt("messagesCount", canForwardMessagesCount);
+        args.putInt("slowmodeSendCount", getSlowmodeSendCount(selectedMessagesIds));
         args.putInt("hasPoll", hasPoll);
         args.putBoolean("hasInvoice", hasInvoice);
         args.putBoolean("canSelectTopics", true);
