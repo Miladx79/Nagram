@@ -1734,9 +1734,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    public static float viewOffset = 0.0f;
-
     public class DialogsRecyclerView extends BlurredRecyclerView implements StoriesListPlaceProvider.ClippedView {
+
+        // I004: per list, not shared by every dialogs list (archive, folders, other instances)
+        public float viewOffset = 0.0f;
 
         public boolean updateDialogsOnNextDraw;
         private boolean firstLayout = true;
@@ -1777,7 +1778,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         public void setViewsOffset(float viewOffset) {
-            DialogsActivity.viewOffset = viewOffset;
+            this.viewOffset = viewOffset;
             int n = getChildCount();
             for (int i = 0; i < n; i++) {
                 getChildAt(i).setTranslationY(viewOffset);
@@ -2102,7 +2103,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (holder != null) {
                     int top = holder.itemView.getTop();
-                    if (parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
+                    if (parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN && parentPage.listView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
                         pos = Math.max(1, pos);
                     }
                     ignoreLayout = true;
