@@ -826,7 +826,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean destroyed;
 
-    private MessageObject editingMessageObject;
+    public MessageObject editingMessageObject;
     private boolean editingCaption;
 
     private TL_account.TL_businessChatLink editingBusinessLink;

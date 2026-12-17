@@ -3756,6 +3756,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     }
                 }
                 invalidate();
+                invalidateOutbounds();
             }));
             if (explanationLayout != null) {
                 for (MessageObject.TextLayoutBlock block : explanationLayout.textLayoutBlocks) {
@@ -14491,6 +14492,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
                     if (needDrawTextDefault) {
                         SpoilerEffect.renderWithRipple(this, invalidateSpoilersParent, blockSpoilersColor, 0, block.spoilersPatchedTextLayout, 0, block.textLayout, block.spoilers, canvas, currentPosition != null);
+                        if (!block.spoilers.isEmpty() && block.spoilers.get(0).getRippleProgress() != -1) {
+                            invalidateOutbounds();
+                        }
                     }
                     Emoji.emojiDrawingYOffset = 0;
                 } catch (Exception e) {
