@@ -375,7 +375,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
             @Override
             protected boolean canScroll(MotionEvent e) {
-                return currentPage == null || currentPage.is(PAGE_INFO);
+                return (currentPage == null || currentPage.is(PAGE_INFO)) && recyclerListView.getScrollState() != RecyclerView.SCROLL_STATE_DRAGGING;
             }
         };
         viewPager.setAdapter(new ViewPagerFixed.Adapter() {

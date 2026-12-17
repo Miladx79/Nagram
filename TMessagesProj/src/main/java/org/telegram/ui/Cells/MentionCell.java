@@ -83,7 +83,7 @@ public class MentionCell extends LinearLayout {
     }
 
     public void invalidateEmojis() {
-        nameTextView.invalidate();
+        invalidate();
         usernameTextView.invalidate();
     }
 
