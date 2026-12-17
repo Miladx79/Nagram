@@ -26,6 +26,7 @@ import android.graphics.Shader;
 import android.graphics.Xfermode;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.BitmapDrawable;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 
@@ -218,8 +219,20 @@ public final class AnimatedFileDrawable extends BitmapDrawable implements Animat
 
     @UiThread
     public void invalidateInternal() {
-        for (ImageReceiver imageReceiver : parents) {
-            imageReceiver.invalidate();
+        if (parents.isEmpty()) {
+            return;
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            // recycle() can run off the UI thread
+            AndroidUtilities.runOnUIThread(this::invalidateInternal);
+            return;
+        }
+        try {
+            for (ImageReceiver imageReceiver : parents) {
+                imageReceiver.invalidate();
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
         }
     }
 

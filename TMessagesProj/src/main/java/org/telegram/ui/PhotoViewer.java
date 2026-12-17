@@ -7455,7 +7455,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             @Override
             public void setAlpha(float alpha) {
                 super.setAlpha(alpha);
-                windowView.invalidate();
+                if (windowView != null) {
+                    windowView.invalidate();
+                }
             }
         };
         stickerMakerBackgroundView.setVisibility(View.GONE);
@@ -18956,6 +18958,13 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void closePhoto(boolean animated, boolean fromEditMode) {
+        // the selected-photos strip can be mid-scroll while its data was already cleared (e.g. after scheduling)
+        if (selectedPhotosListView != null) {
+            selectedPhotosListView.stopScroll();
+        }
+        if (selectedPhotosAdapter != null) {
+            selectedPhotosAdapter.notifyDataSetChanged();
+        }
         if (stickerMakerView != null) {
             stickerMakerView.isThanosInProgress = false;
             if (cutOutBtn.isCancelState()) {

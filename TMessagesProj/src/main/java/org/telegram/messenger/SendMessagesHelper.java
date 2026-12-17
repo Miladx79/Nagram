@@ -2654,7 +2654,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         newMsg.flags &=~ 64;
                     }
                 }
-                if (!newMsg.entities.isEmpty()) {
+                if (newMsg.entities != null && !newMsg.entities.isEmpty()) {
                     newMsg.flags |= TLRPC.MESSAGE_FLAG_HAS_ENTITIES;
                 }
                 if (newMsg.attachPath == null) {
