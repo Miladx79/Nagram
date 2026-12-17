@@ -564,13 +564,13 @@ public class FileRefController extends BaseController {
                 TLRPC.TL_messages_getScheduledMessages req = new TLRPC.TL_messages_getScheduledMessages();
                 req.peer = getMessagesController().getInputPeer(messageObject.getDialogId());
                 req.id.add(messageObject.getRealId());
-                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
+                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, detachFromHistory(response), error, true, false));
             } else if (messageObject.isQuickReply()) {
                 TLRPC.TL_messages_getQuickReplyMessages req = new TLRPC.TL_messages_getQuickReplyMessages();
                 req.shortcut_id = messageObject.getQuickReplyId();
                 req.flags |= 1;
                 req.id.add(messageObject.getRealId());
-                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
+                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, detachFromHistory(response), error, true, false));
             } else if (messageObject.messageOwner != null && messageObject.messageOwner.rich_message != null && richMessagePeer != null) {
                 TL_iv.getRichMessage req = new TL_iv.getRichMessage();
                 req.peer = richMessagePeer;
@@ -1123,6 +1123,22 @@ public class FileRefController extends BaseController {
         }
     }
 
+    // scheduled messages and quick replies have their own id spaces that overlap with the chat history:
+    // their refreshed copies must never be written over history messages with the same id
+    private static class DetachedMessages extends TLRPC.TL_messages_messages {
+    }
+
+    private static TLObject detachFromHistory(TLObject response) {
+        if (!(response instanceof TLRPC.messages_Messages)) {
+            return response;
+        }
+        DetachedMessages detached = new DetachedMessages();
+        detached.messages = ((TLRPC.messages_Messages) response).messages;
+        detached.users = ((TLRPC.messages_Messages) response).users;
+        detached.chats = ((TLRPC.messages_Messages) response).chats;
+        return detached;
+    }
+
     private boolean onRequestComplete(String locationKey, String parentKey, TLObject response, TLRPC.TL_error error, boolean cache, boolean fromCache) {
         boolean found = false;
         String cacheKey = parentKey;
@@ -1213,13 +1229,13 @@ public class FileRefController extends BaseController {
                             result = getFileReference(message.action.photo, requester.location, needReplacement, locationReplacement);
                         }
                         if (result != null) {
-                            if (cache) {
+                            if (cache && !(res instanceof DetachedMessages)) {
                                 getMessagesStorage().replaceMessageIfExists(message, res.users, res.chats, false);
                             }
                             break;
                         }
                     }
-                    if (result == null) {
+                    if (result == null && !(res instanceof DetachedMessages)) {
                         getMessagesStorage().replaceMessageIfExists(res.messages.get(0), res.users, res.chats, true);
                         if (BuildVars.DEBUG_VERSION) {
                             FileLog.d("file ref not found in messages, replacing message");
@@ -1615,7 +1631,7 @@ public class FileRefController extends BaseController {
                         result = getFileReference(message.action.photo, location, needReplacement, locationReplacement);
                     }
                 }
-                if (result == null) {
+                if (result == null && !(res instanceof DetachedMessages)) {
                     getMessagesStorage().replaceMessageIfExists(res.messages.get(0), res.users, res.chats, true);
                     if (BuildVars.DEBUG_VERSION) {
                         FileLog.d("file ref not found in messages, replacing message");
