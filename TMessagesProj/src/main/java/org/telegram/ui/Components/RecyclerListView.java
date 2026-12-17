@@ -177,6 +177,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     private GestureDetectorFixDoubleTap gestureDetector;
     private View currentChildView;
+
     private int currentChildPosition;
     private boolean interceptedByChild;
     private boolean wasPressed;
@@ -278,6 +279,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
 
         default void onLongClickRelease() {
+        }
+
+        default boolean inu_consumeScroll() {
+            return true;
         }
     }
 
@@ -1160,7 +1165,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 @Override
                 public boolean onDoubleTap(MotionEvent e) {
-                    if (doubleTapView != null && onItemClickListenerExtended != null && onItemClickListenerExtended.hasDoubleTap(doubleTapView, currentChildPosition)) {
+                    if (doubleTapView != null && doubleTapView == currentChildView && onItemClickListenerExtended != null && onItemClickListenerExtended.hasDoubleTap(doubleTapView, currentChildPosition)) {
                         onItemClickListenerExtended.onDoubleTap(doubleTapView, currentChildPosition, e.getX(), e.getY());
                         doubleTapView = null;
                         return true;
@@ -1262,7 +1267,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 @Override
                 public boolean hasDoubleTap(MotionEvent e) {
-                    return onItemLongClickListenerExtended != null;
+                    return currentChildView != null && onItemClickListenerExtended != null && onItemClickListenerExtended.hasDoubleTap(currentChildView, currentChildPosition);
                 }
             });
             gestureDetector.setIsLongpressEnabled(false);
@@ -1291,6 +1296,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     final int count = viewGroup.getChildCount();
                     for (int i = count - 1; i >= 0; i--) {
                         final View child = viewGroup.getChildAt(i);
+                        if (child.getVisibility() != VISIBLE) {
+                            continue;
+                        }
                         if (x >= child.getLeft() && x <= child.getRight() && y >= child.getTop() && y <= child.getBottom()) {
                             if (child.isClickable()) {
                                 // todo: recursion search ???
@@ -2623,7 +2631,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     @Override
     public boolean dispatchNestedPreScroll(int dx, int dy, int[] consumed, int[] offsetInWindow, int type) {
-        if (longPressCalled) {
+        if (longPressCalled && (onItemLongClickListenerExtended == null || onItemLongClickListenerExtended.inu_consumeScroll())) {
             if (onItemLongClickListenerExtended != null) {
                 onItemLongClickListenerExtended.onMove(dx, dy);
             }

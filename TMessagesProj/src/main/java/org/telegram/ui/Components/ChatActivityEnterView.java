@@ -826,7 +826,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean destroyed;
 
-    private MessageObject editingMessageObject;
+    public MessageObject editingMessageObject;
     private boolean editingCaption;
 
     private TL_account.TL_businessChatLink editingBusinessLink;
@@ -8738,7 +8738,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                             return false;
                         }
                     }
-                    if (inputContentInfo.getDescription().hasMimeType("image/gif") || SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri())) {
+                    boolean isGboardSticker = inputContentInfo.getDescription().getExtras() != null && inputContentInfo.getDescription().getExtras().getBoolean("com.google.android.inputmethod.content.IS_STICKER");
+                    if (inputContentInfo.getDescription().hasMimeType("image/gif") || isGboardSticker || (inputContentInfo.getDescription().hasMimeType("image/webp") && SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri()))) {
                         if (isInScheduleMode()) {
                             AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> send(inputContentInfo, notify, scheduleDate, scheduleRepeatPeriod), resourcesProvider);
                         } else {
@@ -11643,7 +11644,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public CharSequence getSlowModeTimer() {
-        return slowModeTimer > 0 ? slowModeButton.getText() : null;
+        return slowModeTimer > 0 && editingMessageObject == null ? slowModeButton.getText() : null;
     }
 
     private void updateSlowModeText() {
@@ -15973,9 +15974,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     attachButton.setScaleX(0.5f);
                     attachButton.setScaleY(0.5f);
                 }
-                audioVideoButtonContainer.setScaleX(0.1f);
-                audioVideoButtonContainer.setScaleY(0.1f);
-                audioVideoButtonContainer.setAlpha(0.0f);
+                audioVideoSendButton.setScaleX(0.1f);
+                audioVideoSendButton.setScaleY(0.1f);
+                audioVideoSendButton.setAlpha(0.0f);
                 audioVideoButtonContainer.setVisibility(GONE);
             } else {
                 getSendButtonInternal().setScaleX(0.1f);

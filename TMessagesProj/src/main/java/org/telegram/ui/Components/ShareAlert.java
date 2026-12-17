@@ -733,7 +733,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         pickerBottomLayout.setVisibility(visibility);
                     }
                 } else {
-                    if (!commentTextView.isPopupVisible()) {
+                    if (!commentTextView.isPopupShowing()) {
                         commentTextView.hideEmojiView();
                     }
                     if (pickerBottomLayout != null) {

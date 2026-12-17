@@ -16571,6 +16571,30 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    // I122: an edit and a reaction update for the same message in one batch: keep the reactions from the reaction update
+    private static void mergeMessageReactionUpdates(ArrayList<TLRPC.Update> updates) {
+        for (int a = 0, size = updates.size(); a < size; a++) {
+            TLRPC.Update baseUpdate = updates.get(a);
+            TLRPC.Message message;
+            if (baseUpdate instanceof TL_update.TL_updateEditChannelMessage) {
+                message = ((TL_update.TL_updateEditChannelMessage) baseUpdate).message;
+            } else if (baseUpdate instanceof TL_update.TL_updateEditMessage) {
+                message = ((TL_update.TL_updateEditMessage) baseUpdate).message;
+            } else {
+                continue;
+            }
+            long dialogId = MessageObject.getDialogId(message);
+            for (int b = 0; b < size; b++) {
+                if (updates.get(b) instanceof TL_update.TL_updateMessageReactions) {
+                    TL_update.TL_updateMessageReactions update = (TL_update.TL_updateMessageReactions) updates.get(b);
+                    if (message.id == update.msg_id && dialogId == MessageObject.getPeerId(update.peer)) {
+                        MessageObject.updateReactions(message, update.reactions);
+                    }
+                }
+            }
+        }
+    }
+
     public static long getUpdateChannelId(TLRPC.Update update) {
         if (update instanceof TL_update.TL_updateNewChannelMessage) {
             return ((TL_update.TL_updateNewChannelMessage) update).message.peer_id.channel_id;
@@ -16912,6 +16936,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             if (!needGetDiff) {
                 getMessagesStorage().putUsersAndChats(updates.users, updates.chats, true, true);
+                mergeMessageReactionUpdates(updates.updates);
                 Collections.sort(updates.updates, updatesComparator);
                 for (int a = 0; a < updates.updates.size(); a++) {
                     TLRPC.Update update = updates.updates.get(a);
@@ -17207,6 +17232,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             return true;
         }
+        mergeMessageReactionUpdates(updates);
         long currentTime = System.currentTimeMillis();
         boolean printChanged = false;
 
@@ -19878,6 +19904,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                     updateDialogs = true;
                                     break;
                                 } else if (oldObject.getDialogId() == newMessage.getDialogId() && oldObject.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage && oldObject.replyMessageObject != null && oldObject.replyMessageObject.getId() == newMessage.getId()) {
+                                    if (oldObject.replyMessageObject.isSpoilersRevealed) newMessage.isSpoilersRevealed = true;
                                     oldObject.replyMessageObject = newMessage;
                                     oldObject.generatePinMessageText(null, null);
                                     updateDialogs = true;

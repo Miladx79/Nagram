@@ -578,6 +578,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean checkingImportDialog;
 
     private int messagesCount;
+    private int slowmodeSendCount; // E327: an album goes out as one send under slow mode
     private int hasPoll;
     private boolean hasInvoice;
 
@@ -2173,6 +2174,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
+        // I474: the list padding as it is once the forum view has hidden the folder tabs, so the
+        // dialogs list does not jump when opening / closing forum topics
+        private int calculatePaddingTopNoFilterTabs() {
+            int t = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
+            if (hasStories && !actionModeFullyShowed) {
+                t += dp(DialogStoriesCell.HEIGHT_IN_DP);
+            }
+            if (!actionModeFullyShowed) {
+                t += searchFieldHeight();
+            }
+            final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
+            if (topPanelLayout != null) {
+                t += (int) topPanelLayout.getAnimatedHeightWithPadding(dp(14));
+            }
+            t -= dp(5 * topPanelsVisibility);
+            return t;
+        }
+
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             super.onLayout(changed, l, t, r, b);
@@ -2425,7 +2444,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             if (anchorView != null) {
                 if (animationSupportListView != null) {
-                    int topPadding = this.topPadding;
+                    int topPadding = calculatePaddingTopNoFilterTabs();
                     animationSupportListView.setPadding(getPaddingLeft(), topPadding, getPaddingLeft(), getPaddingBottom());
                     if (anchorView != null) {
                         DialogsAdapter adapter = (DialogsAdapter) animationSupportListView.getAdapter();
@@ -2846,6 +2865,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             resetDelegate = arguments.getBoolean("resetDelegate", true);
             messagesCount = arguments.getInt("messagesCount", 0);
+            slowmodeSendCount = arguments.getInt("slowmodeSendCount", messagesCount);
             hasPoll = arguments.getInt("hasPoll", 0);
             hasInvoice = arguments.getBoolean("hasInvoice", false);
             showSetPasswordConfirm = arguments.getBoolean("showSetPasswordConfirm", showSetPasswordConfirm);
@@ -3286,6 +3306,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void setTitleOverlayText(String title, int titleId, Runnable action) {
+        if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment()) {
+            return;
+        }
         super.setTitleOverlayText(title, titleId, action);
         if (actionBar != null && selectAnimatedEmojiDialog != null && selectAnimatedEmojiDialog.getContentView() instanceof SelectAnimatedEmojiDialog) {
             SimpleTextView textView = actionBar.getTitleTextView();
@@ -3524,6 +3547,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 searching = false;
                 searchWas = false;
+                if (switchItem != null) {
+                    switchItem.setVisibility(View.VISIBLE);
+                }
                 if (viewPages[0] != null) {
                     viewPages[0].listView.setEmptyView(folderId == 0 ? viewPages[0].progressView : null);
                     showSearch(false, false, true);
@@ -4709,6 +4735,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         finishPreviewFragment();
                     }
                 }
+
+                @Override
+                public boolean inu_consumeScroll() {
+                    return parentLayout != null && parentLayout.isInPreviewMode();
+                }
             });
             viewPage.swipeController = new SwipeController(viewPage);
             viewPage.recyclerItemsEnterAnimator = new RecyclerItemsEnterAnimator(viewPage.listView, false);
@@ -5800,6 +5831,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 updateFilterTabs(false, true);
                 checkUi_searchFieldHint();
                 updateDialogsHint();
+                if (!hasFragment() && getParentLayout() != null) {
+                    getParentLayout().updateTitleOverlay();
+                }
             }
 
             @Override
@@ -7893,7 +7927,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     /** Same rule as validateSlowModeDialog, without the alert. */
     private boolean passesSlowModeSilently(long dialogId) {
-        if (messagesCount <= 1 && (commentView == null || commentView.getVisibility() != View.VISIBLE || TextUtils.isEmpty(commentView.getFieldText()))) {
+        if (slowmodeSendCount <= 1 && (commentView == null || commentView.getVisibility() != View.VISIBLE || TextUtils.isEmpty(commentView.getFieldText()))) {
             return true;
         }
         if (!DialogObject.isChatDialog(dialogId)) {
@@ -10933,7 +10967,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean validateSlowModeDialog(long dialogId) {
-        if (messagesCount <= 1 && (commentView == null || commentView.getVisibility() != View.VISIBLE || TextUtils.isEmpty(commentView.getFieldText()))) {
+        if (slowmodeSendCount <= 1 && (commentView == null || commentView.getVisibility() != View.VISIBLE || TextUtils.isEmpty(commentView.getFieldText()))) {
             return true;
         }
         if (!DialogObject.isChatDialog(dialogId)) {
