@@ -736,6 +736,10 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
                 canvas.restore();
             }
             super.onDraw(canvas);
+            na_drawAnimatedEmojis(canvas);
+        }
+
+        protected void na_drawAnimatedEmojis(Canvas canvas) {
             boolean restore = false;
             try {
                 Layout layout = getLayout();
@@ -745,7 +749,7 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
                     restore = true;
                     canvas.translate(getPaddingLeft(), offset);
                 }
-                stack = AnimatedEmojiSpan.update(emojiCacheType(), this, stack, getLayout());
+                stack = AnimatedEmojiSpan.update(emojiCacheType(), na_getEmojiView(), stack, getLayout());
                 if (emojiColorIsLink && (emojiColorFilter == null || emojiColorFilterColor != getPaint().linkColor)) {
                     emojiColorFilter = new PorterDuffColorFilter(emojiColorFilterColor = getPaint().linkColor, PorterDuff.Mode.SRC_IN);
                 }
@@ -761,6 +765,10 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
 
         protected int emojiCacheType() {
             return AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES;
+        }
+
+        protected View na_getEmojiView() {
+            return this;
         }
 
         private boolean emojiColorIsLink = true;
@@ -782,7 +790,7 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
         @Override
         public void setText(CharSequence text, TextView.BufferType type) {
             super.setText(text, type);
-            stack = AnimatedEmojiSpan.update(emojiCacheType(), this, stack, getLayout());
+            stack = AnimatedEmojiSpan.update(emojiCacheType(), na_getEmojiView(), stack, getLayout());
         }
 
         @Override
@@ -791,19 +799,19 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
                 widthMeasureSpec = MeasureSpec.makeMeasureSpec(Math.min(maxWidth, MeasureSpec.getSize(widthMeasureSpec)), MeasureSpec.getMode(widthMeasureSpec));
             }
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-            stack = AnimatedEmojiSpan.update(emojiCacheType(), this, stack, getLayout());
+            stack = AnimatedEmojiSpan.update(emojiCacheType(), na_getEmojiView(), stack, getLayout());
         }
 
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
-            stack = AnimatedEmojiSpan.update(emojiCacheType(), this, stack, getLayout());
+            stack = AnimatedEmojiSpan.update(emojiCacheType(), na_getEmojiView(), stack, getLayout());
         }
 
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
-            AnimatedEmojiSpan.release(this, stack);
+            AnimatedEmojiSpan.release(na_getEmojiView(), stack);
         }
 
         public boolean hasLinks() {
