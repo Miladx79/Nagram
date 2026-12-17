@@ -2948,6 +2948,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                             updateMediaPaths(msgObj1, message, message.id, null, true, message.params);
                                             int existFlags = msgObj1.getMediaExistanceFlags();
                                             newMsgObj1.id = message.id;
+                                            if (!currentSchedule) newMsgObj1.date = message.date; // keep the server send time, like the short-sent path
                                             sentCount++;
 
                                             if (scheduled != currentSchedule) {
@@ -8113,6 +8114,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 }
                                 existFlags = msgObj.getMediaExistanceFlags();
                                 newMsgObj.id = message.id;
+                                if (!currentSchedule) newMsgObj.date = message.date; // keep the server send time, like the short-sent path
                                 newMsgObj.quick_reply_shortcut_id = message.quick_reply_shortcut_id;
                                 if (newMsgObj.quick_reply_shortcut_id != 0) {
                                     newMsgObj.flags |= 1073741824;
@@ -8650,6 +8652,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 updateMediaPaths(msgObj, message, message.id, originalPath, false, params);
                                 existFlags = msgObj.getMediaExistanceFlags();
                                 newMsgObj.id = message.id;
+                                if (!currentSchedule) newMsgObj.date = message.date; // keep the server send time, like the short-sent path
                             } else {
                                 isSentError = true;
                                 existFlags = 0;

@@ -4457,8 +4457,14 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
             TLRPC.Dialog dialog = dialogs_dict.get(did);
-            if (dialog != null && dialog.top_message == msgId) {
+            final int sentDate = args[2] instanceof TLRPC.Message ? ((TLRPC.Message) args[2]).date : 0;
+            if (dialog != null && (dialog.top_message == msgId || dialog.top_message == newMsgId && sentDate > dialog.last_message_date)) {
                 dialog.top_message = newMsgId;
+                // sort the chat by the confirmed server time, not the local send time
+                if (sentDate > dialog.last_message_date) {
+                    dialog.last_message_date = sentDate;
+                    sortDialogs(null);
+                }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             }
             if (DialogObject.isChatDialog(did)) {
