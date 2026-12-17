@@ -102,7 +102,8 @@ public class Vector<T extends TLObject> extends TLObject {
         }
 
         public static Long TLDeserialize(InputSerializedData stream, int constructor, boolean exception) {
-            return new Long(constructor, stream.readInt32(exception));
+            // A bare long has no constructor: the int read as one is its low half (little-endian), the next its high half.
+            return new Long(stream.readInt32(exception), constructor);
         }
 
         @Override
@@ -116,13 +117,13 @@ public class Vector<T extends TLObject> extends TLObject {
         }
     }
 
-    public static Vector<Int> TLDeserializeLong(InputSerializedData stream, int constructor, boolean exception) {
+    public static Vector<Long> TLDeserializeLong(InputSerializedData stream, int constructor, boolean exception) {
         if (constructor != Vector.constructor) {
             TLParseException.doThrowOrLog(stream, "Vector", constructor, exception);
             return null;
         }
 
-        Vector<Int> vector = new Vector<Int>(Int::TLDeserialize);
+        Vector<Long> vector = new Vector<Long>(Long::TLDeserialize);
         vector.readParams(stream, exception);
         return vector;
     }

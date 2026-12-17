@@ -261,10 +261,13 @@ void ConnectionsManager::select() {
                 }
             }
         }
+        // A generic request (a sent message, an edit) still waiting shortly after the app went to the background keeps
+        // tgnet awake so it can finish, as downloads and uploads do. The engine keeps its own rule above.
+        bool keepForGeneric = !engineMode && backgroundPauseTime != 0 && llabs(now - backgroundPauseTime) < CONNECTION_BACKGROUND_PENDING_KEEP_TIME;
         if (!dontSleep) {
             for (auto & runningRequest : runningRequests) {
                 Request *request = runningRequest.get();
-                if (request->connectionType & ConnectionTypeDownload || request->connectionType & ConnectionTypeUpload) {
+                if (request->connectionType & ConnectionTypeDownload || request->connectionType & ConnectionTypeUpload || (keepForGeneric && request->connectionType & ConnectionTypeGeneric && !request->cancelled)) {
                     dontSleep = true;
                     break;
                 }
@@ -273,7 +276,7 @@ void ConnectionsManager::select() {
         if (!dontSleep) {
             for (auto & iter : requestsQueue) {
                 Request *request = iter.get();
-                if (request->connectionType & ConnectionTypeDownload || request->connectionType & ConnectionTypeUpload) {
+                if (request->connectionType & ConnectionTypeDownload || request->connectionType & ConnectionTypeUpload || (keepForGeneric && request->connectionType & ConnectionTypeGeneric && !request->cancelled)) {
                     dontSleep = true;
                     break;
                 }
@@ -293,7 +296,7 @@ void ConnectionsManager::select() {
             return;
         } else {
             lastPauseTime = now;
-            if (LOGS_ENABLED) DEBUG_D("don't sleep because of salt, upload or download request");
+            if (LOGS_ENABLED) DEBUG_D("don't sleep because of salt, upload, download or pending generic request");
         }
     }
     if (networkPaused) {
@@ -1047,6 +1050,7 @@ void ConnectionsManager::onConnectionDataReceived(Connection *connection, Native
             if (processedStatus == 2) {
                 if (object == nullptr) {
                     connection->recreateSession();
+                    clearRequestsForRecreatedSession(connection, datacenter);
                     connection->reconnect();
                     return;
                 } else {
@@ -1524,6 +1528,7 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
             if (processedStatus == 2) {
                 if (innerMessage->unparsedBody != nullptr) {
                     connection->recreateSession();
+                    clearRequestsForRecreatedSession(connection, datacenter);
                     connection->reconnect();
                     return;
                 }
@@ -1678,7 +1683,7 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
                 }
 
                 if (realId != 0) {
-                    auto time = (int64_t) (messageId / 4294967296.0 * 1000);
+                    auto time = (int64_t) (realId / 4294967296.0 * 1000);
                     int64_t currentTime = getCurrentTimeMillis();
                     timeDifference = (int32_t) ((time - currentTime) / 1000 - currentPingTime / 2);
                 }
@@ -1858,6 +1863,21 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
                 delegate->onUnparsedMessageReceived(messageId, data, connection->getConnectionType(), instanceNum);
                 data->reuse();
             }
+        }
+    }
+}
+
+// A recreated session forgets the msg_ids its requests were sent under, so their answers can never arrive: send them
+// again on the new session instead of leaving them waiting for a timeout.
+void ConnectionsManager::clearRequestsForRecreatedSession(Connection *connection, Datacenter *datacenter) {
+    for (auto & runningRequest : runningRequests) {
+        Request *request = runningRequest.get();
+        Datacenter *requestDatacenter = getDatacenterWithId(request->datacenterId);
+        // A download socket has a session of its own; its siblings keep theirs.
+        bool sameDownloadConnection = connection->getConnectionType() != ConnectionTypeDownload ||
+                                      (request->connectionType >> 16) == connection->getConnectionNum();
+        if (sameDownloadConnection && request->connectionType & connection->getConnectionType() && requestDatacenter != nullptr && requestDatacenter->getDatacenterId() == datacenter->getDatacenterId()) {
+            request->clear(true);
         }
     }
 }
@@ -4072,9 +4092,15 @@ void ConnectionsManager::resumeNetwork(bool partial) {
         } else {
             lastPauseTime = 0;
             lastMonotonicPauseTime = 0;
+            backgroundPauseTime = 0;
             lastSystemPauseTime = 0;
             networkPaused = false;
             if (LOGS_ENABLED) DEBUG_D("wakeup network account%u", instanceNum);
+            if (!engineMode) {
+                for (auto & datacenter : datacenters) {
+                    datacenter.second->restartConnectsStartedWhilePaused();
+                }
+            }
         }
         if (engineMode) {
             engineSetOnline(lastPauseTime == 0);
@@ -4098,7 +4124,7 @@ void ConnectionsManager::pauseNetwork() {
     if (lastPauseTime != 0) {
         return;
     }
-    lastMonotonicPauseTime = lastPauseTime = getCurrentTimeMonotonicMillis();
+    backgroundPauseTime = lastMonotonicPauseTime = lastPauseTime = getCurrentTimeMonotonicMillis();
     lastSystemPauseTime = getCurrentTime();
     if (engineMode) {
         scheduleTask([&] {

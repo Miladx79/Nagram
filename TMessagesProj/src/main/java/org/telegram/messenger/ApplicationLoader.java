@@ -75,6 +75,7 @@ public class ApplicationLoader extends Application {
     public static volatile Context applicationContext;
 
     public static volatile NetworkInfo currentNetworkInfo;
+    private static volatile boolean lastNetworkOnline = true;
     public static volatile Handler applicationHandler;
 
     private static ConnectivityManager connectivityManager;
@@ -250,6 +251,8 @@ public class ApplicationLoader extends Application {
 
                     }
 
+                    lastNetworkOnline = isNetworkOnline();
+
                     boolean isSlow = isConnectionSlow();
                     for (int a : SharedConfig.activeAccounts) {
                         ConnectionsManager.getInstance(a).checkConnection();
@@ -264,6 +267,24 @@ public class ApplicationLoader extends Application {
             };
             IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
             ApplicationLoader.applicationContext.registerReceiver(networkStateReceiver, filter);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                // The last CONNECTIVITY_ACTION can come before the network is usable (a VPN gets its underlying network
+                // back after the broadcast), which left accounts on "Waiting for network": check again on the default
+                // network's changes, only while offline since capabilities change often (bandwidth estimates).
+                connectivityManager.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+                    @Override
+                    public void onBlockedStatusChanged(@NonNull Network network, boolean blocked) {
+                        AndroidUtilities.runOnUIThread(() -> networkStateReceiver.onReceive(applicationContext, null));
+                    }
+
+                    @Override
+                    public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
+                        if (!lastNetworkOnline) {
+                            AndroidUtilities.runOnUIThread(() -> networkStateReceiver.onReceive(applicationContext, null));
+                        }
+                    }
+                });
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }

@@ -82,6 +82,8 @@ public class SimpleTextView extends View implements Drawable.Callback {
 
     private boolean scrollNonFitText;
     private boolean textDoesNotFit;
+    /** A right-to-left line cut by the gradient: its start (right end) is shown and the fade is on the left. */
+    private boolean rtlTruncated;
     private float scrollingOffset;
     private long lastUpdateTime;
     private int currentScrollDelay;
@@ -276,7 +278,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
         if (forceEllipsizeByGradientLeft != null) {
             ellipsizeLeft = forceEllipsizeByGradientLeft;
         } else {
-            ellipsizeLeft = false;
+            ellipsizeLeft = rtlTruncated;
 //            ellipsizeLeft = getAlignment() == Layout.Alignment.ALIGN_NORMAL && LocaleController.isRTL || getAlignment() == Layout.Alignment.ALIGN_OPPOSITE && !LocaleController.isRTL;
         }
         if ((fadeEllpsizePaint == null || fadeEllpsizePaintWidth != dp(ellipsizeByGradientWidthDp) || ellipsizeByGradientLeft != ellipsizeLeft) && ellipsizeByGradient) {
@@ -369,6 +371,11 @@ public class SimpleTextView extends View implements Drawable.Callback {
                 }
             }
             textDoesNotFit = textWidth + rightDrawableWidth > (width - paddingRight);
+            // A left-aligned RTL line (a Persian name) starts at its right end: shift it so that end shows, not its last words.
+            rtlTruncated = ellipsizeByGradient && !scrollNonFitText && textWidth > (width - paddingRight) && layout.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT && (gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.LEFT;
+            if (rtlTruncated) {
+                offsetX -= textWidth - (width - paddingRight);
+            }
             checkUi_layerType();
 
             if (fullLayout != null && fullLayoutAdditionalWidth > 0) {
