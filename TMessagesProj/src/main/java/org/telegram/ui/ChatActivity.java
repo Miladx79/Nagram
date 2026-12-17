@@ -25828,7 +25828,6 @@ public class ChatActivity extends BaseFragment implements
                         obj.messageOwner.grouped_id = grouped_id;
                     }
                     TLRPC.MessageFwdHeader fwdHeader = obj.messageOwner.fwd_from;
-                    final ArrayList<TLRPC.MessageEntity> oldEntities = obj.messageOwner.entities;
                     obj.messageOwner = newMsgObj;
                     if (fwdHeader != null && newMsgObj.fwd_from != null && !TextUtils.isEmpty(newMsgObj.fwd_from.from_name)) {
                         // the server hid the original author: show its header instead of the local one
@@ -25840,8 +25839,9 @@ public class ChatActivity extends BaseFragment implements
 
                     if (newMsgObj.media instanceof TLRPC.TL_messageMediaGame) {
                         obj.applyNewText();
-                    } else if (!TextUtils.isEmpty(newMsgObj.message) && !inu_sameEntities(oldEntities, newMsgObj.entities)) {
-                        // the server added entities (links, mentions...) to the sent text: rebuild it so they show
+                    } else if (!TextUtils.isEmpty(newMsgObj.message) && newMsgObj.entities != null && !newMsgObj.entities.isEmpty()) {
+                        // the server may have added entities (links, mentions...) to the sent text: rebuild it so they show
+                        // (the local message object is often updated in place, so the old entities can't be compared)
                         if (obj.type == MessageObject.TYPE_TEXT || obj.type == MessageObject.TYPE_EMOJIS) {
                             obj.applyNewText();
                             textUpdated = true;
@@ -29977,22 +29977,6 @@ public class ChatActivity extends BaseFragment implements
             sponsoredMessagesCount++;
         }
         return sponsoredMessagesCount;
-    }
-
-    private static boolean inu_sameEntities(ArrayList<TLRPC.MessageEntity> a, ArrayList<TLRPC.MessageEntity> b) {
-        final int sizeA = a == null ? 0 : a.size();
-        final int sizeB = b == null ? 0 : b.size();
-        if (sizeA != sizeB) {
-            return false;
-        }
-        for (int i = 0; i < sizeA; i++) {
-            TLRPC.MessageEntity x = a.get(i);
-            TLRPC.MessageEntity y = b.get(i);
-            if (x == null || y == null || x.getClass() != y.getClass() || x.offset != y.offset || x.length != y.length) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent) {
