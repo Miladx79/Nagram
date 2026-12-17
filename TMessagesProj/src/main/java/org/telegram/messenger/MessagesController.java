@@ -15641,6 +15641,17 @@ public class MessagesController extends BaseController implements NotificationCe
                 TLRPC.updates_Difference res = (TLRPC.updates_Difference) response;
                 if (res instanceof TLRPC.TL_updates_differenceTooLong) {
                     AndroidUtilities.runOnUIThread(() -> {
+                        final TLRPC.User selfUser = getUserConfig().getCurrentUser();
+                        if (selfUser != null && selfUser.bot) {
+                            // bot accounts can't call messages.getDialogs, so resetDialogs would never finish
+                            // and updates would stall: jump to the new state and keep receiving updates
+                            getMessagesStorage().setLastPtsValue(res.pts);
+                            getMessagesStorage().setLastDateValue(date);
+                            getMessagesStorage().setLastQtsValue(qts);
+                            gettingDifference = false;
+                            getDifference();
+                            return;
+                        }
                         loadedFullUsers.clear();
                         loadedFullChats.clear();
                         resetDialogs(true, getMessagesStorage().getLastSeqValue(), res.pts, date, qts);
