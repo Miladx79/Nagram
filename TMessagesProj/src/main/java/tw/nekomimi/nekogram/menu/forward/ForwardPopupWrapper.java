@@ -12,7 +12,7 @@ import org.telegram.ui.Components.PopupSwipeBackLayout;
 
 /**
  * Forward submenu of the message menu (long press on Forward): without quote, without caption, to Saved Messages.
- * Ported from NagramX, GPL-3.0 (Saved Messages added for Nagram). The items come from {@link ForwardMenu}.
+ * Ported from NagramX, GPL-3.0 (Saved Messages added for Nagram).
  */
 public class ForwardPopupWrapper {
 
@@ -30,9 +30,17 @@ public class ForwardPopupWrapper {
             ActionBarMenuItem.addColoredGap(windowLayout, resourcesProvider);
         }
 
-        ForwardMenu.fill(false, ForwardItem.hasCaption(selectedObject, selectedObjectGroup), canSaveToSaved, (id, iconResId, iconDrawable, text) -> {
-            var item = ActionBarMenuItem.addItem(false, false, windowLayout, iconResId, iconDrawable, text, false, resourcesProvider);
-            item.setOnClickListener(view -> delegate.onItemClick(id));
-        });
+        var noQuote = ActionBarMenuItem.addItem(false, false, windowLayout, 0, new ForwardDrawable(ForwardItem.ID_FORWARD_NOQUOTE), getString(R.string.NoQuoteForward), false, resourcesProvider);
+        noQuote.setOnClickListener(view -> delegate.onItemClick(ForwardItem.ID_FORWARD_NOQUOTE));
+
+        if (ForwardItem.hasCaption(selectedObject, selectedObjectGroup)) {
+            var noCaption = ActionBarMenuItem.addItem(false, false, windowLayout, 0, new ForwardDrawable(ForwardItem.ID_FORWARD_NOCAPTION), getString(R.string.NoCaptionForward), false, resourcesProvider);
+            noCaption.setOnClickListener(view -> delegate.onItemClick(ForwardItem.ID_FORWARD_NOCAPTION));
+        }
+
+        if (canSaveToSaved) {
+            var save = ActionBarMenuItem.addItem(false, false, windowLayout, R.drawable.msg_saved, getString(R.string.AddToSavedMessages), false, resourcesProvider);
+            save.setOnClickListener(view -> delegate.onItemClick(ForwardItem.ID_SAVE_MESSAGE));
+        }
     }
 }

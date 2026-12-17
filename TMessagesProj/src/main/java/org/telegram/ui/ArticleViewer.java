@@ -5108,7 +5108,24 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             windowLayoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
 
-        textSelectionHelper = new TextSelectionHelper.ArticleTextSelectionHelper();
+        textSelectionHelper = new TextSelectionHelper.ArticleTextSelectionHelper() {
+            // Nagram: in a local text file (.txt / .md / .diff) Select all sits next to Copy and takes the whole file
+            @Override
+            protected boolean selectAllInMainBar() {
+                return isLocalDocumentPage();
+            }
+
+            @Override
+            protected boolean onSelectAllOverride() {
+                return selectWholeLocalDocument();
+            }
+
+            @Override
+            protected CharSequence getSelectedText() {
+                CharSequence whole = wholeLocalDocumentTextIfSelected();
+                return whole != null ? whole : super.getSelectedText();
+            }
+        };
         textSelectionHelper.setParentView(pages[0].listView);
         if (MessagesController.getInstance(currentAccount).getTranslateController().isContextTranslateEnabled()) {
             textSelectionHelper.setOnTranslate((text, fromLang, toLang, onAlertDismiss) -> {
@@ -5153,6 +5170,85 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         });
         backgroundPaint.setColor(getThemedColor(Theme.key_iv_background));
         updatePaintColors(this);
+    }
+
+    // --- Nagram: Select all in local text files ---
+    private static final int WHOLE_DOCUMENT_MAX_BYTES = 1024 * 1024;
+    private File wholeDocumentFile;
+    private int wholeDocumentFirst = -1;
+    private int wholeDocumentLast = -1;
+    private int wholeDocumentLastLength;
+
+    private boolean isLocalDocumentPage() {
+        return pages != null && pages[0] != null && pages[0].isLocal();
+    }
+
+    private File currentLocalDocumentFile() {
+        if (!isLocalDocumentPage()) return null;
+        return pages[0].adapter.currentPage.cached_page.local;
+    }
+
+    private String plainTextOfBlock(TL_iv.PageBlock block) {
+        if (block == null) return "";
+        TL_iv.PageBlock inner = getLastNonListPageBlock(block);
+        TL_iv.RichText text = inner != null ? inner.text : null;
+        if (text == null) text = block.text;
+        try {
+            return MarkdownParser.richTextToString(text);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return "";
+        }
+    }
+
+    /** Selects every block of the opened file; the copied text is then the file itself. */
+    private boolean selectWholeLocalDocument() {
+        final File file = currentLocalDocumentFile();
+        if (file == null || textSelectionHelper == null) return false;
+        final WebpageAdapter adapter = pages[0].adapter;
+        final int count = adapter.localBlocks.size();
+        if (count == 0) return false;
+        final int first = adapter.padding ? 1 : 0;
+        final int last = first + count - 1;
+        // off-screen blocks have no cached text yet: give them their plain text, so the selection
+        // has a text for every position even after the user moves a handle
+        String lastText = "";
+        for (int i = 0; i < count; i++) {
+            final String text = plainTextOfBlock(adapter.localBlocks.get(i));
+            textSelectionHelper.cacheText(first + i, text, null);
+            if (i == count - 1) lastText = text;
+        }
+        wholeDocumentFile = file;
+        wholeDocumentFirst = first;
+        wholeDocumentLast = last;
+        wholeDocumentLastLength = lastText.length();
+        return textSelectionHelper.selectAllBlocksRange(first, last);
+    }
+
+    /** The whole file text while the Select all selection is untouched, else null. */
+    private CharSequence wholeLocalDocumentTextIfSelected() {
+        final TextSelectionHelper.ArticleTextSelectionHelper helper = textSelectionHelper;
+        final File file = wholeDocumentFile;
+        if (helper == null || file == null || file != currentLocalDocumentFile()) return null;
+        if (helper.getStartCell() != wholeDocumentFirst || helper.getStartChildPosition() != 0 || helper.getStartOffset() != 0
+                || helper.getEndCell() != wholeDocumentLast || helper.getEndChildPosition() != 0 || helper.getEndOffset() != wholeDocumentLastLength) {
+            return null;
+        }
+        final long length = file.length();
+        if (length <= 0 || length > WHOLE_DOCUMENT_MAX_BYTES) return null;
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+            final byte[] bytes = new byte[(int) length];
+            int read = 0;
+            while (read < bytes.length) {
+                final int n = in.read(bytes, read, bytes.length - read);
+                if (n < 0) break;
+                read += n;
+            }
+            return new String(bytes, 0, read, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return null;
+        }
     }
 
     public static void addBookmark(String url, int currentAccount, FrameLayout container, Sheet sheet, Theme.ResourcesProvider resourcesProvider) {

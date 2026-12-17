@@ -10,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import tw.nekomimi.nekogram.config.ConfigItem
+import tw.nekomimi.nekogram.llm.LlmErrorClassifier
 import tw.nekomimi.nekogram.llm.LlmErrors
 import tw.nekomimi.nekogram.llm.LlmKeyFailover
 import tw.nekomimi.nekogram.llm.LlmKeyStore
@@ -76,11 +77,11 @@ object LLMTranslator : Translator {
         .mapNotNull { p -> LlmProviders.getDefaultModel(p)?.let { p to it } }
         .toMap()
 
-    /** HTTP failure of a provider call: status code and raw body (mapped to text by LlmErrors). */
-    class LlmHttpException(val code: Int, val body: String) : Exception("HTTP $code: $body")
+    /** HTTP failure of a provider call: status code, raw body and cf-ray header (mapped to text by LlmErrors). */
+    class LlmHttpException(val code: Int, val body: String, val cfRay: String? = null) : Exception("HTTP $code: $body")
 
-    private fun mappedError(code: Int, raw: String, model: String?): Exception =
-        Exception(LlmErrors.describe(code, raw, model).shortText())
+    private fun mappedError(code: Int, raw: String, model: String?, cfRay: String? = null): Exception =
+        Exception(LlmErrors.describe(code, raw, model, cfRay).shortText())
 
     override suspend fun doTranslate(from: String, to: String, query: String): String {
         return doTranslate(from, to, query, emptyList())
@@ -150,7 +151,8 @@ object LLMTranslator : Translator {
                             continue
                         }
                     }
-                    (e.code == 401 || e.code == 403) && keys.hasNext() -> {
+                    // a network / region block refuses every key alike: no point trying the next one
+                    (e.code == 401 || e.code == 403) && keys.hasNext() && !isNetworkOrRegionBlock(e) -> {
                         keys.skipToNext()
                         continue
                     }
@@ -163,7 +165,7 @@ object LLMTranslator : Translator {
                     }
                     e.code == 404 -> LlmModelCache.markUnavailable(provider, apiKey, model)
                 }
-                throw mappedError(e.code, e.body, model)
+                throw mappedError(e.code, e.body, model, e.cfRay)
             } catch (e: Exception) {
                 if (serverRetries < 1 && e !is kotlinx.coroutines.CancellationException) {
                     serverRetries++
@@ -381,17 +383,23 @@ object LLMTranslator : Translator {
         })
     }
 
+    private fun isNetworkOrRegionBlock(e: LlmHttpException): Boolean {
+        val kind = LlmErrorClassifier.classify(e.code, e.body, e.cfRay)
+        return kind == LlmErrorClassifier.KIND_REGION || kind == LlmErrorClassifier.KIND_NETWORK_BLOCKED
+    }
+
     /**
      * Throws [LlmHttpException] for a failed call and records the provider's rate limit headers
      * for the key that made it (Groq / OpenAI send them on every answer).
      */
     private fun checkResponse(response: xyz.nextalone.nagram.network.NetworkResponse, apiKey: String) {
-        LlmQuotaStore.capture(apiKey, response.statusCode, LlmQuotaStore.headerLookup(response.headers))
+        val headers = LlmQuotaStore.headerLookup(response.headers)
+        LlmQuotaStore.capture(apiKey, response.statusCode, headers)
         if (response.statusCode == 0) {
             throw Exception(response.error ?: "Network error")
         }
         if (response.statusCode !in 200..299) {
-            throw LlmHttpException(response.statusCode, response.body)
+            throw LlmHttpException(response.statusCode, response.body, headers.apply("cf-ray"))
         }
     }
 
@@ -540,6 +548,7 @@ object LLMTranslator : Translator {
         @JvmField val raw: String,
         @JvmField val reply: String,
         @JvmField val latencyMs: Long,
+        @JvmField val cfRay: String? = null,
     )
 
     /**
@@ -577,7 +586,7 @@ object LLMTranslator : Translator {
                 TestResult(true, 200, "", reply, System.currentTimeMillis() - start)
             } catch (e: LlmHttpException) {
                 if (e.code == 404) LlmModelCache.markUnavailable(provider, apiKey, model)
-                TestResult(false, e.code, e.body, "", System.currentTimeMillis() - start)
+                TestResult(false, e.code, e.body, "", System.currentTimeMillis() - start, e.cfRay)
             } catch (e: Exception) {
                 TestResult(false, 0, e.message ?: e.toString(), "", System.currentTimeMillis() - start)
             }

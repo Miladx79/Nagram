@@ -1613,11 +1613,17 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
                 menu.add(Menu.NONE, TRANSLATE, 2, LocaleController.getString(R.string.TranslateMessage));
                 menu.add(Menu.NONE, android.R.id.cut, 3, android.R.string.cut);
                 menu.add(Menu.NONE, android.R.id.paste, 4, android.R.string.paste);
-                if (!nkSortable) {
+                // Nagram: viewers that ask for it (text files) keep Select all in the main bar, next to Copy
+                final boolean nkMainSelectAll = selectAllInMainBar();
+                if (!nkSortable && !nkMainSelectAll) {
                     menu.add(Menu.NONE, android.R.id.selectAll, 5, android.R.string.selectAll);
                 }
                 menu.add(Menu.NONE, ADD_TO_FILTER, 6, LocaleController.getString(R.string.AddToFilter));
                 tw.nekomimi.nekogram.helpers.ProcessTextHelper.addItems(menu);
+                if (nkMainSelectAll) {
+                    menu.removeItem(android.R.id.selectAll); // the overflow copy from the sortable list, if any
+                    menu.add(Menu.NONE, android.R.id.selectAll, 1, android.R.string.selectAll);
+                }
                 if (!nkSortable && SystemAiServiceHelper.INSTANCE.isSystemAiAvailable(textSelectionOverlay.getContext())) {
                     menu.add(Menu.NONE, HYPEROS_AI, HYPEROS_AI, "AI");
                 }
@@ -1865,6 +1871,8 @@ public abstract class TextSelectionHelper<Cell extends TextSelectionHelper.Selec
     protected void onPasteAction() {}
 
     protected boolean forceShowSelectAll() { return false; }
+    /** Nagram: show Select all in the main toolbar (after Copy) instead of the overflow. */
+    protected boolean selectAllInMainBar() { return false; }
     protected boolean onSelectAllOverride() { return false; }
 
     protected boolean clipboardHasContent() {

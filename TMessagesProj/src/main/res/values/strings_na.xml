@@ -502,8 +502,6 @@
     <string name="NkSettingsSearchHint">Search settings</string>
     <string name="GroupedMessageMenu">Quick action bar</string>
     <string name="GroupedMessageMenuNotice">Show Reply, Copy, Delete and Forward as icons at the bottom of the message menu</string>
-    <string name="MessageMenuSubmenus">Message menu submenus</string>
-    <string name="MessageMenuSubmenusNotice">Long press Reply, Copy or Forward (or tap the arrow next to Translate) for more options. Forward on selected messages, in the media viewer, in shared media and in search results opens the same Forward menu</string>
     <string name="TranslatorSettingsTitle">Translator</string>
     <string name="DialogsMenuBots">Mini app bots</string>
     <string name="DialogsMenuAccounts">Accounts</string>
@@ -526,6 +524,7 @@
     <string name="AppIconTelegramOriginal">Original</string>
     <string name="ForwardViaShareSheet">Forward via share sheet</string>
     <string name="ForwardViaShareSheetNotice">Forward and NoQuote forward in the message menu open the quick share sheet</string>
+    <string name="ForwardWithShareSheet">Forward with share sheet</string>
     <string name="ShareAlertFolderTabs">Folder tabs in share sheet</string>
     <string name="ShareAlertFolderTabsNotice">Pick a folder under the search field when forwarding or sharing</string>
     <string name="MainTabsCustomize">Customize Bottom Tabs</string>
@@ -1419,6 +1418,8 @@
     <string name="LlmErrPaymentInfo">This account has no balance or credit. Top it up or switch to another account.</string>
     <string name="LlmErrForbidden">Access denied</string>
     <string name="LlmErrForbiddenInfo">The key lacks permission for this API or model, the API is not enabled for the project, or your region is blocked. If it is the region, use a VPN for the app.</string>
+    <string name="LlmErrBlocked">Blocked for your network</string>
+    <string name="LlmErrBlockedInfo">Blocked by the provider for your network or region. Your key is likely fine — turn on a VPN for the app or change VPN server.</string>
     <string name="LlmErrModel">Model not available</string>
     <string name="LlmErrModelInfo">“%1$s” does not exist or is not available for this key. Choose another model: Fetch Available Models shows the ones this key can use.</string>
     <string name="LlmErrBadRequest">Request rejected</string>

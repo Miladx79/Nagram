@@ -367,7 +367,7 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
                     .setPositiveButton(LocaleController.getString(R.string.OK), null)
                     .show();
         } else {
-            LlmErrors.Info error = LlmErrors.describe(result.code, result.raw, model);
+            LlmErrors.Info error = LlmErrors.describe(result.code, result.raw, model, result.cfRay);
             if (result.code == 404) {
                 // the listed model is not usable with this key: move to a model that is
                 List<String> models = LlmModelCache.get(provider, account.key);

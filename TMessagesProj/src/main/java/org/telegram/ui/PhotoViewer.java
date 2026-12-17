@@ -352,8 +352,6 @@ import kotlin.Unit;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.NekoXConfig;
 import tw.nekomimi.nekogram.helpers.NoQuoteForwardHelper;
-import tw.nekomimi.nekogram.menu.forward.ForwardItem;
-import tw.nekomimi.nekogram.menu.forward.ForwardMenu;
 import tw.nekomimi.nekogram.transtale.TranslateDb;
 import tw.nekomimi.nekogram.transtale.Translator;
 import tw.nekomimi.nekogram.transtale.TranslatorKt;
@@ -361,6 +359,7 @@ import tw.nekomimi.nekogram.ui.BottomBuilder;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 import tw.nekomimi.nekogram.utils.ProxyUtil;
 import tw.nekomimi.nekogram.utils.VibrateUtil;
+import tw.nekomimi.nekogram.helpers.ForwardShareSheetHelper;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.MessageHelper;
 
@@ -5423,10 +5422,129 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     prepareSegmentImage();
                     ContentPreviewViewer.getInstance().setStickerSetForCustomSticker(null);
                 } else if (id == gallery_menu_send || id == gallery_menu_send_noquote) {
-                    if (id == gallery_menu_send && ForwardMenu.isEnabled() && showForwardMenu()) {
+                    if (currentMessageObject == null || !(parentActivity instanceof LaunchActivity)) {
                         return;
                     }
-                    forwardFromViewer(id == gallery_menu_send_noquote, false);
+                    boolean isChannel = false;
+                    if (!currentMessageObject.scheduled) {
+                        long dialogId = currentMessageObject.getDialogId();
+                        if (DialogObject.isChatDialog(dialogId)) {
+                            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+                            isChannel = ChatObject.isChannelAndNotMegaGroup(chat);
+                        }
+                    }
+                    ((LaunchActivity) parentActivity).switchToAccount(currentMessageObject.currentAccount, true);
+                    ArrayList<MessageObject> msgs = new ArrayList<>(1);
+                    MessageObject.GroupedMessages group = parentChatActivity != null ? parentChatActivity.getGroup(currentMessageObject.getGroupId()) : null;
+                    if (group != null) {
+                        msgs.addAll(group.messages);
+                    } else {
+                        msgs.add(currentMessageObject);
+                    }
+
+                    if (isChannel && msgs.size() <= 1) {
+                        showForward(msgs, id == gallery_menu_send_noquote);
+                    } else if (msgs.size() > 1) {
+                        boolean photos = true;
+                        for (int i = 0; i < msgs.size(); ++i) {
+                            if (!msgs.get(i).isPhoto() || msgs.get(i).isVideo()) {
+                                photos = false;
+                                break;
+                            }
+                        }
+
+                        AlertDialog dialog = new AlertDialog.Builder(parentActivity, resourcesProvider)
+                                .setTitle(getString("ForwardGroupMedia", R.string.ForwardGroupMedia))
+                                .setMessage(getString("ForwardGroupMediaMessage", R.string.ForwardGroupMediaMessage))
+                                .setDialogButtonColorKey(Theme.key_voipgroup_listeningText)
+                                .setNegativeButton((photos ? getString("ThisPhoto", R.string.ThisPhoto) : getString("ThisMedia", R.string.ThisMedia)), (di, a) -> {
+                                    ArrayList<MessageObject> singleMessage = new ArrayList<>(1);
+                                    singleMessage.add(currentMessageObject);
+                                    showForward(singleMessage, id == gallery_menu_send_noquote);
+                                })
+                                .setPositiveButton(photos ? LocaleController.formatPluralString("AllNPhotos", msgs.size()) : LocaleController.formatPluralString("AllNMedia", msgs.size()), (di, a) -> {
+                                    showForward(msgs, id == gallery_menu_send_noquote);
+                                })
+                                .setNeutralButton(getString("Cancel", R.string.Cancel), (di, a) -> {
+                                    di.dismiss();
+                                }).create();
+                        dialog.setBackgroundColor(getThemedColor(Theme.key_voipgroup_dialogBackground));
+                        dialog.show();
+                        View neutralButton = dialog.getButton(Dialog.BUTTON_NEUTRAL);
+                        if (neutralButton instanceof TextView) {
+                            ThemeBind.textColor((TextView) neutralButton, Theme.key_text_RedBold, PhotoViewer.this.resourcesProvider);
+                            neutralButton.setBackground(Theme.getRoundRectSelectorDrawable(getThemedColor(Theme.key_text_RedBold)));
+                            if (dialog.getButtonsLayout() instanceof LinearLayout && ((LinearLayout) dialog.getButtonsLayout()).getOrientation() == LinearLayout.VERTICAL) {
+                                neutralButton.bringToFront();
+                            }
+                        }
+                        dialog.setTextColor(getThemedColor(Theme.key_voipgroup_actionBarItems));
+                    } else if (id == gallery_menu_send && ForwardShareSheetHelper.canUse(currentAccount, msgs)) {
+                        // r6: N-Settings > Chat > Forward with share sheet
+                        showShareAlert(msgs);
+                    } else {
+                        Bundle args = new Bundle();
+                        args.putBoolean("onlySelect", true);
+                        args.putBoolean("canSelectTopics", true);
+                        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+                        DialogsActivity fragment = new DialogsActivity(args);
+                        final ArrayList<MessageObject> fmessages = new ArrayList<>();
+                        fmessages.add(currentMessageObject);
+                        final ChatActivity parentChatActivityFinal = parentChatActivity;
+                        fragment.setDelegate((fragment1, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+                            if (dids.size() > 1 || dids.get(0).dialogId == UserConfig.getInstance(currentAccount).getClientUserId() || message != null) {
+                                for (int a = 0; a < dids.size(); a++) {
+                                    long did = dids.get(a).dialogId;
+                                    if (message != null) {
+                                        SendMessagesHelper.getInstance(currentAccount).sendMessage(SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, true, 0, 0, null, false));
+                                    }
+                                    if (id == gallery_menu_send_noquote) {
+                                    //MessageHelper.getInstance(currentAccount).processForwardFromMyName(fmessages, did, true, 0);
+                                    SendMessagesHelper.getInstance(currentAccount).sendMessage(fmessages, did, true, false, true, 0, 0);
+                                } else {
+                                    SendMessagesHelper.getInstance(currentAccount).sendMessage(fmessages, did, false, false, true, 0, 0);
+                                }
+                            }
+                            fragment1.finishFragment();
+                            if (parentChatActivityFinal != null) {
+                                UndoView undoView = parentChatActivityFinal.getUndoView();
+                                    if (undoView != null) {if (dids.size() == 1) {
+                                    undoView.showWithAction(dids.get(0).dialogId, UndoView.ACTION_FWD_MESSAGES, fmessages.size());
+                                } else {
+                                    undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, fmessages.size(), dids.size(), null, null);
+                                        }
+                                }
+                            }
+                        } else {
+                            MessagesStorage.TopicKey topicKey = dids.get(0);
+                                long did = topicKey.dialogId;
+                            Bundle args1 = new Bundle();
+                            if (id == gallery_menu_send_noquote) {
+                                args1.putBoolean("forward_noquote", true);
+                            }
+                                args1.putBoolean("scrollToTopOnResume", true);
+                                if (DialogObject.isEncryptedDialog(did)) {
+                                    args1.putInt("enc_id", DialogObject.getEncryptedChatId(did));
+                                } else if (DialogObject.isUserDialog(did)) {
+                                    args1.putLong("user_id", did);
+                                } else {
+                                    args1.putLong("chat_id", -did);
+                                }
+                                ChatActivity chatActivity = new ChatActivity(args1);
+                                if (topicKey.topicId != 0) {
+                                    ForumUtilities.applyTopic(chatActivity, topicKey);
+                                }
+                                if (((LaunchActivity) parentActivity).presentFragment(chatActivity, true, false)) {
+                                    chatActivity.showFieldPanelForForward(true, fmessages);
+                                } else {
+                                    fragment1.finishFragment();
+                                }
+                            }
+                            return true;
+                        });
+                        ((LaunchActivity) parentActivity).presentFragment(fragment, false, true);
+                        closePhoto(false, false);
+                    }
                 } else if (id == gallery_menu_paint) {
                     openCurrentPhotoInPaintModeForSelect();
                 } else if (id == gallery_menu_delete2) {
@@ -8831,177 +8949,12 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         return messageObject == null || !messageObject.isAyuDeleted() || NoQuoteForwardHelper.canForwardAyuDeleted(messageObject);
     }
 
-    /**
-     * The Forward button with the message menu submenus on (N-Settings > Chat): the Forward menu of the message menu,
-     * plus a plain Forward, for the message shown (its album, as the stock forward asks). False when it can't be shown.
-     */
-    private boolean showForwardMenu() {
-        if (currentMessageObject == null || sendItem == null || containerView == null || !(parentActivity instanceof LaunchActivity)) {
-            return false;
-        }
-        final MessageObject messageObject = currentMessageObject;
-        final MessageObject.GroupedMessages group = parentChatActivity != null ? parentChatActivity.getGroup(messageObject.getGroupId()) : null;
-        final long selfId = UserConfig.getInstance(currentAccount).getClientUserId();
-        // the Forward button is only shown when the message can be forwarded (or sent again by Ayu Forward)
-        final boolean canSave = !messageObject.scheduled && messageObject.getDialogId() != selfId;
-        ForwardMenu.show(ItemOptions.makeOptions(containerView, resourcesProvider, sendItem), ForwardItem.hasCaption(messageObject, group), canSave, itemId -> {
-            if (currentMessageObject != messageObject) {
-                return;
-            }
-            if (itemId == ForwardItem.ID_SAVE_MESSAGE) {
-                saveToSavedMessages(messageObject, group, selfId);
-            } else {
-                forwardFromViewer(itemId == ForwardItem.ID_FORWARD_NOQUOTE, itemId == ForwardItem.ID_FORWARD_NOCAPTION);
-            }
-        });
-        return true;
-    }
-
-    /** Forward menu > Add to Saved Messages: the message shown, with its album. */
-    private void saveToSavedMessages(MessageObject messageObject, MessageObject.GroupedMessages group, long selfId) {
-        final ArrayList<MessageObject> messages = new ArrayList<>();
-        if (group != null && !group.messages.isEmpty()) {
-            messages.addAll(group.messages);
-        } else {
-            messages.add(messageObject);
-        }
-        SendMessagesHelper.getInstance(currentAccount).sendMessage(messages, selfId, false, false, true, 0, 0);
-        if (parentChatActivity != null) {
-            UndoView undoView = parentChatActivity.getUndoView();
-            if (undoView != null) {
-                undoView.showWithAction(selfId, UndoView.ACTION_FWD_MESSAGES, messages.size());
-            }
-        }
-    }
-
-    /** Forward of the message shown: stock flow (album: this one or all), without the sender's name or the caption when asked. */
-    private void forwardFromViewer(boolean noQuote, boolean noCaption) {
-        if (currentMessageObject == null || !(parentActivity instanceof LaunchActivity)) {
+    private void showForward(ArrayList<MessageObject> fmessages, boolean noQuote) {
+        if (!noQuote && ForwardShareSheetHelper.canUse(currentAccount, fmessages)) {
+            // r6: Forward opens the share sheet instead of the "Forward to..." screen (N-Settings > Chat > Forward with share sheet)
+            showShareAlert(fmessages);
             return;
         }
-        boolean isChannel = false;
-        if (!currentMessageObject.scheduled) {
-            long dialogId = currentMessageObject.getDialogId();
-            if (DialogObject.isChatDialog(dialogId)) {
-                TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
-                isChannel = ChatObject.isChannelAndNotMegaGroup(chat);
-            }
-        }
-        ((LaunchActivity) parentActivity).switchToAccount(currentMessageObject.currentAccount, true);
-        ArrayList<MessageObject> msgs = new ArrayList<>(1);
-        MessageObject.GroupedMessages group = parentChatActivity != null ? parentChatActivity.getGroup(currentMessageObject.getGroupId()) : null;
-        if (group != null) {
-            msgs.addAll(group.messages);
-        } else {
-            msgs.add(currentMessageObject);
-        }
-
-        if (isChannel && msgs.size() <= 1) {
-            showForward(msgs, noQuote, noCaption);
-        } else if (msgs.size() > 1) {
-            boolean photos = true;
-            for (int i = 0; i < msgs.size(); ++i) {
-                if (!msgs.get(i).isPhoto() || msgs.get(i).isVideo()) {
-                    photos = false;
-                    break;
-                }
-            }
-
-            AlertDialog dialog = new AlertDialog.Builder(parentActivity, resourcesProvider)
-                    .setTitle(getString("ForwardGroupMedia", R.string.ForwardGroupMedia))
-                    .setMessage(getString("ForwardGroupMediaMessage", R.string.ForwardGroupMediaMessage))
-                    .setDialogButtonColorKey(Theme.key_voipgroup_listeningText)
-                    .setNegativeButton((photos ? getString("ThisPhoto", R.string.ThisPhoto) : getString("ThisMedia", R.string.ThisMedia)), (di, a) -> {
-                        ArrayList<MessageObject> singleMessage = new ArrayList<>(1);
-                        singleMessage.add(currentMessageObject);
-                        showForward(singleMessage, noQuote, noCaption);
-                    })
-                    .setPositiveButton(photos ? LocaleController.formatPluralString("AllNPhotos", msgs.size()) : LocaleController.formatPluralString("AllNMedia", msgs.size()), (di, a) -> {
-                        showForward(msgs, noQuote, noCaption);
-                    })
-                    .setNeutralButton(getString("Cancel", R.string.Cancel), (di, a) -> {
-                        di.dismiss();
-                    }).create();
-            dialog.setBackgroundColor(getThemedColor(Theme.key_voipgroup_dialogBackground));
-            dialog.show();
-            View neutralButton = dialog.getButton(Dialog.BUTTON_NEUTRAL);
-            if (neutralButton instanceof TextView) {
-                ThemeBind.textColor((TextView) neutralButton, Theme.key_text_RedBold, PhotoViewer.this.resourcesProvider);
-                neutralButton.setBackground(Theme.getRoundRectSelectorDrawable(getThemedColor(Theme.key_text_RedBold)));
-                if (dialog.getButtonsLayout() instanceof LinearLayout && ((LinearLayout) dialog.getButtonsLayout()).getOrientation() == LinearLayout.VERTICAL) {
-                    neutralButton.bringToFront();
-                }
-            }
-            dialog.setTextColor(getThemedColor(Theme.key_voipgroup_actionBarItems));
-        } else {
-            Bundle args = new Bundle();
-            args.putBoolean("onlySelect", true);
-            args.putBoolean("canSelectTopics", true);
-            args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
-            DialogsActivity fragment = new DialogsActivity(args);
-            final ArrayList<MessageObject> fmessages = new ArrayList<>();
-            fmessages.add(currentMessageObject);
-            final ChatActivity parentChatActivityFinal = parentChatActivity;
-            fragment.setDelegate((fragment1, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
-                if (dids.size() > 1 || dids.get(0).dialogId == UserConfig.getInstance(currentAccount).getClientUserId() || message != null) {
-                    for (int a = 0; a < dids.size(); a++) {
-                        long did = dids.get(a).dialogId;
-                        if (message != null) {
-                            SendMessagesHelper.getInstance(currentAccount).sendMessage(SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, true, 0, 0, null, false));
-                        }
-                        if (noQuote) {
-                        //MessageHelper.getInstance(currentAccount).processForwardFromMyName(fmessages, did, true, 0);
-                        SendMessagesHelper.getInstance(currentAccount).sendMessage(fmessages, did, true, noCaption, true, 0, 0);
-                    } else {
-                        SendMessagesHelper.getInstance(currentAccount).sendMessage(fmessages, did, false, noCaption, true, 0, 0);
-                    }
-                }
-                fragment1.finishFragment();
-                if (parentChatActivityFinal != null) {
-                    UndoView undoView = parentChatActivityFinal.getUndoView();
-                        if (undoView != null) {if (dids.size() == 1) {
-                        undoView.showWithAction(dids.get(0).dialogId, UndoView.ACTION_FWD_MESSAGES, fmessages.size());
-                    } else {
-                        undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, fmessages.size(), dids.size(), null, null);
-                            }
-                    }
-                }
-            } else {
-                MessagesStorage.TopicKey topicKey = dids.get(0);
-                    long did = topicKey.dialogId;
-                Bundle args1 = new Bundle();
-                if (noQuote) {
-                    args1.putBoolean("forward_noquote", true);
-                }
-                if (noCaption) {
-                    args1.putBoolean("forward_nocaption", true);
-                }
-                    args1.putBoolean("scrollToTopOnResume", true);
-                    if (DialogObject.isEncryptedDialog(did)) {
-                        args1.putInt("enc_id", DialogObject.getEncryptedChatId(did));
-                    } else if (DialogObject.isUserDialog(did)) {
-                        args1.putLong("user_id", did);
-                    } else {
-                        args1.putLong("chat_id", -did);
-                    }
-                    ChatActivity chatActivity = new ChatActivity(args1);
-                    if (topicKey.topicId != 0) {
-                        ForumUtilities.applyTopic(chatActivity, topicKey);
-                    }
-                    if (((LaunchActivity) parentActivity).presentFragment(chatActivity, true, false)) {
-                        chatActivity.showFieldPanelForForward(true, fmessages);
-                    } else {
-                        fragment1.finishFragment();
-                    }
-                }
-                return true;
-            });
-            ((LaunchActivity) parentActivity).presentFragment(fragment, false, true);
-            closePhoto(false, false);
-        }
-    }
-
-    private void showForward(ArrayList<MessageObject> fmessages, boolean noQuote, boolean noCaption) {
         Bundle args = new Bundle();
         args.putBoolean("onlySelect", true);
         args.putInt("dialogsType", 3);
@@ -9016,9 +8969,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
                     if (noQuote) {
                         //MessageHelper.getInstance(currentAccount).processForwardFromMyName(fmessages, did, true, 0);
-                        SendMessagesHelper.getInstance(currentAccount).sendMessage(fmessages, did, true, noCaption, notify, scheduleDate, 0);
+                        SendMessagesHelper.getInstance(currentAccount).sendMessage(fmessages, did, true, false, notify, scheduleDate, 0);
                     } else {
-                        SendMessagesHelper.getInstance(currentAccount).sendMessage(fmessages, did, false, noCaption, notify, scheduleDate, 0);
+                        SendMessagesHelper.getInstance(currentAccount).sendMessage(fmessages, did, false, false, notify, scheduleDate, 0);
                     }
                 }
                 fragment1.finishFragment();
@@ -9036,7 +8989,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 long did = topicKey.dialogId;
                 Bundle args1 = new Bundle();
                 args1.putBoolean("forward_noquote", noQuote);
-                args1.putBoolean("forward_nocaption", noCaption);
                 args1.putBoolean("scrollToTopOnResume", true);
                 if (DialogObject.isEncryptedDialog(did)) {
                     args1.putInt("enc_id", DialogObject.getEncryptedChatId(did));

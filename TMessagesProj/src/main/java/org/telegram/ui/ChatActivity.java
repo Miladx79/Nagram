@@ -443,9 +443,8 @@ import xyz.nextalone.nagram.helper.DoubleTap;
 import xyz.nextalone.nagram.helper.MessageHelper;
 import xyz.nextalone.nagram.helper.MessageMenuCompact;
 import tw.nekomimi.nekogram.menu.copy.CopyPopupWrapper;
-import tw.nekomimi.nekogram.menu.forward.ForwardItem;
-import tw.nekomimi.nekogram.menu.forward.ForwardMenu;
 import tw.nekomimi.nekogram.menu.forward.ForwardPopupWrapper;
+import tw.nekomimi.nekogram.helpers.ForwardShareSheetHelper;
 import tw.nekomimi.nekogram.menu.reply.ReplyPopupWrapper;
 import tw.nekomimi.nekogram.menu.translate.TranslatePopupWrapper;
 import xyz.nextalone.nagram.helper.MotionPhotoHelper;
@@ -4367,8 +4366,15 @@ public class ChatActivity extends BaseFragment implements
                     }
                     createDeleteMessagesAlert(null, null);
                 } else if (id == forward) {
-                    // the Forward menu (message menu submenus on), else straight to the chat picker
-                    onSelectionForwardClick(actionBar.createActionMode().getItem(forward), true);
+                    noForwardQuote = id == nkbtn_forward_noquote;
+                    noForwardCaption = false;
+                    if (messagePreviewParams != null) {
+                        messagePreviewParams.setHideForwardSendersName(noForwardQuote);
+                        messagePreviewParams.hideCaption = noForwardCaption;
+                    }
+                    if (!nkForwardSelectedViaShareSheet()) {
+                        openForward(true);
+                    }
                 } else if (id == share) {
                     share();
                 } else if (id == open_direct) {
@@ -8986,7 +8992,11 @@ public class ChatActivity extends BaseFragment implements
         }
 
         actionsButtonsLayout = new ChatActivityActionsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
-        actionsButtonsLayout.setForwardButtonOnClickListener(v -> onSelectionForwardClick(v, false));
+        actionsButtonsLayout.setForwardButtonOnClickListener(v -> {
+            if (!nkForwardSelectedViaShareSheet()) {
+                openForward(false);
+            }
+        });
         actionsButtonsLayout.setReplyButtonOnClickListener(v -> {
             MessageObject messageObject = null;
             for (int a = 1; a >= 0; a--) {
@@ -14285,40 +14295,82 @@ public class ChatActivity extends BaseFragment implements
     }
 
     /**
-     * Forward button of the selected messages (action bar or bottom bar). With the message menu submenus on it opens
-     * the Forward menu (the message menu's Forward submenu, plus a plain Forward), acting on all selected messages.
-     * Off, or when the selection can't be forwarded at all (openForward shows why), it is the stock forward.
+     * r6: Forward button of the selected messages (top action bar or bottom bar) opens the share sheet instead of the
+     * "Forward to..." screen (N-Settings > Chat > Forward with share sheet). Returns false to keep the stock forward:
+     * setting off, scheduled messages, and protected or kept-deleted messages (openForward shows the hint or forwards as copies).
      */
-    private void onSelectionForwardClick(View anchor, boolean fromActionBar) {
-        final boolean restricted = (isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage()) && !canCopyForwardSelected();
-        if (!ForwardMenu.isEnabled() || anchor == null || restricted || getParentActivity() == null) {
-            openForward(fromActionBar, false, false);
-            return;
+    private boolean nkForwardSelectedViaShareSheet() {
+        if (!ForwardShareSheetHelper.isEnabled() || getParentActivity() == null || fragmentView == null || chatMode == MODE_SCHEDULED || getDialogId() == UserObject.VERIFY) {
+            return false;
         }
-        // same rule as the ⋮ "Add to Saved Messages" of the selection (canForward in updateActionModeTitle)
-        final boolean canSave = chatMode != MODE_SCHEDULED && cantForwardMessagesCount == 0 && !UserObject.isUserSelf(currentUser);
-        ForwardMenu.show(ItemOptions.makeOptions(this, anchor), ForwardItem.hasCaption(getSelectedMessages1()), canSave, id -> {
-            if (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() == 0) {
-                return;
+        if (isPeerNoForwardsRaw() || isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage()) {
+            return false;
+        }
+        // the same messages in the same order as the stock forward (didSelectDialogs)
+        final ArrayList<MessageObject> fmessages = new ArrayList<>();
+        for (int a = 1; a >= 0; a--) {
+            ArrayList<Integer> ids = new ArrayList<>();
+            for (int b = 0; b < selectedMessagesIds[a].size(); b++) {
+                ids.add(selectedMessagesIds[a].keyAt(b));
             }
-            if (id == ForwardItem.ID_SAVE_MESSAGE) {
-                // forwards the selection to Saved Messages and leaves selection mode (getSelectedMessages)
-                nkbtn_onclick_actionbar(nkbtn_savemessage);
-            } else {
-                openForward(fromActionBar, id == ForwardItem.ID_FORWARD_NOQUOTE, id == ForwardItem.ID_FORWARD_NOCAPTION);
+            Collections.sort(ids);
+            for (int b = 0; b < ids.size(); b++) {
+                MessageObject messageObject = selectedMessagesIds[a].get(ids.get(b));
+                if (messageObject != null) {
+                    fmessages.add(messageObject);
+                }
+            }
+        }
+        if (!ForwardShareSheetHelper.canUse(currentAccount, fmessages)) {
+            return false;
+        }
+        if (selectionReactionsOverlay != null && selectionReactionsOverlay.isVisible()) {
+            selectionReactionsOverlay.setHiddenByScroll(true);
+        }
+        if (chatActivityEnterView != null) {
+            chatActivityEnterView.closeKeyboard();
+        }
+        final MessageObject firstMessage = fmessages.get(0);
+        // the channel's message link (Copy link); only for a message of the channel itself, not of a migrated group
+        final boolean channel = ChatObject.isChannel(currentChat) && firstMessage.messageOwner.peer_id != null && firstMessage.messageOwner.peer_id.channel_id != 0;
+        showDialog(new ShareAlert(getContext(), ChatActivity.this, fmessages, null, null, channel, null, null, false, false, false, null, themeDelegate) {
+            @Override
+            public void dismissInternal() {
+                AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
+                super.dismissInternal();
+                if (chatActivityEnterView != null && chatActivityEnterView.getVisibility() == View.VISIBLE && fragmentView != null) {
+                    fragmentView.requestLayout();
+                }
+            }
+
+            @Override
+            protected void onSend(LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+                // leave selection mode as the stock forward does once the chats are picked (didSelectDialogs)
+                for (int a = 1; a >= 0; a--) {
+                    selectedMessagesCanCopyIds[a].clear();
+                    selectedMessagesCanStarIds[a].clear();
+                    selectedMessagesIds[a].clear();
+                }
+                hideActionMode();
+                updatePinnedMessageView(true);
+                updateVisibleRows();
+
+                createUndoView();
+                if (undoView == null || !showToast) {
+                    return;
+                }
+                if (dids.size() == 1) {
+                    if (dids.valueAt(0).id != getUserConfig().getClientUserId() || !BulletinFactory.of(ChatActivity.this).showForwardedBulletinWithTag(dids.valueAt(0).id, count)) {
+                        undoView.showWithAction(dids.valueAt(0).id, UndoView.ACTION_FWD_MESSAGES, count, topic, null, null);
+                    }
+                } else {
+                    undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, count, dids.size(), null, null);
+                }
             }
         });
-    }
-
-    /** Forward of the selected messages, without the senders' names (noQuote) or without captions (noCaption) when asked. */
-    private void openForward(boolean fromActionBar, boolean noQuote, boolean noCaption) {
-        noForwardQuote = noQuote;
-        noForwardCaption = noCaption;
-        if (messagePreviewParams != null) {
-            messagePreviewParams.setHideForwardSendersName(noForwardQuote);
-            messagePreviewParams.hideCaption = noForwardCaption;
-        }
-        openForward(fromActionBar);
+        AndroidUtilities.setAdjustResizeToNothing(getParentActivity(), classGuid);
+        fragmentView.requestLayout();
+        return true;
     }
 
     private void openForward(boolean fromActionBar) {
@@ -35095,9 +35147,8 @@ public class ChatActivity extends BaseFragment implements
             final boolean isReactionsAvailableFinal = !suggestEdit && isReactionsAvailable;
 
             int flags = 0;
-            final boolean nkSubmenus = ForwardMenu.isEnabled();
-            if (isReactionsViewAvailable || showMessageSeen || showSponsorInfo || nkSubmenus && (options.contains(OPTION_REPLY) || options.contains(OPTION_COPY) || options.contains(OPTION_COPY_PHOTO) || options.contains(OPTION_FORWARD) || options.contains(nkbtn_translate))) {
-                // NagramX: Reply / Copy / Forward / Translate open a submenu (N-Settings > Chat > Message menu submenus)
+            if (isReactionsViewAvailable || showMessageSeen || showSponsorInfo || options.contains(OPTION_REPLY) || options.contains(OPTION_COPY) || options.contains(OPTION_COPY_PHOTO) || options.contains(OPTION_FORWARD) || options.contains(nkbtn_translate)) {
+                // NagramX: Reply / Copy / Forward / Translate open a submenu
                 flags |= ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK;
             }
 
@@ -35924,16 +35975,6 @@ public class ChatActivity extends BaseFragment implements
                             processSelectedOptionLongClick(v2, options.get(idx));
                             return true;
                         });
-                        // the Forward icon of the quick action bar: long press opens the Forward submenu, as the text item does
-                        final PopupSwipeBackLayout nkCompactSwipeBack = popupLayout.getSwipeBack();
-                        if (nkSubmenus && options.get(a) == OPTION_FORWARD && nkCompactSwipeBack != null && selectedObject != null) {
-                            var forwardPopupWrapper = new ForwardPopupWrapper(ChatActivity.this, selectedObject, selectedObjectGroup, nkMenuCanSaveMessage, nkCompactSwipeBack, ChatActivity.this::processSelectedOption, getResourceProvider());
-                            int swipeBackIndex = popupLayout.addViewToSwipeBack(forwardPopupWrapper.windowLayout);
-                            iv.setOnLongClickListener(v2 -> {
-                                nkCompactSwipeBack.openForeground(swipeBackIndex);
-                                return true;
-                            });
-                        }
                         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
                         lp.width = 0;
                         lp.height = cellSize;
@@ -36046,7 +36087,7 @@ public class ChatActivity extends BaseFragment implements
                     });
                     // NagramX message menu submenus: long press on Reply / Copy / Forward, the arrow on Translate
                     final PopupSwipeBackLayout nkSwipeBack = popupLayout.getSwipeBack();
-                    if (nkSubmenus && nkSwipeBack != null && selectedObject != null) {
+                    if (nkSwipeBack != null && selectedObject != null) {
                         if (option == OPTION_REPLY && (nkMenuAllowReplyPrivate || nkMenuAllowReplyAnotherChat)) {
                             var replyPopupWrapper = new ReplyPopupWrapper(ChatActivity.this, nkMenuAllowReplyPrivate, nkMenuAllowReplyAnotherChat, nkSwipeBack, ChatActivity.this::processSelectedOption, getResourceProvider());
                             int swipeBackIndex = popupLayout.addViewToSwipeBack(replyPopupWrapper.windowLayout);
@@ -48900,7 +48941,13 @@ public class ChatActivity extends BaseFragment implements
         // from ActionBar & Header ( without text_* )
         // should hide shit action bar after done
         if (id == nkbtn_forward_noquote) {
-            openForward(true, true, false);
+            noForwardQuote = id == nkbtn_forward_noquote;
+            noForwardCaption = false;
+            if (messagePreviewParams != null) {
+                messagePreviewParams.setHideForwardSendersName(noForwardQuote);
+                messagePreviewParams.hideCaption = noForwardCaption;
+            }
+            openForward(true);
         } else if (id == nkactionbarbtn_reply) {
             MessageObject messageObject = null;
             for (int a = 1; a >= 0; a--) {
