@@ -6748,11 +6748,17 @@ public class MessagesStorage extends BaseController {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             try {
+                // a mention whose content is already read was already taken off the counter: don't count it twice
+                cursor = database.queryFinalized(String.format(Locale.US, "SELECT read_state FROM messages_v2 WHERE mid = %d AND uid = %d", messageId, dialogId));
+                final int readState = cursor.next() ? cursor.intValue(0) : -1;
+                final int mentionDelta = readState >= 2 ? 0 : 1;
+                cursor.dispose();
+                cursor = null;
                 database.executeFast(String.format(Locale.US, "UPDATE messages_v2 SET read_state = read_state | 2 WHERE mid = %d AND uid = %d", messageId, dialogId)).stepThis().dispose();
                 cursor = database.queryFinalized("SELECT unread_count_i FROM dialogs WHERE did = " + did);
                 int old_mentions_count = 0;
                 if (cursor.next()) {
-                    old_mentions_count = Math.max(0, cursor.intValue(0) - 1);
+                    old_mentions_count = Math.max(0, cursor.intValue(0) - mentionDelta);
                 }
                 cursor.dispose();
                 cursor = null;
@@ -6782,7 +6788,7 @@ public class MessagesStorage extends BaseController {
                     int topicMentionsCount = 0;
                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT unread_mentions FROM topics WHERE did = %d AND topic_id = %d", did, topicId));
                     if (cursor.next()) {
-                        topicMentionsCount = Math.max(0, cursor.intValue(0) - 1);
+                        topicMentionsCount = Math.max(0, cursor.intValue(0) - mentionDelta);
                     }
                     cursor.dispose();
                     cursor = null;
@@ -7817,11 +7823,14 @@ public class MessagesStorage extends BaseController {
                 }
                 if (!isEmpty(mentions)) {
                     for (int b = 0, N = mentions.size(); b < N; b++) {
+                        // key is -channelId for channel updates and 0 for private chats and basic groups;
+                        // message ids are only unique inside one channel, so match the rows by that key
+                        long mentionsKey = mentions.keyAt(b);
                         ArrayList<Integer> arrayList = mentions.valueAt(b);
                         ArrayList<Integer> notFoundMentions = new ArrayList<>(arrayList);
                         String ids = TextUtils.join(",", arrayList);
-                        long channelId = 0;
-                        SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, read_state, out, mention, mid, is_channel FROM messages_v2 WHERE mid IN(%s)", ids));
+                        long channelId = -mentionsKey;
+                        SQLiteCursor cursor = database.queryFinalized(String.format(Locale.US, "SELECT uid, read_state, out, mention, mid, is_channel FROM messages_v2 WHERE mid IN(%s) AND " + (mentionsKey != 0 ? "uid = " + mentionsKey : "is_channel = 0"), ids));
                         while (cursor.next()) {
                             long did = cursor.longValue(0);
                             notFoundMentions.remove((Integer) cursor.intValue(4));
@@ -7839,7 +7848,6 @@ public class MessagesStorage extends BaseController {
                                     dialogsToUpdateMentions.put(did, Math.max(0, unread_count - 1));
                                 }
                             }
-                            channelId = cursor.longValue(5);
                         }
                         cursor.dispose();
                         if (!notFoundMentions.isEmpty() && channelId != 0) {
@@ -9864,17 +9872,19 @@ public class MessagesStorage extends BaseController {
         return result[0];
     }
 
-    public void getUnreadMention(long dialog_id, long topicId, IntCallback callback) {
+    public void getUnreadMention(long dialog_id, long topicId, int expectedCount, IntCallback callback) {
         storageQueue.postRunnable(() -> {
             SQLiteCursor cursor = null;
             try {
                 int result;
                 if (topicId != 0) {
-                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT MIN(+mid) FROM messages_topics WHERE uid = %d AND topic_id = %d AND mention = 1 AND read_state IN(0, 1)", dialog_id, topicId));
+                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT MIN(+mid), COUNT(mid) FROM messages_topics WHERE uid = %d AND topic_id = %d AND mention = 1 AND read_state IN(0, 1)", dialog_id, topicId));
                 } else {
-                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT MIN(+mid) FROM messages_v2 WHERE uid = %d AND mention = 1 AND read_state IN(0, 1)", dialog_id));
+                    cursor = database.queryFinalized(String.format(Locale.US, "SELECT MIN(+mid), COUNT(mid) FROM messages_v2 WHERE uid = %d AND mention = 1 AND read_state IN(0, 1)", dialog_id));
                 }
-                if (cursor.next()) {
+                // stale local mentions (count differs from the chat's counter) would jump to the wrong message:
+                // return 0 so the caller asks the server instead
+                if (cursor.next() && cursor.intValue(1) == expectedCount) {
                     result = cursor.intValue(0);
                 } else {
                     result = 0;
