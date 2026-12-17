@@ -1299,10 +1299,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             int background = getThemedColor(Theme.key_chat_messagePanelBackground);
             int greyColor = getThemedColor(Theme.key_chat_messagePanelVoiceDelete);
             redDotPaint.setColor(dotColor);
+            na_stockDelete = !LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS);
             drawable.beginApplyLayerColors();
             // [DICTATION] no red bin: the red recording dot cross-fades into a grey bin (see onDraw)
-            drawable.setLayerColor("Cup Red", greyColor);
-            drawable.setLayerColor("Box Red", greyColor);
+            drawable.setLayerColor("Cup Red", na_stockDelete ? dotColor : greyColor);
+            drawable.setLayerColor("Box Red", na_stockDelete ? dotColor : greyColor);
             drawable.setLayerColor("Cup Grey", greyColor);
             drawable.setLayerColor("Box Grey", greyColor);
             drawable.setLayerColor("Box_Grey 2", greyColor);
@@ -1317,8 +1318,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             // background-coloured line cut-outs stay background)
             final android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
             cm.setSaturation(0f);
-            drawable.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+            drawable.setColorFilter(na_stockDelete ? null : new android.graphics.ColorMatrixColorFilter(cm));
         }
+
+        private boolean na_stockDelete;
 
         public void resetAlpha() {
             redDotPaint.setColor(getThemedColor(Theme.key_chat_recordedVoiceDot));
@@ -1505,6 +1508,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                 alpha = enterAnimation || playing ? 1f : dotPulse(now - pulseStartMs);
                 lastUpdateTime = now;
             }
+            if (playing && na_stockDelete) {
+                drawable.setAlpha(255);
+                drawable.draw(canvas);
+                if (!drawable.hasBitmap()) {
+                    redDotPaint.setAlpha(255);
+                    canvas.drawCircle(getMeasuredWidth() / 2f, getMeasuredHeight() / 2f, dp(5), redDotPaint);
+                }
+                if (!externalFrameClock) invalidate();
+                return;
+            }
             // [DICTATION] delete: the grey bin fades in over the first 160 ms while the red dot shrinks and fades out
             final float binK = playing ? Math.min(1f, (android.os.SystemClock.uptimeMillis() - playStartMs) / 160f) : 0f;
             if (playing) {
@@ -1542,6 +1555,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         private long playStartMs;
 
         public void playDeleteAnimation() {
+            updateColors();
             playing = true;
             playStartMs = android.os.SystemClock.uptimeMillis();
             drawable.setProgress(0);
@@ -5873,6 +5887,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (on) {
                 setVoiceTextMode(false, false);
                 setNewVoiceIslands(false, animated);
+                na_updateRecordDeleteBin(true);
                 AndroidUtilities.cancelRunOnUIThread(startVoiceTranscriptionRunnable);
                 AndroidUtilities.runOnUIThread(startVoiceTranscriptionRunnable, 700);
             }
@@ -5900,17 +5915,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) recordDeleteImageView.getLayoutParams();
             dlp.gravity = on ? Gravity.BOTTOM | Gravity.LEFT : Gravity.TOP | Gravity.LEFT;
             recordDeleteImageView.setLayoutParams(dlp);
-            // [VOICE-TRASH] the new voice preview's bin = the grey outline bin whose lid opens for the stardust (frame 0 =
-            // the closed bin); set up here, well before a delete, so its first frame is decoded and shown without a blank
-            final RLottieDrawable want = on ? outlineBinDrawable() : binStock;
-            if (want != null && recordDeleteImageView.getAnimatedDrawable() != want) {
-                recordDeleteImageView.setAnimation(want);
-                // the outline bin keeps showing its last frame while the next one decodes (invalidate-on-set blanked the
-                // button at each lid move); the stock bin keeps its stock setting
-                want.setInvalidateOnProgressSet(want != binOutline);
-                updateRecordedDeleteIconColors();
-                recordDeleteImageView.setProgress(0f);
-            }
+            na_updateRecordDeleteBin(on);
         }
         recordedAudioPanel.setClipChildren(!on);
         FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) recordedAudioPanel.getLayoutParams();
@@ -6354,7 +6359,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     /** builds the dust + the sequence animator; null when it can't run (then the stock cancel plays) */
     private Animator createRecordCancelDust() {
         vtSendAsBack = false;
-        if (recordDot == null || recordCircle == null || dictCancelling || !LiteMode.isEnabled(LiteMode.FLAGS_CHAT)
+        if (recordDot == null || recordCircle == null || dictCancelling || !LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS)
             || !recordCircle.isShown() || recordCircle.skipDraw || recordCircle.getWidth() <= 0) {
             return null;
         }
@@ -6614,6 +6619,21 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (vtDust != null && vtDust.draw(canvas, 1f)) host.invalidate();
     }
 
+    private void na_updateRecordDeleteBin(boolean newVoice) {
+        if (recordDeleteImageView == null) return;
+        // [VOICE-TRASH] the new voice preview's bin = the grey outline bin whose lid opens for the stardust (frame 0 =
+        // the closed bin); set up here, well before a delete, so its first frame is decoded and shown without a blank
+        final RLottieDrawable want = newVoice && LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS) ? outlineBinDrawable() : binStock;
+        if (want != null && recordDeleteImageView.getAnimatedDrawable() != want) {
+            recordDeleteImageView.setAnimation(want);
+            // the outline bin keeps showing its last frame while the next one decodes (invalidate-on-set blanked the
+            // button at each lid move); the stock bin keeps its stock setting
+            want.setInvalidateOnProgressSet(want != binOutline);
+            updateRecordedDeleteIconColors();
+            recordDeleteImageView.setProgress(0f);
+        }
+    }
+
     private RLottieDrawable outlineBinDrawable() {
         if (binOutline == null) {
             binOutline = new RLottieDrawable(R.raw.chat_audio_record_delete_outline, dp(28), dp(28), false, null);
@@ -6625,7 +6645,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     /** Trash tap in the new voice preview: pieces of the preview get sucked into the can, then the stock delete runs. */
     private boolean startNewVoiceDeleteVacuum() {
         if (!newVoiceActive || voiceTextMode || audioTimelineView == null || audioToSend == null
-            || audioTimelineView.getVisibility() != VISIBLE || audioTimelineView.getWidth() <= 0 || recordDeleteImageView == null) {
+            || audioTimelineView.getVisibility() != VISIBLE || audioTimelineView.getWidth() <= 0 || recordDeleteImageView == null
+            || recordDeleteImageView.getAnimatedDrawable() != binOutline) {
             return false;
         }
         if (audioTimelineView.isVacuuming()) return true;
@@ -13559,7 +13580,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 if (parentFragment != null) {
                     parentFragment.editingMessageObject = null;
-                    parentFragment.foundWebPage = null;
+                    parentFragment.na_clearLinkPreviewState();
                     if (parentFragment.messagePreviewParams != null) {
                         parentFragment.messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
                     }

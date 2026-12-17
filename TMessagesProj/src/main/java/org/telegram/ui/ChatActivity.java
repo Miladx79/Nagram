@@ -3801,6 +3801,11 @@ public class ChatActivity extends BaseFragment implements
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         if (na_searchFilter != null) na_searchFilter.cancelScan();
         super.onFragmentDestroy();
+        ReactionsEffectOverlay.dismissByFragment(this);
+        if (commentsMessagesObserver != null) {
+            getNotificationCenter().removeObserver(commentsMessagesObserver, NotificationCenter.messagesDidLoad);
+            commentsMessagesObserver = null;
+        }
         MessageTransKt.cancelTranslations(this);
         if (messageMetricsView != null) {
             messageMetricsView.finish();
@@ -3832,6 +3837,9 @@ public class ChatActivity extends BaseFragment implements
             AndroidUtilities.cancelRunOnUIThread(chatInviteRunnable);
             chatInviteRunnable = null;
         }
+        AndroidUtilities.cancelRunOnUIThread(na_checkSavedMessagesTagHintRunnable);
+        AndroidUtilities.cancelRunOnUIThread(na_checkBotMessageHintRunnable);
+        AndroidUtilities.cancelRunOnUIThread(na_checkConversionDateTimeToastRunnable);
 
         // na: unread count
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
@@ -7784,8 +7792,8 @@ public class ChatActivity extends BaseFragment implements
                         savedMessagesTagHint.hide();
                     } else if (!savedMessagesTagHintShown) {
                         lastScrollTime = System.currentTimeMillis();
-                        AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
-                        AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
+                        AndroidUtilities.cancelRunOnUIThread(na_checkSavedMessagesTagHintRunnable);
+                        AndroidUtilities.runOnUIThread(na_checkSavedMessagesTagHintRunnable, 2000);
                     }
                 }
                 if (videoConversionTimeHint != null && videoConversionTimeHint.shown()) {
@@ -7794,8 +7802,8 @@ public class ChatActivity extends BaseFragment implements
                 if (botMessageHint != null && botMessageHint.shown()) {
                     botMessageHint.hide();
                 } else {
-                    AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkBotMessageHint);
-                    AndroidUtilities.runOnUIThread(ChatActivity.this::checkBotMessageHint, 2000);
+                    AndroidUtilities.cancelRunOnUIThread(na_checkBotMessageHintRunnable);
+                    AndroidUtilities.runOnUIThread(na_checkBotMessageHintRunnable, 2000);
                 }
                 if (timeHint != null && timeHint.shown()) {
                     timeHint.hide();
@@ -16455,6 +16463,35 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    // every url of a finished preview request is still in the field (as text or as a link span)
+    private static boolean na_allUrlsPresent(ArrayList<CharSequence> urls, CharSequence text) {
+        if (urls == null || urls.isEmpty() || text == null) return false;
+        URLSpanReplacement[] spans = text instanceof Spanned ? ((Spanned) text).getSpans(0, text.length(), URLSpanReplacement.class) : null;
+        for (CharSequence url : urls) {
+            if (TextUtils.indexOf(text, url) != -1) continue;
+            boolean found = false;
+            if (spans != null) {
+                for (URLSpanReplacement span : spans) {
+                    if (TextUtils.equals(span.getURL(), url)) {
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    public void na_clearLinkPreviewState() {
+        waitingForWebpageId++;
+        cancelSearchLinks();
+        linkSearchRequestId = 0;
+        pendingLinkSearchString = null;
+        foundUrls = null;
+        foundWebPage = null;
+    }
+
     private void editResetMediaManual() {
         if (editingMessageObject != null && editingMessageObject.messageOwner != null && editingMessageObject.messageOwner.media != null) {
             editingMessageObject.messageOwner.media.manual = false;
@@ -16500,7 +16537,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         checkEditLinkRemoved(charSequence);
-        if (force && foundWebPage != null) {
+        if (force && foundWebPage != null && !(foundWebPage instanceof TLRPC.TL_webPagePending)) {
             if (foundWebPage.url != null) {
                 int index = TextUtils.indexOf(charSequence, foundWebPage.url);
                 char lastChar = 0;
@@ -16533,12 +16570,6 @@ public class ChatActivity extends BaseFragment implements
         }
         final MessagesController messagesController = getMessagesController();
         Utilities.searchQueue.postRunnable(() -> {
-            boolean requestAnyway = false;
-            if (linkSearchRequestId != 0) {
-                getConnectionsManager().cancelRequest(linkSearchRequestId, true);
-                linkSearchRequestId = 0;
-                requestAnyway = true;
-            }
             ArrayList<CharSequence> urls = null;
             CharSequence textToCheck;
             try {
@@ -16572,9 +16603,13 @@ public class ChatActivity extends BaseFragment implements
                             clear = false;
                         }
                     }
-                    if (clear && !requestAnyway) {
+                    if (clear) {
                         return;
                     }
+                }
+                if (linkSearchRequestId != 0) {
+                    getConnectionsManager().cancelRequest(linkSearchRequestId, true);
+                    linkSearchRequestId = 0;
                 }
                 foundUrls = urls;
                 if (urls == null) {
@@ -16595,9 +16630,14 @@ public class ChatActivity extends BaseFragment implements
                     });
                     return;
                 }
+                if (linkSearchRequestId != 0) {
+                    getConnectionsManager().cancelRequest(linkSearchRequestId, true);
+                    linkSearchRequestId = 0;
+                }
                 textToCheck = charSequence;
             }
             final String firstUrl = urls == null || urls.isEmpty() ? null : urls.get(0).toString();
+            final ArrayList<CharSequence> requestUrls = urls;
 
             if (currentEncryptedChat != null && messagesController.secretWebpagePreview == 2) {
                 AndroidUtilities.runOnUIThread(() -> {
@@ -16635,6 +16675,10 @@ public class ChatActivity extends BaseFragment implements
             final int myId = ++waitingForWebpageId;
             requestLinkPreviewCached(req, (success, webpage) -> AndroidUtilities.runOnUIThread(() -> {
                 if (waitingForWebpageId != myId) {
+                    return;
+                }
+                CharSequence currentText = chatActivityEnterView != null ? chatActivityEnterView.getFieldText() : null;
+                if (TextUtils.isEmpty(currentText) || requestUrls != null && !na_allUrlsPresent(requestUrls, currentText) || requestUrls == null && !TextUtils.equals(currentText, charSequence)) {
                     return;
                 }
                 if (success) {
@@ -30877,8 +30921,8 @@ public class ChatActivity extends BaseFragment implements
             videoConversionTimeHint.setJointPx(0, -dp(16) + loc[0] + foundCell.timeX + foundCell.timeWidth / 2f);
             videoConversionTimeHint.show();
         } else {
-            AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkConversionDateTimeToast);
-            AndroidUtilities.runOnUIThread(ChatActivity.this::checkConversionDateTimeToast, 2000);
+            AndroidUtilities.cancelRunOnUIThread(na_checkConversionDateTimeToastRunnable);
+            AndroidUtilities.runOnUIThread(na_checkConversionDateTimeToastRunnable, 2000);
         }
     }
 
@@ -30908,6 +30952,10 @@ public class ChatActivity extends BaseFragment implements
 
     private long lastScrollTime;
     private boolean savedMessagesTagHintShown;
+    // one instance each, so cancelRunOnUIThread really cancels (a fresh method reference never matches)
+    private final Runnable na_checkSavedMessagesTagHintRunnable = this::checkSavedMessagesTagHint;
+    private final Runnable na_checkBotMessageHintRunnable = this::checkBotMessageHint;
+    private final Runnable na_checkConversionDateTimeToastRunnable = this::checkConversionDateTimeToast;
     private void checkSavedMessagesTagHint() {
         if (savedMessagesTagHint == null || savedMessagesTagHint.shown() || savedMessagesTagHintShown || !checkedSavedMessagesHint) {
             return;
@@ -30941,8 +30989,8 @@ public class ChatActivity extends BaseFragment implements
 
                 MessagesController.getGlobalMainSettings().edit().putInt("savedsearchtaghint", 1).apply();
             } else {
-                AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
-                AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
+                AndroidUtilities.cancelRunOnUIThread(na_checkSavedMessagesTagHintRunnable);
+                AndroidUtilities.runOnUIThread(na_checkSavedMessagesTagHintRunnable, 2000);
             }
         }
     }
@@ -40249,6 +40297,7 @@ public class ChatActivity extends BaseFragment implements
     private int commentLoadingMessageId;
     private boolean hideCommentLoading;
     private long commentLoadingStartedAt;
+    private NotificationCenter.NotificationCenterDelegate commentsMessagesObserver;
     private TLRPC.TL_messages_discussionMessage savedDiscussionMessage;
     private TLRPC.messages_Messages savedHistory;
     private boolean savedNoHistory;
@@ -40345,9 +40394,11 @@ public class ChatActivity extends BaseFragment implements
                                     chatActivity.didReceivedNotification(id, account, args);
                                 }, 50);
                                 NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagesDidLoad);
+                                commentsMessagesObserver = null;
                             }
                         }
                     };
+                    commentsMessagesObserver = observer;
                     NotificationCenter.getInstance(currentAccount).addObserver(observer, NotificationCenter.messagesDidLoad);
                     Utilities.stageQueue.postRunnable(() -> {
                         getMessagesController().processLoadedMessages(historyFinal, historyFinal.messages.size(), dialogId, 0, 30, (highlightMsgId > 0 ? highlightMsgId : maxReadId), 0, false, commentsClassGuid, fnidFinal, 0, 0, 0, (highlightMsgId > 0 ? 3 : 2), true, 0, arrayList.get(arrayList.size() - 1).getId(), 1, false, 0, true, isTopic, null);

@@ -1932,6 +1932,27 @@ public class MessagesStorage extends BaseController {
         public TL_feed.FeedPosition offset;
         public TL_feed.FeedPosition readPosition;
         public long updatedAt;
+        // built on the storage queue, so the News tab does not create them on the UI thread
+        public java.util.Map<TLRPC.Message, MessageObject> messageObjects;
+
+        public static java.util.Map<TLRPC.Message, MessageObject> buildMessageObjects(int account, java.util.List<TLRPC.Message> messages, java.util.List<TLRPC.User> users, java.util.List<TLRPC.Chat> chats) {
+            HashMap<Long, TLRPC.User> usersById = new HashMap<>();
+            HashMap<Long, TLRPC.Chat> chatsById = new HashMap<>();
+            if (users != null) for (TLRPC.User u : users) if (u != null) usersById.put(u.id, u);
+            if (chats != null) for (TLRPC.Chat c : chats) if (c != null) chatsById.put(c.id, c);
+            java.util.IdentityHashMap<TLRPC.Message, MessageObject> out = new java.util.IdentityHashMap<>();
+            if (messages != null) {
+                for (TLRPC.Message message : messages) {
+                    if (message == null || message instanceof TLRPC.TL_messageEmpty || message.peer_id == null) continue;
+                    try {
+                        out.put(message, new MessageObject(account, message, usersById, chatsById, false, false));
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+            }
+            return out;
+        }
     }
 
     public void putNewsFeedCache(int feedType, ArrayList<TLRPC.Message> messages, TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
@@ -2096,6 +2117,7 @@ public class MessagesStorage extends BaseController {
             } finally {
                 if (cursor != null) cursor.dispose();
             }
+            cache.messageObjects = NewsFeedCache.buildMessageObjects(currentAccount, cache.messages, cache.users, cache.chats);
             AndroidUtilities.runOnUIThread(() -> callback.run(cache));
         });
     }
@@ -15909,25 +15931,25 @@ public class MessagesStorage extends BaseController {
                 for (int i = 0; i < 5; i++) {
                     if (i == 0) {
                         if (dialogId != 0) {
-                            state = getMessagesStorage().getDatabase().executeFast("UPDATE messages_v2 SET replydata = ? WHERE reply_to_message_id IN(?) AND +uid = ?");
+                            state = getMessagesStorage().getDatabase().executeFast("UPDATE messages_v2 SET replydata = ? WHERE reply_to_message_id IN(" + ids + ") AND +uid = ?");
                         } else {
-                            state = getMessagesStorage().getDatabase().executeFast("UPDATE messages_v2 SET replydata = ? WHERE reply_to_message_id IN(?) AND is_channel = 0");
+                            state = getMessagesStorage().getDatabase().executeFast("UPDATE messages_v2 SET replydata = ? WHERE reply_to_message_id IN(" + ids + ") AND is_channel = 0");
                         }
                     } else if (i == 1) {
                         if (dialogId != 0) {
-                            state = getMessagesStorage().getDatabase().executeFast("UPDATE scheduled_messages_v2 SET replydata = ? WHERE reply_to_message_id IN(?) AND uid = ?");
+                            state = getMessagesStorage().getDatabase().executeFast("UPDATE scheduled_messages_v2 SET replydata = ? WHERE reply_to_message_id IN(" + ids + ") AND uid = ?");
                         } else {
-                            state = getMessagesStorage().getDatabase().executeFast("UPDATE scheduled_messages_v2 SET replydata = ? WHERE reply_to_message_id IN(?)");
+                            state = getMessagesStorage().getDatabase().executeFast("UPDATE scheduled_messages_v2 SET replydata = ? WHERE reply_to_message_id IN(" + ids + ")");
                         }
                     } else if (i == 2) {
-                        state = getMessagesStorage().getDatabase().executeFast("UPDATE quick_replies_messages SET replydata = ? WHERE reply_to_message_id IN(?)");
+                        state = getMessagesStorage().getDatabase().executeFast("UPDATE quick_replies_messages SET replydata = ? WHERE reply_to_message_id IN(" + ids + ")");
                     } else if (i == 3) {
-                        state = getMessagesStorage().getDatabase().executeFast("UPDATE welcome_messages SET replydata = ? WHERE reply_to_message_id IN(?) AND dialog_id = ?");
+                        state = getMessagesStorage().getDatabase().executeFast("UPDATE welcome_messages SET replydata = ? WHERE reply_to_message_id IN(" + ids + ") AND dialog_id = ?");
                     } else {
                         if (dialogId == 0) {
                             continue;
                         }
-                        state = getMessagesStorage().getDatabase().executeFast("UPDATE messages_topics SET replydata = ? WHERE reply_to_message_id IN(?) AND +uid = ?");
+                        state = getMessagesStorage().getDatabase().executeFast("UPDATE messages_topics SET replydata = ? WHERE reply_to_message_id IN(" + ids + ") AND +uid = ?");
                     }
                     TLRPC.TL_messageEmpty emptyMessage = new TLRPC.TL_messageEmpty();
                     NativeByteBuffer data = new NativeByteBuffer(emptyMessage.getObjectSize());
@@ -15935,9 +15957,8 @@ public class MessagesStorage extends BaseController {
 
                     state.requery();
                     state.bindByteBuffer(1, data);
-                    state.bindString(2, ids);
                     if (dialogId != 0 && i != 2) {
-                        state.bindLong(3, dialogId);
+                        state.bindLong(2, dialogId);
                     }
                     state.step();
                     state.dispose();

@@ -6356,6 +6356,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             // it registers itself in NotificationCenter in its constructor, only onDestroy() unregisters it
             chatActivityEnterView.onDestroy();
         }
+        if (mentionContainer != null && mentionContainer.getAdapter() != null) {
+            mentionContainer.getAdapter().onDestroy();
+        }
     }
 
     public void reset() {

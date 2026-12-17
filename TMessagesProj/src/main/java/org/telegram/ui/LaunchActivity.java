@@ -1878,7 +1878,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     if (exportingChatUri == null) {
                                         path = AndroidUtilities.getPath(uri);
                                         if (!BuildVars.NO_SCOPED_STORAGE) {
-                                            path = MediaController.copyFileToCache(uri, "file");
+                                            // entiny: copy on UI thread freezes launch; plain documents are copied later in prepareSendingDocuments
+                                            path = type != null && (type.startsWith("video/") || type.startsWith("audio/ogg")) ? MediaController.copyFileToCache(uri, "file") : null;
                                         }
                                         if (path != null) {
                                             if (path.startsWith("file:")) {
