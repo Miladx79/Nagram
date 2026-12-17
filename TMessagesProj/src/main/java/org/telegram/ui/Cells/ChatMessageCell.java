@@ -14357,8 +14357,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 final float blockRtl = (block.isRtl() ? rtlOffset - (block.quote ? dp(10) : 0) : 0);
                 canvas.translate(textX - blockRtl, textY + block.textYOffset(textLayoutBlocks, transitionParams) + transitionYOffsetForDrawables + block.padTop);
                 if (a == linkBlockNum && !explanation || a == linkExplanationBlockNum && explanation) {
+                    // E219: keep the link press highlight inside a collapsed quote
+                    final boolean clipLinks = block.quote && block.quoteCollapse && block.height > block.collapsedHeight;
+                    if (clipLinks) {
+                        canvas.save();
+                        canvas.clipRect(-dp(16), -block.padTop, getMeasuredWidth(), block.height(transitionParams));
+                    }
                     if (!drawOnlyText && links.draw(canvas)) {
                         invalidate();
+                    }
+                    if (clipLinks) {
+                        canvas.restore();
                     }
                     drawProgressLoadingLink(canvas, a);
                 }
