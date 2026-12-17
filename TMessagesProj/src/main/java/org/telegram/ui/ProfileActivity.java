@@ -2575,7 +2575,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             overlaysView.invalidate();
             final float textWidth = textPaint.measureText(getCurrentTitle());
-            indicatorRect.right = getMeasuredWidth() - dp(54f);
+            final SimpleActionBarMenu inu_menu = simpleActionBar != null ? simpleActionBar.getMenu() : null;
+            final float inu_extraItemsWidth = inu_menu != null ? Math.max(0, inu_menu.getTargetPillWidth() - dp(48 + 8)) : 0;
+            indicatorRect.right = getMeasuredWidth() - dp(54f) - inu_extraItemsWidth;
             indicatorRect.left = indicatorRect.right - (textWidth + dpf2(16f));
             indicatorRect.top = (actionBar != null && actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + dp(15f);
             indicatorRect.bottom = indicatorRect.top + dp(26);
@@ -9108,6 +9110,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (sharedMediaLayout != null) {
             sharedMediaLayout.setSimpleMenuItemsAllowed(mediaHeaderVisible, animated, animated && !optionsSwap);
         }
+        if (avatarsViewPagerIndicatorView != null) {
+            avatarsViewPagerIndicatorView.invalidateIndicatorRect(false);
+        }
     }
 
     /** The color of the status by its kind (a theme key in its tag), over the colored header. */
@@ -9171,6 +9176,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         headerFadeView.setAlpha(0);
         // follows the media every frame: it stays at the top of the screen
         contentView.getViewTreeObserver().addOnPreDrawListener(() -> {
+            checkPagesVisibleOverscan();
             updateHeaderBlurHeight();
             updateHeaderBlurViews();
             // the colours come in with the open animation
@@ -9276,7 +9282,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private void checkPagesVisibleOverscan() {
         if (sharedMediaLayout != null) {
             // until the header has grown back over them: the header draws its color only above (1 - progress) of its height
-            sharedMediaLayout.setPagesVisibleOverscanTop(mediaHeaderVisible || mediaHeaderAnimationProgress > 0 ? Integer.MAX_VALUE : 0);
+            final int inu_headerHeight = ActionBar.getCurrentActionBarHeight() + (actionBar != null && actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
+            final boolean inu_rowsAboveMedia = sharedMediaLayout.getParent() == listView && listView.getY() + sharedMediaLayout.getY() > inu_headerHeight;
+            sharedMediaLayout.setPagesVisibleOverscanTop(mediaHeaderVisible || mediaHeaderAnimationProgress > 0 && !inu_rowsAboveMedia ? Integer.MAX_VALUE : 0);
         }
     }
 

@@ -29941,6 +29941,19 @@ public class ChatActivity extends BaseFragment implements
             }
             return;
         }
+        if (!newsPreviewShown && forwardEndReached[0]) {
+            for (int i = 0, N = chatListView.getChildCount(); i < N; i++) {
+                final View child = chatListView.getChildAt(i);
+                if (chatListView.getChildAdapterPosition(child) != 0) continue;
+                final int gap = chatListView.getHeight() - chatListView.getPaddingBottom() - child.getBottom();
+                if (gap > 0) {
+                    releaseNewsAnchor();
+                    chatListView.scrollBy(0, -gap);
+                    return;
+                }
+                break;
+            }
+        }
         if (newsAnchorTop == Integer.MIN_VALUE) {
             if (chatListView.getPaddingTop() <= 0 || newsPreviewNeedScroll) {
                 return;
