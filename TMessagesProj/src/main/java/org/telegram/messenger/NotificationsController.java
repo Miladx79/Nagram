@@ -659,6 +659,32 @@ public class NotificationsController extends BaseController implements Notificat
         });
     }
 
+    // I250: removed notifications must also leave unread_push_messages, otherwise they come back after a restart
+    private void deletePushMessagesFromStorage(ArrayList<MessageObject> messages) {
+        LongSparseArray<ArrayList<Integer>> byDialog = new LongSparseArray<>();
+        for (int a = 0, N = messages.size(); a < N; a++) {
+            MessageObject messageObject = messages.get(a);
+            if (messageObject.getId() == 0) {
+                continue;
+            }
+            long dialogId = messageObject.getDialogId();
+            ArrayList<Integer> ids = byDialog.get(dialogId);
+            if (ids == null) {
+                ids = new ArrayList<>();
+                byDialog.put(dialogId, ids);
+            }
+            ids.add(messageObject.getId());
+        }
+        if (byDialog.size() == 0) {
+            return;
+        }
+        getMessagesStorage().getStorageQueue().postRunnable(() -> {
+            for (int a = 0, N = byDialog.size(); a < N; a++) {
+                getMessagesStorage().deletePushMessages(byDialog.keyAt(a), byDialog.valueAt(a));
+            }
+        });
+    }
+
     public void removeDeletedMessagesFromNotifications(LongSparseArray<ArrayList<Integer>> deletedMessages, boolean isReactions) {
         ArrayList<MessageObject> popupArrayRemove = new ArrayList<>(0);
         notificationsQueue.postRunnable(() -> {
@@ -730,6 +756,7 @@ public class NotificationsController extends BaseController implements Notificat
                 }
             }
             if (!popupArrayRemove.isEmpty()) {
+                deletePushMessagesFromStorage(popupArrayRemove);
                 AndroidUtilities.runOnUIThread(() -> {
                     for (int a = 0, size = popupArrayRemove.size(); a < size; a++) {
                         popupMessages.remove(popupArrayRemove.get(a));
@@ -740,7 +767,8 @@ public class NotificationsController extends BaseController implements Notificat
             if (ayuKeptChanged && old_unread_count == total_unread_count) {
                 showOrUpdateNotification(false);
             }
-            if (old_unread_count != total_unread_count) {
+            // I250: in forums the unread count can stay the same, but the removed message must still leave the notification
+            if (old_unread_count != total_unread_count || !popupArrayRemove.isEmpty()) {
                 if (!notifyCheck) {
                     delayedPushMessages.clear();
                     showOrUpdateNotification(notifyCheck);
@@ -818,7 +846,9 @@ public class NotificationsController extends BaseController implements Notificat
                     pushDialogsOverrideMention.remove(dialogId);
                 }
             }
-            if (popupArrayRemove.isEmpty()) {
+            // I250: this was inverted, so cleared history never left the popup and the stored push messages
+            if (!popupArrayRemove.isEmpty()) {
+                deletePushMessagesFromStorage(popupArrayRemove);
                 AndroidUtilities.runOnUIThread(() -> {
                     for (int a = 0, size = popupArrayRemove.size(); a < size; a++) {
                         popupMessages.remove(popupArrayRemove.get(a));
@@ -826,7 +856,7 @@ public class NotificationsController extends BaseController implements Notificat
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.pushMessagesUpdated);
                 });
             }
-            if (old_unread_count != total_unread_count) {
+            if (old_unread_count != total_unread_count || !popupArrayRemove.isEmpty()) {
                 if (!notifyCheck) {
                     delayedPushMessages.clear();
                     showOrUpdateNotification(notifyCheck);
@@ -2430,7 +2460,7 @@ public class NotificationsController extends BaseController implements Notificat
                         return messageObject.messageText.toString();
                     } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGiveawayResults) {
                         return messageObject.messageText.toString();
-                    } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestBirthday) {
+                    } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestBirthday || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestProfilePhoto) {
                         return messageObject.messageText.toString();
                     } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage) {
                         if (chat != null && (!ChatObject.isChannel(chat) || chat.megagroup)) {
@@ -2979,7 +3009,7 @@ public class NotificationsController extends BaseController implements Notificat
                             msg = messageObject.messageText.toString();
                         } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftOnchainOffer) {
                             msg = messageObject.messageText.toString();
-                        } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestBirthday) {
+                        } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestBirthday || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSuggestProfilePhoto) {
                             msg = messageObject.messageText.toString();
                         } else if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionPaidMessagesRefunded || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionPaidMessagesPrice) {
                             msg = messageObject.messageText.toString();
@@ -4269,7 +4299,8 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     newSettingsHash = Utilities.MD5(newSettings.toString());
                     newSettings.setLength(0);
-                    if (isInApp && importance != channelImportance) {
+                    // E229: also rebuild the in-app channel when the in-app vibration setting changed
+                    if (isInApp && (importance != channelImportance || !isEmptyVibration(vibrationPattern) != vibrate)) {
                         shouldOverwrite = true;
                     } else if (!newSettingsHash.equals(settings)) {
                         SharedPreferences.Editor editor = null;
