@@ -3837,6 +3837,9 @@ public class ChatActivity extends BaseFragment implements
             AndroidUtilities.cancelRunOnUIThread(chatInviteRunnable);
             chatInviteRunnable = null;
         }
+        AndroidUtilities.cancelRunOnUIThread(na_checkSavedMessagesTagHintRunnable);
+        AndroidUtilities.cancelRunOnUIThread(na_checkBotMessageHintRunnable);
+        AndroidUtilities.cancelRunOnUIThread(na_checkConversionDateTimeToastRunnable);
 
         // na: unread count
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogsUnreadCounterChanged);
@@ -7789,8 +7792,8 @@ public class ChatActivity extends BaseFragment implements
                         savedMessagesTagHint.hide();
                     } else if (!savedMessagesTagHintShown) {
                         lastScrollTime = System.currentTimeMillis();
-                        AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
-                        AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
+                        AndroidUtilities.cancelRunOnUIThread(na_checkSavedMessagesTagHintRunnable);
+                        AndroidUtilities.runOnUIThread(na_checkSavedMessagesTagHintRunnable, 2000);
                     }
                 }
                 if (videoConversionTimeHint != null && videoConversionTimeHint.shown()) {
@@ -7799,8 +7802,8 @@ public class ChatActivity extends BaseFragment implements
                 if (botMessageHint != null && botMessageHint.shown()) {
                     botMessageHint.hide();
                 } else {
-                    AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkBotMessageHint);
-                    AndroidUtilities.runOnUIThread(ChatActivity.this::checkBotMessageHint, 2000);
+                    AndroidUtilities.cancelRunOnUIThread(na_checkBotMessageHintRunnable);
+                    AndroidUtilities.runOnUIThread(na_checkBotMessageHintRunnable, 2000);
                 }
                 if (timeHint != null && timeHint.shown()) {
                     timeHint.hide();
@@ -30882,8 +30885,8 @@ public class ChatActivity extends BaseFragment implements
             videoConversionTimeHint.setJointPx(0, -dp(16) + loc[0] + foundCell.timeX + foundCell.timeWidth / 2f);
             videoConversionTimeHint.show();
         } else {
-            AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkConversionDateTimeToast);
-            AndroidUtilities.runOnUIThread(ChatActivity.this::checkConversionDateTimeToast, 2000);
+            AndroidUtilities.cancelRunOnUIThread(na_checkConversionDateTimeToastRunnable);
+            AndroidUtilities.runOnUIThread(na_checkConversionDateTimeToastRunnable, 2000);
         }
     }
 
@@ -30913,6 +30916,10 @@ public class ChatActivity extends BaseFragment implements
 
     private long lastScrollTime;
     private boolean savedMessagesTagHintShown;
+    // one instance each, so cancelRunOnUIThread really cancels (a fresh method reference never matches)
+    private final Runnable na_checkSavedMessagesTagHintRunnable = this::checkSavedMessagesTagHint;
+    private final Runnable na_checkBotMessageHintRunnable = this::checkBotMessageHint;
+    private final Runnable na_checkConversionDateTimeToastRunnable = this::checkConversionDateTimeToast;
     private void checkSavedMessagesTagHint() {
         if (savedMessagesTagHint == null || savedMessagesTagHint.shown() || savedMessagesTagHintShown || !checkedSavedMessagesHint) {
             return;
@@ -30946,8 +30953,8 @@ public class ChatActivity extends BaseFragment implements
 
                 MessagesController.getGlobalMainSettings().edit().putInt("savedsearchtaghint", 1).apply();
             } else {
-                AndroidUtilities.cancelRunOnUIThread(ChatActivity.this::checkSavedMessagesTagHint);
-                AndroidUtilities.runOnUIThread(ChatActivity.this::checkSavedMessagesTagHint, 2000);
+                AndroidUtilities.cancelRunOnUIThread(na_checkSavedMessagesTagHintRunnable);
+                AndroidUtilities.runOnUIThread(na_checkSavedMessagesTagHintRunnable, 2000);
             }
         }
     }
