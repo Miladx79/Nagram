@@ -1636,6 +1636,34 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         return user;
     }
 
+    // E295: newer Android may hide columns from a null projection; ask for the needed ones by name.
+    private Cursor queryContactLink(Uri uri) {
+        if (uri == null) {
+            return null;
+        }
+        try {
+            return getContentResolver().query(uri, new String[]{ContactsContract.Data.DATA4, ContactsContract.Data.DATA1, ContactsContract.RawContacts.ACCOUNT_NAME, ContactsContract.Data.MIMETYPE}, null, null, null);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            try {
+                return getContentResolver().query(uri, null, null, null, null);
+            } catch (Throwable e2) {
+                FileLog.e(e2);
+                return null;
+            }
+        }
+    }
+
+    private static long contactLinkLong(Cursor cursor, String column) {
+        int index = cursor.getColumnIndex(column);
+        return index >= 0 ? cursor.getLong(index) : 0;
+    }
+
+    private static String contactLinkString(Cursor cursor, String column) {
+        int index = cursor.getColumnIndex(column);
+        return index >= 0 ? cursor.getString(index) : null;
+    }
+
     private boolean handleIntent(Intent intent, boolean isNew, boolean restore, boolean fromPassword) {
         return handleIntent(intent, isNew, restore, fromPassword, null, true, false);
     }
@@ -3069,11 +3097,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     runLinkRequest(intentAccount[0], username, group, sticker, emoji, botUser, botChat, botChannel, botChatAdminParams, message, contactToken, folderSlug, text, hasUrl, messageId, channelId, threadId, commentId, game, auth, lang, unsupportedUrl, code, login, wallPaper, inputInvoiceSlug, uniqueGiftSlug, theme, voicechat, videochat, livestream, 0, videoTimestamp, setAsAttachBot, attachMenuBotToOpen, attachMenuBotChoose, botAppMaybe, startApp, progress, forceNotInternalForApps, storyId, liveStory, storyAlbumId, giftCollectionId, auctionSlug, stargiftPreviewSlug, isBoost, chatLinkSlug, botCompact, botFullscreen, openedTelegram, openProfile, forceRequest, referrer, taskId, openDirect, optionId);
                                 }
                             } else {
-                                try (Cursor cursor = getContentResolver().query(intent.getData(), null, null, null, null)) {
+                                try (Cursor cursor = queryContactLink(intent.getData())) {
                                     if (cursor != null) {
                                         if (cursor.moveToFirst()) {
-                                            long userId = cursor.getLong(cursor.getColumnIndex(ContactsContract.Data.DATA4));
-                                            int accountId = Utilities.parseInt(cursor.getString(cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_NAME)));
+                                            long contactUserId = contactLinkLong(cursor, ContactsContract.Data.DATA4);
+                                            if (contactUserId == 0) {
+                                                contactUserId = contactLinkLong(cursor, ContactsContract.Data.DATA1);
+                                            }
+                                            long userId = contactUserId;
+                                            int accountId = Utilities.parseInt(contactLinkString(cursor, ContactsContract.RawContacts.ACCOUNT_NAME));
                                             for (int a = -1; a < SharedConfig.activeAccounts.size(); a++) {
                                                 int i = a == -1 ? intentAccount[0] : a;
                                                 if ((a == -1 && MessagesStorage.getInstance(i).containsLocalDialog(userId)) || UserConfig.getInstance(i).getClientUserId() == accountId) {
@@ -3084,7 +3116,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             }
                                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                                             push_user_id = userId;
-                                            String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
+                                            String mimeType = contactLinkString(cursor, ContactsContract.Data.MIMETYPE);
                                             if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call")) {
                                                 audioCallUser = true;
                                             } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video")) {
