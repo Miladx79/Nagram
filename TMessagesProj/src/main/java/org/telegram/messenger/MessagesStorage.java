@@ -1932,6 +1932,27 @@ public class MessagesStorage extends BaseController {
         public TL_feed.FeedPosition offset;
         public TL_feed.FeedPosition readPosition;
         public long updatedAt;
+        // built on the storage queue, so the News tab does not create them on the UI thread
+        public java.util.Map<TLRPC.Message, MessageObject> messageObjects;
+
+        public static java.util.Map<TLRPC.Message, MessageObject> buildMessageObjects(int account, java.util.List<TLRPC.Message> messages, java.util.List<TLRPC.User> users, java.util.List<TLRPC.Chat> chats) {
+            HashMap<Long, TLRPC.User> usersById = new HashMap<>();
+            HashMap<Long, TLRPC.Chat> chatsById = new HashMap<>();
+            if (users != null) for (TLRPC.User u : users) if (u != null) usersById.put(u.id, u);
+            if (chats != null) for (TLRPC.Chat c : chats) if (c != null) chatsById.put(c.id, c);
+            java.util.IdentityHashMap<TLRPC.Message, MessageObject> out = new java.util.IdentityHashMap<>();
+            if (messages != null) {
+                for (TLRPC.Message message : messages) {
+                    if (message == null || message instanceof TLRPC.TL_messageEmpty || message.peer_id == null) continue;
+                    try {
+                        out.put(message, new MessageObject(account, message, usersById, chatsById, false, false));
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                }
+            }
+            return out;
+        }
     }
 
     public void putNewsFeedCache(int feedType, ArrayList<TLRPC.Message> messages, TL_feed.FeedPosition offset, TL_feed.FeedPosition readPosition) {
@@ -2096,6 +2117,7 @@ public class MessagesStorage extends BaseController {
             } finally {
                 if (cursor != null) cursor.dispose();
             }
+            cache.messageObjects = NewsFeedCache.buildMessageObjects(currentAccount, cache.messages, cache.users, cache.chats);
             AndroidUtilities.runOnUIThread(() -> callback.run(cache));
         });
     }

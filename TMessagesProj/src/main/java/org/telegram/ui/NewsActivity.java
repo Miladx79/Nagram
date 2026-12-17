@@ -124,6 +124,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate, NotificationCenter.NotificationCenterDelegate, WindowAnimatedInsetsProvider.Listener {
 
@@ -1071,7 +1072,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             req.offset_position = refresh ? null : state.offset;
             request = req;
         }
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> runWithMessageObjects(response, () -> {
             if (destroyed) return;
             if (response instanceof TL_feed.FeedMessages) NewsSettings.apply(currentAccount, NewsSettings.settingsOf((TL_feed.FeedMessages) response));
             state.loading = false;
@@ -1273,11 +1274,45 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         return addMessage(state, message, -1);
     }
 
+    // MessageObjects for a feed response, built off the UI thread; addMessage picks them up while the response is applied
+    private Map<TLRPC.Message, MessageObject> prebuiltMessageObjects;
+
+    private void runWithMessageObjects(TLObject response, Runnable action) {
+        Utilities.globalQueue.postRunnable(() -> {
+            Map<TLRPC.Message, MessageObject> messageObjects = null;
+            if (response instanceof TL_feed.ForYouFeed) {
+                TL_feed.ForYouFeed feed = (TL_feed.ForYouFeed) response;
+                ArrayList<TLRPC.Message> messages = new ArrayList<>();
+                for (TL_feed.FeedItem item : feed.items) {
+                    if (item instanceof TL_feed.TL_feedItemMessage) {
+                        if (((TL_feed.TL_feedItemMessage) item).message != null) messages.add(((TL_feed.TL_feedItemMessage) item).message);
+                    } else if (item instanceof TL_feed.TL_feedItemMessageGroup) {
+                        if (((TL_feed.TL_feedItemMessageGroup) item).messages != null) messages.addAll(((TL_feed.TL_feedItemMessageGroup) item).messages);
+                    }
+                }
+                messageObjects = MessagesStorage.NewsFeedCache.buildMessageObjects(currentAccount, messages, feed.users, feed.chats);
+            } else if (response instanceof TL_feed.TL_feedMessages) {
+                TL_feed.TL_feedMessages feed = (TL_feed.TL_feedMessages) response;
+                messageObjects = MessagesStorage.NewsFeedCache.buildMessageObjects(currentAccount, feed.messages, feed.users, feed.chats);
+            }
+            final Map<TLRPC.Message, MessageObject> finalMessageObjects = messageObjects;
+            AndroidUtilities.runOnUIThread(() -> {
+                prebuiltMessageObjects = finalMessageObjects;
+                try {
+                    action.run();
+                } finally {
+                    prebuiltMessageObjects = null;
+                }
+            });
+        });
+    }
+
     private boolean addMessage(FeedState state, TLRPC.Message message, int index) {
         if (message == null || message instanceof TLRPC.TL_messageEmpty || message.peer_id == null) return false;
         String key = MessageObject.getDialogId(message) + ":" + message.id;
         if (!state.messageKeys.add(key)) return false;
-        MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
+        MessageObject messageObject = prebuiltMessageObjects != null ? prebuiltMessageObjects.get(message) : null;
+        if (messageObject == null) messageObject = new MessageObject(currentAccount, message, false, false);
         if (state == feeds[SEARCH]) messageObject.setQuery(searchQuery);
         FeedTelemetry.keepLowest(state.postIds, readKey(message), message.id);
         if (message.grouped_id != 0 && addToAlbum(state, messageObject)) return true;
@@ -4095,8 +4130,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 if (!cache.users.isEmpty()) getMessagesController().putUsers(cache.users, true);
                 if (!cache.chats.isEmpty()) getMessagesController().putChats(cache.chats, true);
                 if (state.items.isEmpty() && !cache.messages.isEmpty()) {
-                    for (TLRPC.Message message : cache.messages) {
-                        addMessage(state, message);
+                    prebuiltMessageObjects = cache.messageObjects;
+                    try {
+                        for (TLRPC.Message message : cache.messages) {
+                            addMessage(state, message);
+                        }
+                    } finally {
+                        prebuiltMessageObjects = null;
                     }
                     state.offset = cache.offset;
                     state.readPosition = cache.readPosition;
@@ -4170,7 +4210,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             req.offset_position = null;
             request = req;
         }
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> runWithMessageObjects(response, () -> {
             if (destroyed) return;
             if (response instanceof TL_feed.FeedMessages) NewsSettings.apply(currentAccount, NewsSettings.settingsOf((TL_feed.FeedMessages) response));
             state.openRefreshInFlight = false;
