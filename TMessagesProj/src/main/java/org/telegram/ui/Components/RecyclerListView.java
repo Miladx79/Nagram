@@ -336,6 +336,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         private int count;
 
         private ArrayList<Integer> hashes = new ArrayList<>();
+        private boolean hashesComputed;
 
         public void cleanupCache() {
             if (sectionCache == null) {
@@ -453,9 +454,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
         public void update(boolean diff) {
             ArrayList<Integer> oldHashes = new ArrayList<>(hashes);
+            boolean hadHashes = hashesComputed;
             updateHashes();
 
-            if (diff) {
+            if (diff && hadHashes) {
                 DiffUtil.calculateDiff(new DiffUtil.Callback() {
                     @Override
                     public int getOldListSize() {
@@ -485,6 +487,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         public void updateHashes() {
             cleanupCache();
 
+            hashesComputed = true;
             hashes.clear();
 
             for (int i = 0, N = internalGetSectionCount(); i < N; i++) {
@@ -1120,6 +1123,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     }
 
+    private int getChildPositionForClick(View child) {
+        return useLayoutPositionOnClick ? getChildLayoutPosition(child) : getChildAdapterPosition(child);
+    }
+
     private class RecyclerListViewItemClickListener implements OnItemTouchListener {
 
         public RecyclerListViewItemClickListener(Context context) {
@@ -1219,6 +1226,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     if (currentChildView == null || currentChildPosition == -1 || onItemLongClickListener == null && onItemLongClickListenerExtended == null) {
                         return;
                     }
+                    // the list can change between touch down and long press; re-read the position
+                    int position = getChildPositionForClick(currentChildView);
+                    if (position == NO_POSITION) {
+                        return;
+                    }
+                    currentChildPosition = position;
                     View child = currentChildView;
                     if (onItemLongClickListener != null) {
                         if (onItemLongClickListener.onItemClick(currentChildView, currentChildPosition)) {
@@ -1290,11 +1303,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 }
                 currentChildPosition = -1;
                 if (currentChildView != null) {
-                    if (useLayoutPositionOnClick) {
-                        currentChildPosition = view.getChildLayoutPosition(currentChildView);
-                    } else {
-                        currentChildPosition = view.getChildAdapterPosition(currentChildView);
-                    }
+                    currentChildPosition = getChildPositionForClick(currentChildView);
                     MotionEvent childEvent = MotionEvent.obtain(0, 0, event.getActionMasked(), event.getX() - currentChildView.getLeft(), event.getY() - currentChildView.getTop(), 0);
                     if (currentChildView.onTouchEvent(childEvent)) {
                         interceptedByChild = true;
