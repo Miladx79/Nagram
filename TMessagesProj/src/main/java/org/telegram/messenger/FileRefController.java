@@ -1152,7 +1152,15 @@ public class FileRefController extends BaseController {
                 if (found) {
                     putReponseToCache(cacheKey, response);
                 }
-                parentRequester.remove(parentKey);
+                // E374: requesters that only got the same expired reference from the cache stay until the server answers
+                for (int q = arrayList.size() - 1; q >= 0; q--) {
+                    if (arrayList.get(q).completed) {
+                        arrayList.remove(q);
+                    }
+                }
+                if (arrayList.isEmpty()) {
+                    parentRequester.remove(parentKey);
+                }
             }
         }
         byte[] result = null;
@@ -1552,12 +1560,23 @@ public class FileRefController extends BaseController {
             if (result != null) {
                 if (onUpdateObjectReference(requester, result, locationReplacement != null ? locationReplacement[0] : null, fromCache)) {
                     found = true;
+                } else {
+                    // E374: a cached response held the same expired reference; keep this requester waiting
+                    // for the server response instead of dropping it (the download would stall forever)
+                    requester.completed = false;
                 }
             } else {
                 sendErrorToObject(requester.args, 1);
             }
         }
-        locationRequester.remove(locationKey);
+        for (int q = arrayList.size() - 1; q >= 0; q--) {
+            if (arrayList.get(q).completed) {
+                arrayList.remove(q);
+            }
+        }
+        if (arrayList.isEmpty()) {
+            locationRequester.remove(locationKey);
+        }
         if (found) {
             putReponseToCache(cacheKey, response);
         }
