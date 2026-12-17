@@ -3861,10 +3861,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (initialDialogsType == DIALOGS_TYPE_FORWARD) {
                         return 0;
                     }
-                    if (tabId == filterTabsView.getDefaultTabId()) {
+                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                    // the default tab asks for its counter while it is being added, before getDefaultTabId() can find it
+                    if (tabId == filterTabsView.getDefaultTabId() || tabId >= 0 && tabId < dialogFilters.size() && dialogFilters.get(tabId).isDefault()) {
                         return getMessagesStorage().getMainUnreadCount();
                     }
-                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
                     if (tabId < 0 || tabId >= dialogFilters.size()) {
                         return 0;
                     }
