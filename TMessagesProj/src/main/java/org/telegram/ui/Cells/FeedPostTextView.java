@@ -505,6 +505,16 @@ public class FeedPostTextView extends LinkSpanDrawable.LinksTextView {
         return handled;
     }
 
+    public boolean hasActionAt(float x, float y) {
+        if (hit((int) x, (int) y) != null) return true;
+        final CodeCard copy = pressedCopy;
+        final URLSpanMono mono = pressedMono;
+        final boolean found = findTarget(x, y) != TARGET_NONE;
+        pressedCopy = copy;
+        pressedMono = mono;
+        return found;
+    }
+
     private void clearPress() {
         linkDown = false;
         target = TARGET_NONE;
