@@ -5476,6 +5476,12 @@ public class AndroidUtilities {
     public static void setLightNavigationBar(View view, boolean enable) {
         if (view != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             changeSetSystemUiVisibility(view, View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR, enable);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                final android.view.WindowInsetsController controller = view.getWindowInsetsController();
+                if (controller != null) {
+                    controller.setSystemBarsAppearance(enable ? android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0, android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                }
+            }
         }
     }
 
