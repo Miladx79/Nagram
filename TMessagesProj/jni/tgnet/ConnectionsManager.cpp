@@ -1047,6 +1047,7 @@ void ConnectionsManager::onConnectionDataReceived(Connection *connection, Native
             if (processedStatus == 2) {
                 if (object == nullptr) {
                     connection->recreateSession();
+                    clearRequestsForRecreatedSession(connection, datacenter);
                     connection->reconnect();
                     return;
                 } else {
@@ -1524,6 +1525,7 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
             if (processedStatus == 2) {
                 if (innerMessage->unparsedBody != nullptr) {
                     connection->recreateSession();
+                    clearRequestsForRecreatedSession(connection, datacenter);
                     connection->reconnect();
                     return;
                 }
@@ -1678,7 +1680,7 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
                 }
 
                 if (realId != 0) {
-                    auto time = (int64_t) (messageId / 4294967296.0 * 1000);
+                    auto time = (int64_t) (realId / 4294967296.0 * 1000);
                     int64_t currentTime = getCurrentTimeMillis();
                     timeDifference = (int32_t) ((time - currentTime) / 1000 - currentPingTime / 2);
                 }
@@ -1858,6 +1860,21 @@ void ConnectionsManager::processServerResponse(TLObject *message, int64_t messag
                 delegate->onUnparsedMessageReceived(messageId, data, connection->getConnectionType(), instanceNum);
                 data->reuse();
             }
+        }
+    }
+}
+
+// A recreated session forgets the msg_ids its requests were sent under, so their answers can never arrive: send them
+// again on the new session instead of leaving them waiting for a timeout.
+void ConnectionsManager::clearRequestsForRecreatedSession(Connection *connection, Datacenter *datacenter) {
+    for (auto & runningRequest : runningRequests) {
+        Request *request = runningRequest.get();
+        Datacenter *requestDatacenter = getDatacenterWithId(request->datacenterId);
+        // A download socket has a session of its own; its siblings keep theirs.
+        bool sameDownloadConnection = connection->getConnectionType() != ConnectionTypeDownload ||
+                                      (request->connectionType >> 16) == connection->getConnectionNum();
+        if (sameDownloadConnection && request->connectionType & connection->getConnectionType() && requestDatacenter != nullptr && requestDatacenter->getDatacenterId() == datacenter->getDatacenterId()) {
+            request->clear(true);
         }
     }
 }
