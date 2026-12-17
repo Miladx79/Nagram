@@ -306,6 +306,10 @@ public class ProfileChannelCell extends FrameLayout implements Theme.Colorable {
                         }
                     }
                     cursor.dispose();
+                    if (message_id > 0 && !messages.isEmpty() && messages.get(0).id != message_id) {
+                        // the wanted post is not cached: don't show an older cached post, ask the server
+                        messages.clear();
+                    }
 
                     if (!messages.isEmpty()) {
                         if (!usersToLoad.isEmpty()) {
@@ -392,11 +396,9 @@ public class ProfileChannelCell extends FrameLayout implements Theme.Colorable {
                                 } else {
                                     messageObjects.add(new MessageObject(currentAccount, lastMessage, false, true));
                                 }
-
-                                if (!messageObjects.isEmpty()) {
-                                    done(false);
-                                }
                             }
+                            // also finish when the channel has no posts, otherwise the preview keeps loading
+                            done(false);
                         } else {
                             if (thisSearchId != searchId) return;
                             done(true);
