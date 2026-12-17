@@ -1412,6 +1412,8 @@
     <string name="LlmErrPaymentInfo">این حساب موجودی یا اعتبار ندارد. آن را شارژ کنید یا به حساب دیگری بروید.</string>
     <string name="LlmErrForbidden">دسترسی رد شد</string>
     <string name="LlmErrForbiddenInfo">این کلید به این API یا مدل دسترسی ندارد، API برای پروژه فعال نشده، یا منطقهٔ شما مسدود است. اگر مشکل از منطقه است، برای برنامه از VPN استفاده کنید.</string>
+    <string name="LlmErrBlocked">شبکه‌ی شما مسدود است</string>
+    <string name="LlmErrBlockedInfo">ارائه‌دهنده دسترسی شبکه یا منطقه‌ی شما را مسدود کرده است. احتمالاً کلید مشکلی ندارد؛ VPN را برای برنامه روشن کنید یا سرور VPN را عوض کنید.</string>
     <string name="LlmErrModel">مدل در دسترس نیست</string>
     <string name="LlmErrModelInfo">«%1$s» وجود ندارد یا برای این کلید در دسترس نیست. مدل دیگری انتخاب کنید: «دریافت مدل‌های موجود» مدل‌های قابل استفاده با این کلید را نشان می‌دهد.</string>
     <string name="LlmErrBadRequest">درخواست رد شد</string>
