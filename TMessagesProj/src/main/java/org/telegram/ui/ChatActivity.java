@@ -30556,6 +30556,9 @@ public class ChatActivity extends BaseFragment implements
                 if (messageObject.type >= 0) {
                     messageObject.reactionsChanged |= old.isBotPendingDraft && !messageObject.isBotPendingDraft;
                     messageObject.copyStableParams(old);
+                    if (old.richLayout != null && messageObject.richLayout != null) {
+                        messageObject.richLayout.inu_copyState(old.richLayout);
+                    }
                     messages.set(index, messageObject);
                     if (old != messageObject && (editingMessageObject == old || chatActivityEnterView != null && chatActivityEnterView.editingMessageObject == old)) {
                         if (editingMessageObject == old) {
