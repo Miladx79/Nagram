@@ -11133,6 +11133,19 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
         public ChatUsersAdapter(Context context) {
             mContext = context;
+            setHasStableIds(true);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            if (chatInfo == null || chatInfo.participants.participants.isEmpty()) {
+                return 0;
+            }
+            final int index = sortedUsers.isEmpty() ? position : position >= 0 && position < sortedUsers.size() ? sortedUsers.get(position) : -1;
+            if (index < 0 || index >= chatInfo.participants.participants.size()) {
+                return RecyclerView.NO_ID;
+            }
+            return chatInfo.participants.participants.get(index).user_id;
         }
 
         @Override
