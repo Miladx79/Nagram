@@ -282,6 +282,10 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
         }
 
         public static LoadingDrawable makeLoading(Layout layout, CharacterStyle span, float yOffset) {
+            return makeLoading(layout, span, 0, yOffset);
+        }
+
+        public static LoadingDrawable makeLoading(Layout layout, CharacterStyle span, float xOffset, float yOffset) {
             if (layout == null || span == null || !(layout.getText() instanceof Spanned)) {
                 return null;
             }
@@ -289,7 +293,7 @@ public class LinkSpanDrawable<S extends CharacterStyle> {
             LinkPath path = new LinkPath(true);
             int start = spanned.getSpanStart(span);
             int end = spanned.getSpanEnd(span);
-            path.setCurrentLayout(layout, start, yOffset);
+            path.setCurrentLayout(layout, start, xOffset, yOffset);
             layout.getSelectionPath(start, end, path);
             LoadingDrawable loadingDrawable = new LoadingDrawable();
             loadingDrawable.usePath(path);
