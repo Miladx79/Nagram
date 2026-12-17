@@ -6698,11 +6698,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 });
                 mainFragmentsStack.get(mainFragmentsStack.size() - 1).showDialog(alert);
             } else {
-                if (!TextUtils.isEmpty(message)) {
+                final boolean hasSharedMediaEntries = dialogsFragment != null && dialogsFragment.hasSharedMediaEntries();
+                if (hasSharedMediaEntries) {
+                    sendingText = dialogsFragment.getSharedMediaCaption();
+                    message = null;
+                } else if (!TextUtils.isEmpty(message)) {
                     sendingText = message;
                     message = null;
                 }
-                final boolean hasSharedMediaEntries = dialogsFragment != null && dialogsFragment.hasSharedMediaEntries();
                 if (hasSharedMediaEntries) {
                     final ArrayList<MediaController.PhotoEntry> sharedEntries = dialogsFragment.getSharedMediaEntries();
                     photoPathsArray = buildSendingInfosFromEntries(sharedEntries);
