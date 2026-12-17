@@ -6501,6 +6501,12 @@ public class AndroidUtilities {
         if (context == null) {
             return;
         }
+        // I425: the base themes say isLightTheme=false so Android 16's expanded dark theme doesn't invert the app;
+        // web content still needs to see a light theme when the app is light
+        if (open && !Theme.isCurrentThemeDark()) {
+            context.setTheme(R.style.Theme_TMessages_Light);
+            return;
+        }
         context.setTheme(Theme.isCurrentThemeDark() && open ? R.style.Theme_TMessages_Dark : R.style.Theme_TMessages);
     }
 
