@@ -3801,6 +3801,7 @@ public class ChatActivity extends BaseFragment implements
         getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         if (na_searchFilter != null) na_searchFilter.cancelScan();
         super.onFragmentDestroy();
+        ReactionsEffectOverlay.dismissByFragment(this);
         if (commentsMessagesObserver != null) {
             getNotificationCenter().removeObserver(commentsMessagesObserver, NotificationCenter.messagesDidLoad);
             commentsMessagesObserver = null;
