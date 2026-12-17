@@ -4092,6 +4092,11 @@ void ConnectionsManager::resumeNetwork(bool partial) {
             lastSystemPauseTime = 0;
             networkPaused = false;
             if (LOGS_ENABLED) DEBUG_D("wakeup network account%u", instanceNum);
+            if (!engineMode) {
+                for (auto & datacenter : datacenters) {
+                    datacenter.second->restartConnectsStartedWhilePaused();
+                }
+            }
         }
         if (engineMode) {
             engineSetOnline(lastPauseTime == 0);
