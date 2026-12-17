@@ -4457,8 +4457,14 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
             TLRPC.Dialog dialog = dialogs_dict.get(did);
-            if (dialog != null && dialog.top_message == msgId) {
+            final int sentDate = args[2] instanceof TLRPC.Message ? ((TLRPC.Message) args[2]).date : 0;
+            if (dialog != null && (dialog.top_message == msgId || dialog.top_message == newMsgId && sentDate > dialog.last_message_date)) {
                 dialog.top_message = newMsgId;
+                // sort the chat by the confirmed server time, not the local send time
+                if (sentDate > dialog.last_message_date) {
+                    dialog.last_message_date = sentDate;
+                    sortDialogs(null);
+                }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             }
             if (DialogObject.isChatDialog(did)) {
@@ -15071,6 +15077,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             if (updateState == 0) {
                 processUpdates(updates, true);
+                channelPts = channelsPts.get(channelId);
                 anyProceed = true;
                 if (a >= updatesQueue.size()) break;
                 updatesQueue.remove(a);
@@ -15083,6 +15090,11 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                     if (anyProceed) {
                         updatesStartWaitTimeChannels.put(channelId, System.currentTimeMillis());
+                    }
+                } else if (gettingDifferenceChannels.get(channelId, false)) {
+                    // a difference is already in flight: keep the queue, it is replayed once the difference lands
+                    if (BuildVars.LOGS_ENABLED) {
+                        FileLog.d("HOLE IN CHANNEL " + channelId + " UPDATES QUEUE - wait for difference");
                     }
                 } else {
                     if (BuildVars.LOGS_ENABLED) {
@@ -15520,7 +15532,6 @@ public class MessagesController extends BaseController implements NotificationCe
                             if (!res.other_updates.isEmpty()) {
                                 processUpdateArray(res.other_updates, res.users, res.chats, true, 0);
                             }
-                            processChannelsUpdatesQueue(channelId, 1);
                             getMessagesStorage().saveChannelPts(channelId, res.pts);
                         } else if (res instanceof TLRPC.TL_updates_channelDifferenceTooLong) {
                             long dialogId = -channelId;
@@ -15548,7 +15559,10 @@ public class MessagesController extends BaseController implements NotificationCe
                             notifyAbountDifference = false;
                         }
                         gettingDifferenceChannels.delete(channelId);
-                        channelsPts.put(channelId, res.pts);
+                        // channelDifferenceTooLong carries its pts in the dialog, res.pts is 0 there
+                        channelsPts.put(channelId, res instanceof TLRPC.TL_updates_channelDifferenceTooLong ? ((TLRPC.TL_updates_channelDifferenceTooLong) res).dialog.pts : res.pts);
+                        // replay queued updates only after pts is current
+                        processChannelsUpdatesQueue(channelId, 1);
 
                         if ((res.flags & 2) != 0) {
                             shortPollChannels.put(channelId, (int) (System.currentTimeMillis() / 1000) + res.timeout);
@@ -15638,6 +15652,17 @@ public class MessagesController extends BaseController implements NotificationCe
                 TLRPC.updates_Difference res = (TLRPC.updates_Difference) response;
                 if (res instanceof TLRPC.TL_updates_differenceTooLong) {
                     AndroidUtilities.runOnUIThread(() -> {
+                        final TLRPC.User selfUser = getUserConfig().getCurrentUser();
+                        if (selfUser != null && selfUser.bot) {
+                            // bot accounts can't call messages.getDialogs, so resetDialogs would never finish
+                            // and updates would stall: jump to the new state and keep receiving updates
+                            getMessagesStorage().setLastPtsValue(res.pts);
+                            getMessagesStorage().setLastDateValue(date);
+                            getMessagesStorage().setLastQtsValue(qts);
+                            gettingDifference = false;
+                            getDifference();
+                            return;
+                        }
                         loadedFullUsers.clear();
                         loadedFullChats.clear();
                         resetDialogs(true, getMessagesStorage().getLastSeqValue(), res.pts, date, qts);

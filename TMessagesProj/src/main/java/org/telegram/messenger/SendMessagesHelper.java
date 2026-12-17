@@ -2498,7 +2498,18 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         newMsg.fwd_from = new TLRPC.TL_messageFwdHeader();
                         newMsg.fwd_from.channel_post = msgObj.getId();
                         newMsg.fwd_from.flags |= 4;
-                        if (msgObj.isFromUser()) {
+                        // if the author hides their account in forwards, show the hidden name right away like the server will
+                        String privateForwardName = null;
+                        if (msgObj.isFromUser() && msgObj.messageOwner.from_id.user_id != 0 && msgObj.messageOwner.from_id.user_id != myId) {
+                            TLRPC.UserFull fromUserFull = getMessagesController().getUserFull(msgObj.messageOwner.from_id.user_id);
+                            if (fromUserFull != null && !TextUtils.isEmpty(fromUserFull.private_forward_name)) {
+                                privateForwardName = fromUserFull.private_forward_name;
+                            }
+                        }
+                        if (privateForwardName != null) {
+                            newMsg.fwd_from.from_name = privateForwardName;
+                            newMsg.fwd_from.flags |= 32;
+                        } else if (msgObj.isFromUser()) {
                             newMsg.fwd_from.from_id = msgObj.messageOwner.from_id;
                             newMsg.fwd_from.flags |= 1;
                         } else {
@@ -2937,6 +2948,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                             updateMediaPaths(msgObj1, message, message.id, null, true, message.params);
                                             int existFlags = msgObj1.getMediaExistanceFlags();
                                             newMsgObj1.id = message.id;
+                                            if (!currentSchedule) newMsgObj1.date = message.date; // keep the server send time, like the short-sent path
                                             sentCount++;
 
                                             if (scheduled != currentSchedule) {
@@ -8112,6 +8124,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 }
                                 existFlags = msgObj.getMediaExistanceFlags();
                                 newMsgObj.id = message.id;
+                                if (!currentSchedule) newMsgObj.date = message.date; // keep the server send time, like the short-sent path
                                 newMsgObj.quick_reply_shortcut_id = message.quick_reply_shortcut_id;
                                 if (newMsgObj.quick_reply_shortcut_id != 0) {
                                     newMsgObj.flags |= 1073741824;
@@ -8653,6 +8666,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 updateMediaPaths(msgObj, message, message.id, originalPath, false, params);
                                 existFlags = msgObj.getMediaExistanceFlags();
                                 newMsgObj.id = message.id;
+                                if (!currentSchedule) newMsgObj.date = message.date; // keep the server send time, like the short-sent path
                             } else {
                                 isSentError = true;
                                 existFlags = 0;

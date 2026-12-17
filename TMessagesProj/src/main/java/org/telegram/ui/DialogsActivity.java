@@ -3861,10 +3861,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (initialDialogsType == DIALOGS_TYPE_FORWARD) {
                         return 0;
                     }
-                    if (tabId == filterTabsView.getDefaultTabId()) {
+                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                    // the default tab asks for its counter while it is being added, before getDefaultTabId() can find it
+                    if (tabId == filterTabsView.getDefaultTabId() || tabId >= 0 && tabId < dialogFilters.size() && dialogFilters.get(tabId).isDefault()) {
                         return getMessagesStorage().getMainUnreadCount();
                     }
-                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
                     if (tabId < 0 || tabId >= dialogFilters.size()) {
                         return 0;
                     }
@@ -7529,6 +7530,25 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         showFiltersHint();
         if (viewPages != null) {
+            // the folder slots in MessagesController are shared: another DialogsActivity (e.g. the forward picker)
+            // may have taken this page's slot while we were paused, so select our folder again
+            boolean filtersReselected = false;
+            ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+            for (int a = viewPages.length - 1; a >= 0; a--) {
+                ViewPage page = viewPages[a];
+                if (page.dialogsType != DIALOGS_TYPE_FOLDER1 && page.dialogsType != DIALOGS_TYPE_FOLDER2 || page.selectedType < 0 || page.selectedType >= filters.size()) {
+                    continue;
+                }
+                MessagesController.DialogFilter filter = filters.get(page.selectedType);
+                int slot = page.dialogsType - DIALOGS_TYPE_FOLDER1;
+                if (!filter.isDefault() && getMessagesController().selectedDialogFilter[slot] != filter) {
+                    getMessagesController().selectDialogFilter(filter, slot);
+                    filtersReselected = true;
+                }
+            }
+            if (filtersReselected) {
+                reloadViewPageDialogs(viewPages[0], false);
+            }
             for (int a = 0; a < viewPages.length; a++) {
                 if (viewPages[a].dialogsType == 0 && viewPages[a].archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN && viewPages[a].layoutManager.findFirstVisibleItemPosition() == 0 && hasHiddenArchive()) {
                     viewPages[a].layoutManager.scrollToPositionWithOffset(1, (int) scrollYOffset);
