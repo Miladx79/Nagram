@@ -8911,6 +8911,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     ArrayList<Object> entries = new ArrayList<>();
                     entries.add(photoEntry);
                     AndroidUtilities.runOnUIThread(() -> {
+                        photoEntry.caption = getFieldText();
                         openPhotoViewerForEdit(entries, file);
                     });
                 } catch (Throwable e) {
@@ -8973,8 +8974,16 @@ public class ChatActivityEnterView extends FrameLayout implements
                     sending = true;
                     boolean updateStickersOrder = SendMessagesHelper.checkUpdateStickersOrder(info.caption);
                     SendMessagesHelper.prepareSendingMedia(accountInstance, photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, forceDocument, false, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, parentFragment == null ? 0 : parentFragment.getChatMode(), updateStickersOrder, null, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, 0, false, 0, getSendMonoForumPeerId(), parentFragment != null ? parentFragment.messageSuggestionParams : null);
+                    setFieldText("");
                     if (delegate != null) {
                         delegate.onMessageSend(null, true, scheduleDate, scheduleRepeatPeriod, 0);
+                    }
+                }
+
+                @Override
+                public void onApplyCaption(CharSequence caption) {
+                    if (!sending) {
+                        setFieldText(caption, true);
                     }
                 }
 
