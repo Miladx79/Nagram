@@ -3504,7 +3504,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
         // The gallery scrolls sideways; touching it must not light the row up.
         @Override protected boolean canHighlightChildAt(View child, float x, float y) {
-            return !(child instanceof FeedItemCell && ((FeedItemCell) child).isInGallery(x, y)) && super.canHighlightChildAt(child, x, y);
+            if (child instanceof FeedItemCell) {
+                FeedItemCell cell = (FeedItemCell) child;
+                // nor a tap that only reveals the rest of a cut post, or lands on a link in its text
+                if (cell.isInGallery(x, y) || cell.isCut() && isShowMoreOnScreen(cell) || cell.isTextActionAt(x, y)) return false;
+            }
+            return super.canHighlightChildAt(child, x, y);
         }
 
         @Override public void onChildAttachedToWindow(View child) {

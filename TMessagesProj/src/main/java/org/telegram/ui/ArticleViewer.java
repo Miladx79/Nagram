@@ -4190,7 +4190,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidStart);
-        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.emojiLoaded);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
         if (parentActivity == activity || parentActivity != null && isSheet && sheet != null && sheet.dialog != null) {
             updatePaintColors(this);
             refreshThemeColors();
@@ -6191,7 +6191,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidStart);
-        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.emojiLoaded);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);
 
         if (activityVisibilityController != null) {
             activityVisibilityController.destroy();
@@ -16233,7 +16233,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingDidReset);
             NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingPlayStateChanged);
             NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingDidStart);
-            NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.emojiLoaded);
+            NotificationCenter.getGlobalInstance().removeObserver(ArticleViewer.this, NotificationCenter.emojiLoaded);
             if (activityVisibilityController != null) {
                 activityVisibilityController.destroy();
                 activityVisibilityController = null;
