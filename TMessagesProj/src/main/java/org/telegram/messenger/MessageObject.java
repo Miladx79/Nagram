@@ -111,7 +111,6 @@ import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.StoriesController;
 import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.Wallet.CurrenciesController;
-import org.telegram.ui.iv.RichTextStyle;
 import org.telegram.ui.community.CommunityUtils;
 import org.telegram.ui.web.BotWebViewContainer;
 import org.telegram.utils.code.highlight.CodeHighlighting;
@@ -798,30 +797,11 @@ public class MessageObject {
         return null;
     }
 
-    private static boolean inu_reactionsEqual(TLRPC.TL_messageReactions a, TLRPC.TL_messageReactions b) {
-        if (a == null || b == null) {
-            return a == b;
-        }
-        if (a.results.size() != b.results.size() || hasUnreadReactions(a) != hasUnreadReactions(b)) {
-            return false;
-        }
-        for (int i = 0; i < a.results.size(); i++) {
-            TLRPC.ReactionCount reactionA = a.results.get(i);
-            TLRPC.ReactionCount reactionB = b.results.get(i);
-            if (reactionA.count != reactionB.count || reactionA.chosen != reactionB.chosen || !ReactionsLayoutInBubble.equalsTLReaction(reactionA.reaction, reactionB.reaction)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     public void copyStableParams(MessageObject old) {
         stableId = old.stableId;
         messageOwner.premiumEffectWasPlayed = old.messageOwner.premiumEffectWasPlayed;
         forcePlayEffect = old.forcePlayEffect;
         wasJustSent = old.wasJustSent;
-        reactionsLastCheckTime = old.reactionsLastCheckTime;
-        reactionsChanged |= !inu_reactionsEqual(old.messageOwner.reactions, messageOwner.reactions);
         if (messageOwner.reactions != null && messageOwner.reactions.results != null && !messageOwner.reactions.results.isEmpty() && old.messageOwner.reactions != null && old.messageOwner.reactions.results != null) {
             for (int i = 0; i < messageOwner.reactions.results.size(); i++) {
                 TLRPC.ReactionCount reactionCount = messageOwner.reactions.results.get(i);
@@ -834,10 +814,6 @@ public class MessageObject {
             }
         }
         isSpoilersRevealed = old.isSpoilersRevealed;
-        isMediaSpoilersRevealed = old.isMediaSpoilersRevealed;
-        expandedQuotes = old.expandedQuotes;
-        expandedExplanation = old.expandedExplanation;
-        factCheckExpanded = old.factCheckExpanded;
         messageOwner.replyStory = old.messageOwner.replyStory;
         if (messageOwner.media != null && old.messageOwner.media != null) {
             messageOwner.media.storyItem = old.messageOwner.media.storyItem;
@@ -6767,15 +6743,6 @@ public class MessageObject {
                     return out;
                 }
             }
-        } else if (text instanceof TL_iv.textCustomEmoji) {
-            final TL_iv.textCustomEmoji customEmoji = (TL_iv.textCustomEmoji) text;
-            out.append(TextUtils.isEmpty(customEmoji.alt) ? "😀" : customEmoji.alt);
-            out.setSpan(new AnimatedEmojiSpan(customEmoji.document_id, null), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        } else if (text instanceof TL_iv.textDiff) {
-            final TL_iv.textDiff diff = (TL_iv.textDiff) text;
-            formatRichText(RichTextStyle.isEmpty(diff.text) ? diff.old_text : diff.text, isOut, photoViewer, maxLength, out, flags);
-        } else if (text.text != null) {
-            formatRichText(text.text, isOut, photoViewer, maxLength, out, flags);
         }
         if (out.length() > start && flags != 0) {
             final TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
@@ -8997,8 +8964,7 @@ public class MessageObject {
         if (messageOwner.send_state != MESSAGE_SEND_STATE_SENT) {
             hasEntities = false;
         } else {
-            ArrayList<TLRPC.MessageEntity> entities = getEntities();
-            hasEntities = entities != null && !entities.isEmpty();
+            hasEntities = !getEntities().isEmpty();
         }
 
         boolean useManualParse = !hasEntities && (
@@ -13147,7 +13113,7 @@ public class MessageObject {
         if (userSpan[a] == null) {
             userSpan[a] = new SpannableStringBuilder("u");
             ColoredImageSpan span = new ColoredImageSpan(R.drawable.mini_reply_user);
-            // E067: no spaceScaleX .9f, it reserved less width than the icon draws and overlapped the text
+            span.spaceScaleX = .9f;
             if (a == 0) {
                 span.translate(0, AndroidUtilities.dp(1));
             }

@@ -66,10 +66,9 @@ int32_t ConnectionSession::isMessageIdProcessed(int64_t messageId) {
 }
 
 void ConnectionSession::addProcessedMessageId(int64_t messageId) {
-    // A wide window, so a late answer after a reconnect is not taken for a too-old message and dropped.
-    if (processedMessageIds.size() > 2000) {
+    if (processedMessageIds.size() > 300) {
         std::sort(processedMessageIds.begin(), processedMessageIds.end());
-        processedMessageIds.erase(processedMessageIds.begin(), processedMessageIds.begin() + 1000);
+        processedMessageIds.erase(processedMessageIds.begin(), processedMessageIds.begin() + 100);
         minProcessedMessageId = *(processedMessageIds.begin());
     }
     processedMessageIds.push_back(messageId);

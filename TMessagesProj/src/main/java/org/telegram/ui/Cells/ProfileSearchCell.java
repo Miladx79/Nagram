@@ -605,7 +605,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             if (unreadCount != 0) {
                 lastUnreadCount = unreadCount;
                 String countString = String.format(Locale.US, "%d", unreadCount);
-                countWidth = Math.max(dp(8), (int) Math.ceil(Theme.dialogs_countTextPaint.measureText(countString)));
+                countWidth = Math.max(dp(12), (int) Math.ceil(Theme.dialogs_countTextPaint.measureText(countString)));
                 countLayout = new StaticLayout(countString, Theme.dialogs_countTextPaint, countWidth, Layout.Alignment.ALIGN_CENTER, 1.0f, 0.0f, false);
                 int w = countWidth + dp(18);
                 nameWidth -= w;
@@ -1074,12 +1074,11 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         }
 
         if (countLayout != null) {
-            final int x = countLeft - dp(6.333f);
-            final float top = countTop + (dp(23) - dp(20.666f)) / 2f;
-            rect.set(x, top, x + countWidth + dp(12.666f), top + dp(20.666f));
+            final int x = countLeft - dp(5.5f);
+            rect.set(x, countTop, x + countWidth + dp(11), countTop + dp(23));
             canvas.drawRoundRect(rect, 11.5f * AndroidUtilities.density, 11.5f * AndroidUtilities.density, MessagesController.getInstance(currentAccount).isDialogMuted(dialog_id, 0) ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint);
             canvas.save();
-            canvas.translate(countLeft, top + AndroidUtilities.dpf2(3));
+            canvas.translate(countLeft, countTop + dp(4));
             countLayout.draw(canvas);
             canvas.restore();
         }

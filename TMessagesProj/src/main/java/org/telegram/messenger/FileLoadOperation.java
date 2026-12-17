@@ -1187,8 +1187,6 @@ public class FileLoadOperation {
                 }
             }
 
-            // I439: without a readable parts map the temp file may have holes, so its length can't be trusted
-            boolean partsRead = false;
             if (fileNameParts != null) {
                 cacheFileParts = new File(tempPath, fileNameParts);
                 if (!cacheFileTemp.exists()) {
@@ -1207,7 +1205,6 @@ public class FileLoadOperation {
                                 notLoadedBytesRanges.add(new Range(start, end));
                                 notRequestedBytesRanges.add(new Range(start, end));
                             }
-                            partsRead = true;
                         }
                     }
                 } catch (Exception e) {
@@ -1248,9 +1245,8 @@ public class FileLoadOperation {
                         requestedBytesCount = downloadedBytes = floorDiv(cacheFileTemp.length(), currentDownloadChunkSize) * currentDownloadChunkSize;
                     }
                     if (notLoadedBytesRanges != null && notLoadedBytesRanges.isEmpty()) {
-                        long loadedPrefix = fileNameParts == null || partsRead ? downloadedBytes : 0;
-                        notLoadedBytesRanges.add(new Range(loadedPrefix, totalBytesCount));
-                        notRequestedBytesRanges.add(new Range(loadedPrefix, totalBytesCount));
+                        notLoadedBytesRanges.add(new Range(downloadedBytes, totalBytesCount));
+                        notRequestedBytesRanges.add(new Range(downloadedBytes, totalBytesCount));
                     }
                 }
             } else if (notLoadedBytesRanges != null && notLoadedBytesRanges.isEmpty()) {
@@ -1407,11 +1403,6 @@ public class FileLoadOperation {
         }
     }
 
-    // I503: lets a stream notice that its operation was cancelled and ask for a new one
-    public boolean isCancelledOrCancelling() {
-        return state == stateCanceled || state == stateCancelling;
-    }
-
     public boolean isPreloadVideoOperation() {
         return isPreloadVideoOperation;
     }
@@ -1490,8 +1481,6 @@ public class FileLoadOperation {
 
     private void cancelRequests(Runnable fullyCancelled) {
         FileLog.d("cancelRequests" + (fullyCancelled != null ? " with callback" : ""));
-        // I264: with no request in flight nobody would ever run fullyCancelled and the operation stayed "cancelling" forever
-        boolean waitingForCancelled = false;
         if (requestInfos != null) {
             int[] waitingForCancelledCount = new int[1];
             int[] waitingDownloadSize = new int[ConnectionsManager.DownloadConnectionsCount];
@@ -1513,7 +1502,6 @@ public class FileLoadOperation {
                             }
                         };
                         waitingForCancelledCount[0]++;
-                        waitingForCancelled = true;
                         FileLog.d("cancelRequests cancel " + requestInfo.requestToken + " with callback");
                         ConnectionsManager.getInstance(currentAccount).cancelRequest(requestInfo.requestToken, true, () -> {
                             if (requestInfo.whenCancelled != null) {
@@ -1532,9 +1520,6 @@ public class FileLoadOperation {
                     ConnectionsManager.getInstance(currentAccount).discardConnection(datacenterId, connectionType);
                 }
             }
-        }
-        if (fullyCancelled != null && !waitingForCancelled) {
-            fullyCancelled.run();
         }
     }
 
@@ -2337,7 +2322,9 @@ public class FileLoadOperation {
         if (BuildVars.LOGS_ENABLED && FULL_LOGS) {
             FileLog.d(fileName + " startDownloadRequest");
         }
-        // I305: a cancelled download must not be revived here (streaming kept restarting cancelled videos forever)
+        if (state == stateCancelling) {
+            state = stateDownloading;
+        }
         if (paused || reuploadingCdn || state != stateDownloading || requestingReference ||
                 (!isStory && streamPriorityStartOffset == 0 && (!nextPartWasPreloaded && (requestInfos.size() + delayedRequestInfos.size() >= currentMaxDownloadRequests))) ||
                 (isPreloadVideoOperation && (requestedBytesCount > preloadMaxBytes || moovFound != 0 && requestInfos.size() > 0))) {

@@ -5913,7 +5913,7 @@ public class MediaDataController extends BaseController {
             try {
                 int lastTime = 0;
                 int lastMid = 0;
-                SQLiteCursor cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT mid, date FROM messages_v2 INDEXED BY uid_mid_read_out_idx_messages_v2 WHERE uid = %d AND out = 1 ORDER BY mid DESC LIMIT 1", dialogId));
+                SQLiteCursor cursor = getMessagesStorage().getDatabase().queryFinalized(String.format(Locale.US, "SELECT (SELECT mid FROM messages_v2 WHERE uid = %1$d AND out = 1 ORDER BY mid DESC LIMIT 1), (SELECT MAX(+date) FROM messages_v2 WHERE uid = %1$d AND out = 1)", dialogId));
                 if (cursor.next()) {
                     lastMid = cursor.intValue(0);
                     lastTime = cursor.intValue(1);
@@ -7264,7 +7264,6 @@ public class MediaDataController extends BaseController {
                 if (arrayList != null) {
                     for (int b = 0; b < arrayList.size(); b++) {
                         MessageObject m = arrayList.get(b);
-                        if (m.replyMessageObject != null && m.replyMessageObject.isSpoilersRevealed) messageObject.isSpoilersRevealed = true;
                         m.replyMessageObject = messageObject;
                         m.applyTimestampsHighlightForReplyMsg();
                         if (m.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage) {

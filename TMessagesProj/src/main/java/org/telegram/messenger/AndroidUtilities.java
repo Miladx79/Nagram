@@ -1157,13 +1157,12 @@ public class AndroidUtilities {
     }
 
     @RequiresApi(api = Build.VERSION_CODES.N)
-    public static void getBitmapFromSurface(SurfaceView surfaceView, Bitmap surfaceBitmap, Utilities.Callback<Boolean> done) {
+    public static void getBitmapFromSurface(SurfaceView surfaceView, Bitmap surfaceBitmap, Runnable done) {
         if (surfaceView == null || ApplicationLoader.applicationHandler == null || !surfaceView.getHolder().getSurface().isValid()) {
-            done.run(false);
             return;
         }
         PixelCopy.request(surfaceView, surfaceBitmap, copyResult -> {
-            done.run(copyResult == PixelCopy.SUCCESS);
+            done.run();
         }, ApplicationLoader.applicationHandler);
     }
 
@@ -5476,8 +5475,6 @@ public class AndroidUtilities {
     // do not use it: Use setLightNavigationBar for activity or dialog.
     public static void setLightNavigationBar(View view, boolean enable) {
         if (view != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // no WindowInsetsController.setSystemBarsAppearance here: on Android 11-14 its first call marks the window's
-            // appearance as app-controlled, after which SYSTEM_UI_FLAG_LIGHT_STATUS_BAR is ignored and status bar icons stay white
             changeSetSystemUiVisibility(view, View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR, enable);
         }
     }
@@ -6502,12 +6499,6 @@ public class AndroidUtilities {
     public static void checkAndroidTheme(Context context, boolean open) {
         // this hack is done to support prefers-color-scheme in webviews 🤦
         if (context == null) {
-            return;
-        }
-        // I425: the base themes say isLightTheme=false so Android 16's expanded dark theme doesn't invert the app;
-        // web content still needs to see a light theme when the app is light
-        if (open && !Theme.isCurrentThemeDark()) {
-            context.setTheme(R.style.Theme_TMessages_Light);
             return;
         }
         context.setTheme(Theme.isCurrentThemeDark() && open ? R.style.Theme_TMessages_Dark : R.style.Theme_TMessages);

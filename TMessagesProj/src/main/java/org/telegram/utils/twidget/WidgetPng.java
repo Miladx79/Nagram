@@ -5,7 +5,6 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 
 import java.io.ByteArrayOutputStream;
-import java.util.Arrays;
 import java.util.zip.CRC32;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
@@ -53,8 +52,7 @@ final class WidgetPng {
 
         // The rows the stream gives whole, each led by a valid filter byte (0-4).
         final int stride = (int) ((width * channels * depth + 7) / 8 + 1);
-        final long limit = (long) stride * height;
-        RawRows raw = new RawRows();
+        ByteArrayOutputStream raw = new ByteArrayOutputStream();
         ByteArrayOutputStream ancillary = new ByteArrayOutputStream();
         // Raw deflate past the 2-byte zlib header: a bad Adler-32 at the end must not take the rows with it.
         Inflater inflater = new Inflater(true);
@@ -63,9 +61,8 @@ final class WidgetPng {
         long intact = 0;
         try {
             for (int at = 8; at + 12 <= length && intact < height; ) {
-                final long declared = be32(bytes, at);
-                if (declared > length - at - 12 || type(bytes, at + 4, "IEND")) break;
-                final int size = (int) declared;
+                final int size = (int) be32(bytes, at);
+                if (size > length - at - 12 || type(bytes, at + 4, "IEND")) break;
                 if (type(bytes, at + 4, "IDAT")) {
                     final int skip = header ? Math.min(2, size) : 0;
                     header = false;
@@ -80,20 +77,19 @@ final class WidgetPng {
                             break;
                         }
                         if (produced == 0 && inflater.needsDictionary()) break;
-                        raw.write(chunk, 0, (int) Math.min(produced, limit - raw.size()));
-                        final byte[] data = raw.buffer();
-                        final int available = raw.size();
+                        raw.write(chunk, 0, produced);
+                        final byte[] data = raw.toByteArray();
                         while (intact < height) {
                             final long row = intact * stride;
-                            if (row >= available) break;
+                            if (row >= data.length) break;
                             if ((data[(int) row] & 0xFF) > 4) {
                                 broken = true;
                                 break;
                             }
-                            if (row + stride > available) break;
+                            if (row + stride > data.length) break;
                             intact++;
                         }
-                        if (intact >= height || produced == 0) break;
+                        if (produced == 0) break;
                     }
                     if (broken) break;
                 } else if (raw.size() == 0 && !type(bytes, at + 4, "IHDR")) {
@@ -110,7 +106,8 @@ final class WidgetPng {
         Bitmap image = Bitmap.createBitmap((int) width, (int) height, Bitmap.Config.ARGB_8888);
         if (intact == 0) return image;
         // The intact rows as a whole PNG of their own, decoded by BitmapFactory onto the transparent image.
-        byte[] rows = Arrays.copyOf(raw.buffer(), (int) (intact * stride));
+        byte[] rows = new byte[(int) (intact * stride)];
+        System.arraycopy(raw.toByteArray(), 0, rows, 0, rows.length);
         ByteArrayOutputStream png = new ByteArrayOutputStream();
         png.write(SIGNATURE, 0, SIGNATURE.length);
         byte[] ihdr = new byte[13];
@@ -127,12 +124,6 @@ final class WidgetPng {
         new Canvas(image).drawBitmap(top, 0, 0, null);
         top.recycle();
         return image;
-    }
-
-    private static final class RawRows extends ByteArrayOutputStream {
-        byte[] buffer() {
-            return buf;
-        }
     }
 
     private static byte[] deflate(byte[] data) {

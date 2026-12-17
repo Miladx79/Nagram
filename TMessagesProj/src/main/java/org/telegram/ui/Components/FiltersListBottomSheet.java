@@ -32,7 +32,6 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -176,6 +175,7 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
                 int statusBarHeight = 0;
                 float radProgress = 1.0f;
                 top += AndroidUtilities.statusBarHeight;
+                height -= AndroidUtilities.statusBarHeight;
 
                 if (fullHeight) {
                     if (top + backgroundPaddingTop < AndroidUtilities.statusBarHeight * 2) {
@@ -251,11 +251,6 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
             }
         });
         listView.setOnItemClickListener((view, position) -> {
-            if (adapter.getItem(position) == null && isFolderLimitReached(currentAccount)) {
-                dismiss();
-                fragment.showDialog(new org.telegram.ui.Components.Premium.LimitReachedBottomSheet(fragment, fragment.getParentActivity(), org.telegram.ui.Components.Premium.LimitReachedBottomSheet.TYPE_FOLDERS, currentAccount, null));
-                return;
-            }
             delegate.didSelectFilter(adapter.getItem(position), view instanceof BottomSheet.BottomSheetCell ? ((BottomSheet.BottomSheetCell) view).isChecked() : false);
             if (inu_dialog != null && adapter.getItem(position) != null) {
                 adapter.notifyItemChanged(position);
@@ -373,21 +368,6 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
         delegate = filtersListBottomSheetDelegate;
     }
 
-    // I528: the folder limit comes from the server config, not a hardcoded 10
-    public static boolean isFolderLimitReached(int account) {
-        final MessagesController controller = MessagesController.getInstance(account);
-        int count = 0;
-        for (MessagesController.DialogFilter filter : controller.getDialogFilters()) {
-            if (!filter.isDefault()) {
-                count++;
-            }
-        }
-        if (UserConfig.getInstance(account).isPremium()) {
-            return count + 1 >= controller.config.dialogFiltersLimitPremium.get();
-        }
-        return count >= controller.config.dialogFiltersLimitDefault.get();
-    }
-
     public static ArrayList<MessagesController.DialogFilter> getCanAddDialogFilters(BaseFragment fragment, Long dialogId) {
         var arrays = new ArrayList<Long>(1);
         arrays.add(dialogId);
@@ -450,7 +430,7 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
         @Override
         public int getItemCount() {
             int count = dialogFilters.size();
-            if (fragment.getMessagesController().getDialogFilters().size() < fragment.getMessagesController().config.dialogFiltersLimitPremium.get()) {
+            if (count < 10) {
                 count++;
             }
             return count;

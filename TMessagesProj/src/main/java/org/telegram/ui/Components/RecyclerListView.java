@@ -177,7 +177,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     private GestureDetectorFixDoubleTap gestureDetector;
     private View currentChildView;
-
     private int currentChildPosition;
     private boolean interceptedByChild;
     private boolean wasPressed;
@@ -280,10 +279,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
         default void onLongClickRelease() {
         }
-
-        default boolean inu_consumeScroll() {
-            return true;
-        }
     }
 
     public interface OnInterceptTouchListener {
@@ -341,7 +336,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         private int count;
 
         private ArrayList<Integer> hashes = new ArrayList<>();
-        private boolean hashesComputed;
 
         public void cleanupCache() {
             if (sectionCache == null) {
@@ -459,10 +453,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
         public void update(boolean diff) {
             ArrayList<Integer> oldHashes = new ArrayList<>(hashes);
-            boolean hadHashes = hashesComputed;
             updateHashes();
 
-            if (diff && hadHashes) {
+            if (diff) {
                 DiffUtil.calculateDiff(new DiffUtil.Callback() {
                     @Override
                     public int getOldListSize() {
@@ -492,7 +485,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         public void updateHashes() {
             cleanupCache();
 
-            hashesComputed = true;
             hashes.clear();
 
             for (int i = 0, N = internalGetSectionCount(); i < N; i++) {
@@ -1128,10 +1120,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     }
 
-    private int getChildPositionForClick(View child) {
-        return useLayoutPositionOnClick ? getChildLayoutPosition(child) : getChildAdapterPosition(child);
-    }
-
     private class RecyclerListViewItemClickListener implements OnItemTouchListener {
 
         public RecyclerListViewItemClickListener(Context context) {
@@ -1165,7 +1153,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 @Override
                 public boolean onDoubleTap(MotionEvent e) {
-                    if (doubleTapView != null && doubleTapView == currentChildView && onItemClickListenerExtended != null && onItemClickListenerExtended.hasDoubleTap(doubleTapView, currentChildPosition)) {
+                    if (doubleTapView != null && onItemClickListenerExtended != null && onItemClickListenerExtended.hasDoubleTap(doubleTapView, currentChildPosition)) {
                         onItemClickListenerExtended.onDoubleTap(doubleTapView, currentChildPosition, e.getX(), e.getY());
                         doubleTapView = null;
                         return true;
@@ -1231,12 +1219,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     if (currentChildView == null || currentChildPosition == -1 || onItemLongClickListener == null && onItemLongClickListenerExtended == null) {
                         return;
                     }
-                    // the list can change between touch down and long press; re-read the position
-                    int position = getChildPositionForClick(currentChildView);
-                    if (position == NO_POSITION) {
-                        return;
-                    }
-                    currentChildPosition = position;
                     View child = currentChildView;
                     if (onItemLongClickListener != null) {
                         if (onItemLongClickListener.onItemClick(currentChildView, currentChildPosition)) {
@@ -1267,7 +1249,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 @Override
                 public boolean hasDoubleTap(MotionEvent e) {
-                    return currentChildView != null && onItemClickListenerExtended != null && onItemClickListenerExtended.hasDoubleTap(currentChildView, currentChildPosition);
+                    return onItemLongClickListenerExtended != null;
                 }
             });
             gestureDetector.setIsLongpressEnabled(false);
@@ -1296,9 +1278,6 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     final int count = viewGroup.getChildCount();
                     for (int i = count - 1; i >= 0; i--) {
                         final View child = viewGroup.getChildAt(i);
-                        if (child.getVisibility() != VISIBLE) {
-                            continue;
-                        }
                         if (x >= child.getLeft() && x <= child.getRight() && y >= child.getTop() && y <= child.getBottom()) {
                             if (child.isClickable()) {
                                 // todo: recursion search ???
@@ -1311,7 +1290,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 }
                 currentChildPosition = -1;
                 if (currentChildView != null) {
-                    currentChildPosition = getChildPositionForClick(currentChildView);
+                    if (useLayoutPositionOnClick) {
+                        currentChildPosition = view.getChildLayoutPosition(currentChildView);
+                    } else {
+                        currentChildPosition = view.getChildAdapterPosition(currentChildView);
+                    }
                     MotionEvent childEvent = MotionEvent.obtain(0, 0, event.getActionMasked(), event.getX() - currentChildView.getLeft(), event.getY() - currentChildView.getTop(), 0);
                     if (currentChildView.onTouchEvent(childEvent)) {
                         interceptedByChild = true;
@@ -2631,7 +2614,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     @Override
     public boolean dispatchNestedPreScroll(int dx, int dy, int[] consumed, int[] offsetInWindow, int type) {
-        if (longPressCalled && (onItemLongClickListenerExtended == null || onItemLongClickListenerExtended.inu_consumeScroll())) {
+        if (longPressCalled) {
             if (onItemLongClickListenerExtended != null) {
                 onItemLongClickListenerExtended.onMove(dx, dy);
             }

@@ -83,7 +83,6 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
-import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
@@ -767,7 +766,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
             ssb.append(" S");
             ssb.setSpan(new ColoredImageSpan(drawable), ssb.length() - 1, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        messageObject.messageText = Emoji.replaceEmoji(ssb, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
+        messageObject.messageText = ssb;
         MessageObject lastMessage = messages.size() <= 0 ? null : messages.get(messages.size() - 1);
         if (lastMessage != null) {
             if (!stableIdByEventExpand.containsKey(lastMessage.eventId))
@@ -4124,7 +4123,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
         }
     }
 
-    private int savedScrollStableId;
+    private long savedScrollEventId;
     private int savedScrollPosition = -1;
     private int savedScrollOffset;
     public void saveScrollPosition(boolean fromTop) {
@@ -4142,13 +4141,13 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
                 }
             }
             if (view != null) {
-                int stableId = 0;
+                long eventId = 0;
                 if (view instanceof ChatMessageCell) {
-                    stableId = ((ChatMessageCell) view).getMessageObject().stableId;
+                    eventId = ((ChatMessageCell) view).getMessageObject().eventId;
                 } else if (view instanceof ChatActionCell) {
-                    stableId = ((ChatActionCell) view).getMessageObject().stableId;
+                    eventId = ((ChatActionCell) view).getMessageObject().eventId;
                 }
-                savedScrollStableId = stableId;
+                savedScrollEventId = eventId;
                 savedScrollPosition = position;
                 savedScrollOffset = getScrollingOffsetForView(view);
             }
@@ -4162,10 +4161,10 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
     public void applyScrolledPosition() {
         if (chatListView != null && chatLayoutManager != null && savedScrollPosition >= 0) {
             int adaptedPosition = savedScrollPosition;
-            if (savedScrollStableId != 0) {
+            if (savedScrollEventId != 0) {
                 for (int i = 0; i < chatAdapter.getItemCount(); ++i) {
                     MessageObject msg = chatAdapter.getMessageObject(i);
-                    if (msg != null && msg.stableId == savedScrollStableId) {
+                    if (msg != null && msg.eventId == savedScrollEventId) {
                         adaptedPosition = i;
                         break;
                     }
@@ -4173,7 +4172,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
             }
             chatLayoutManager.scrollToPositionWithOffset(adaptedPosition, savedScrollOffset, true);
             savedScrollPosition = -1;
-            savedScrollStableId = 0;
+            savedScrollEventId = 0;
         }
     }
 

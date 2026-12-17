@@ -826,7 +826,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private boolean destroyed;
 
-    public MessageObject editingMessageObject;
+    private MessageObject editingMessageObject;
     private boolean editingCaption;
 
     private TL_account.TL_businessChatLink editingBusinessLink;
@@ -1299,11 +1299,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             int background = getThemedColor(Theme.key_chat_messagePanelBackground);
             int greyColor = getThemedColor(Theme.key_chat_messagePanelVoiceDelete);
             redDotPaint.setColor(dotColor);
-            na_stockDelete = !LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS);
             drawable.beginApplyLayerColors();
             // [DICTATION] no red bin: the red recording dot cross-fades into a grey bin (see onDraw)
-            drawable.setLayerColor("Cup Red", na_stockDelete ? dotColor : greyColor);
-            drawable.setLayerColor("Box Red", na_stockDelete ? dotColor : greyColor);
+            drawable.setLayerColor("Cup Red", greyColor);
+            drawable.setLayerColor("Box Red", greyColor);
             drawable.setLayerColor("Cup Grey", greyColor);
             drawable.setLayerColor("Box Grey", greyColor);
             drawable.setLayerColor("Box_Grey 2", greyColor);
@@ -1318,10 +1317,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             // background-coloured line cut-outs stay background)
             final android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
             cm.setSaturation(0f);
-            drawable.setColorFilter(na_stockDelete ? null : new android.graphics.ColorMatrixColorFilter(cm));
+            drawable.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
         }
-
-        private boolean na_stockDelete;
 
         public void resetAlpha() {
             redDotPaint.setColor(getThemedColor(Theme.key_chat_recordedVoiceDot));
@@ -1508,16 +1505,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                 alpha = enterAnimation || playing ? 1f : dotPulse(now - pulseStartMs);
                 lastUpdateTime = now;
             }
-            if (playing && na_stockDelete) {
-                drawable.setAlpha(255);
-                drawable.draw(canvas);
-                if (!drawable.hasBitmap()) {
-                    redDotPaint.setAlpha(255);
-                    canvas.drawCircle(getMeasuredWidth() / 2f, getMeasuredHeight() / 2f, dp(5), redDotPaint);
-                }
-                if (!externalFrameClock) invalidate();
-                return;
-            }
             // [DICTATION] delete: the grey bin fades in over the first 160 ms while the red dot shrinks and fades out
             final float binK = playing ? Math.min(1f, (android.os.SystemClock.uptimeMillis() - playStartMs) / 160f) : 0f;
             if (playing) {
@@ -1555,7 +1542,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         private long playStartMs;
 
         public void playDeleteAnimation() {
-            updateColors();
             playing = true;
             playStartMs = android.os.SystemClock.uptimeMillis();
             drawable.setProgress(0);
@@ -5887,7 +5873,6 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (on) {
                 setVoiceTextMode(false, false);
                 setNewVoiceIslands(false, animated);
-                na_updateRecordDeleteBin(true);
                 AndroidUtilities.cancelRunOnUIThread(startVoiceTranscriptionRunnable);
                 AndroidUtilities.runOnUIThread(startVoiceTranscriptionRunnable, 700);
             }
@@ -5915,7 +5900,17 @@ public class ChatActivityEnterView extends FrameLayout implements
             FrameLayout.LayoutParams dlp = (FrameLayout.LayoutParams) recordDeleteImageView.getLayoutParams();
             dlp.gravity = on ? Gravity.BOTTOM | Gravity.LEFT : Gravity.TOP | Gravity.LEFT;
             recordDeleteImageView.setLayoutParams(dlp);
-            na_updateRecordDeleteBin(on);
+            // [VOICE-TRASH] the new voice preview's bin = the grey outline bin whose lid opens for the stardust (frame 0 =
+            // the closed bin); set up here, well before a delete, so its first frame is decoded and shown without a blank
+            final RLottieDrawable want = on ? outlineBinDrawable() : binStock;
+            if (want != null && recordDeleteImageView.getAnimatedDrawable() != want) {
+                recordDeleteImageView.setAnimation(want);
+                // the outline bin keeps showing its last frame while the next one decodes (invalidate-on-set blanked the
+                // button at each lid move); the stock bin keeps its stock setting
+                want.setInvalidateOnProgressSet(want != binOutline);
+                updateRecordedDeleteIconColors();
+                recordDeleteImageView.setProgress(0f);
+            }
         }
         recordedAudioPanel.setClipChildren(!on);
         FrameLayout.LayoutParams plp = (FrameLayout.LayoutParams) recordedAudioPanel.getLayoutParams();
@@ -6359,7 +6354,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     /** builds the dust + the sequence animator; null when it can't run (then the stock cancel plays) */
     private Animator createRecordCancelDust() {
         vtSendAsBack = false;
-        if (recordDot == null || recordCircle == null || dictCancelling || !LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS)
+        if (recordDot == null || recordCircle == null || dictCancelling || !LiteMode.isEnabled(LiteMode.FLAGS_CHAT)
             || !recordCircle.isShown() || recordCircle.skipDraw || recordCircle.getWidth() <= 0) {
             return null;
         }
@@ -6619,21 +6614,6 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (vtDust != null && vtDust.draw(canvas, 1f)) host.invalidate();
     }
 
-    private void na_updateRecordDeleteBin(boolean newVoice) {
-        if (recordDeleteImageView == null) return;
-        // [VOICE-TRASH] the new voice preview's bin = the grey outline bin whose lid opens for the stardust (frame 0 =
-        // the closed bin); set up here, well before a delete, so its first frame is decoded and shown without a blank
-        final RLottieDrawable want = newVoice && LiteMode.isEnabled(LiteMode.FLAG_CHAT_THANOS) ? outlineBinDrawable() : binStock;
-        if (want != null && recordDeleteImageView.getAnimatedDrawable() != want) {
-            recordDeleteImageView.setAnimation(want);
-            // the outline bin keeps showing its last frame while the next one decodes (invalidate-on-set blanked the
-            // button at each lid move); the stock bin keeps its stock setting
-            want.setInvalidateOnProgressSet(want != binOutline);
-            updateRecordedDeleteIconColors();
-            recordDeleteImageView.setProgress(0f);
-        }
-    }
-
     private RLottieDrawable outlineBinDrawable() {
         if (binOutline == null) {
             binOutline = new RLottieDrawable(R.raw.chat_audio_record_delete_outline, dp(28), dp(28), false, null);
@@ -6645,8 +6625,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     /** Trash tap in the new voice preview: pieces of the preview get sucked into the can, then the stock delete runs. */
     private boolean startNewVoiceDeleteVacuum() {
         if (!newVoiceActive || voiceTextMode || audioTimelineView == null || audioToSend == null
-            || audioTimelineView.getVisibility() != VISIBLE || audioTimelineView.getWidth() <= 0 || recordDeleteImageView == null
-            || recordDeleteImageView.getAnimatedDrawable() != binOutline) {
+            || audioTimelineView.getVisibility() != VISIBLE || audioTimelineView.getWidth() <= 0 || recordDeleteImageView == null) {
             return false;
         }
         if (audioTimelineView.isVacuuming()) return true;
@@ -8738,8 +8717,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                             return false;
                         }
                     }
-                    boolean isGboardSticker = inputContentInfo.getDescription().getExtras() != null && inputContentInfo.getDescription().getExtras().getBoolean("com.google.android.inputmethod.content.IS_STICKER");
-                    if (inputContentInfo.getDescription().hasMimeType("image/gif") || isGboardSticker || (inputContentInfo.getDescription().hasMimeType("image/webp") && SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri()))) {
+                    if (inputContentInfo.getDescription().hasMimeType("image/gif") || SendMessagesHelper.shouldSendWebPAsSticker(null, inputContentInfo.getContentUri())) {
                         if (isInScheduleMode()) {
                             AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> send(inputContentInfo, notify, scheduleDate, scheduleRepeatPeriod), resourcesProvider);
                         } else {
@@ -8933,7 +8911,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                     ArrayList<Object> entries = new ArrayList<>();
                     entries.add(photoEntry);
                     AndroidUtilities.runOnUIThread(() -> {
-                        photoEntry.caption = getFieldText();
                         openPhotoViewerForEdit(entries, file);
                     });
                 } catch (Throwable e) {
@@ -8996,16 +8973,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                     sending = true;
                     boolean updateStickersOrder = SendMessagesHelper.checkUpdateStickersOrder(info.caption);
                     SendMessagesHelper.prepareSendingMedia(accountInstance, photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, forceDocument, false, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, parentFragment == null ? 0 : parentFragment.getChatMode(), updateStickersOrder, null, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, 0, false, 0, getSendMonoForumPeerId(), parentFragment != null ? parentFragment.messageSuggestionParams : null);
-                    setFieldText("");
                     if (delegate != null) {
                         delegate.onMessageSend(null, true, scheduleDate, scheduleRepeatPeriod, 0);
-                    }
-                }
-
-                @Override
-                public void onApplyCaption(CharSequence caption) {
-                    if (!sending) {
-                        setFieldText(caption, true);
                     }
                 }
 
@@ -11653,7 +11622,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public CharSequence getSlowModeTimer() {
-        return slowModeTimer > 0 && editingMessageObject == null ? slowModeButton.getText() : null;
+        return slowModeTimer > 0 ? slowModeButton.getText() : null;
     }
 
     private void updateSlowModeText() {
@@ -13590,7 +13559,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 if (parentFragment != null) {
                     parentFragment.editingMessageObject = null;
-                    parentFragment.na_clearLinkPreviewState();
+                    parentFragment.foundWebPage = null;
                     if (parentFragment.messagePreviewParams != null) {
                         parentFragment.messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
                     }
@@ -15983,9 +15952,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     attachButton.setScaleX(0.5f);
                     attachButton.setScaleY(0.5f);
                 }
-                audioVideoSendButton.setScaleX(0.1f);
-                audioVideoSendButton.setScaleY(0.1f);
-                audioVideoSendButton.setAlpha(0.0f);
+                audioVideoButtonContainer.setScaleX(0.1f);
+                audioVideoButtonContainer.setScaleY(0.1f);
+                audioVideoButtonContainer.setAlpha(0.0f);
                 audioVideoButtonContainer.setVisibility(GONE);
             } else {
                 getSendButtonInternal().setScaleX(0.1f);

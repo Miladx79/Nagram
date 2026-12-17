@@ -322,12 +322,10 @@ public final class ProfileButtonsGlass {
             final float simple = simpleSource != null ? simpleProgress : 0f;
             if (simple < 1f) {
                 // the photo ignores the blur setting: the button color over the photo is a blot (white in the light theme)
-                // header buttons over the photo stay see-through when Power Saving blur is off (no blurred photo capture)
-                final boolean transparentOverPhoto = this == headerSource && !GlassEngine.getCurrentGlassSettings().isBlurEnabled;
-                final boolean photo = photoSource != null && canvas.isHardwareAccelerated() && !transparentOverPhoto;
+                final boolean photo = photoSource != null && canvas.isHardwareAccelerated();
                 if (photo) {
                     photoSource.draw(canvas, left, top, right, bottom);
-                } else if (photoProgress > 0 && !transparentOverPhoto) {
+                } else if (photoProgress > 0) {
                     dimPaint.setColor(Theme.multAlpha(0xFF000000, (1f - PHOTO_BRIGHTNESS) * photoProgress));
                     canvas.drawRect(left, top, right, bottom, dimPaint);
                 }
@@ -364,7 +362,7 @@ public final class ProfileButtonsGlass {
         @Override
         public boolean isDownsampledSourceSupported() {
             final GlassFadeBlurredDrawable.GlassFadeDownsampledSource photo = photoDownsampled(), simple = simpleDownsampled();
-            return !(this == headerSource && !GlassEngine.getCurrentGlassSettings().isBlurEnabled) && photo != null && photo.isDownsampledSourceSupported() && photo.getDownsample() > 1
+            return photo != null && photo.isDownsampledSourceSupported() && photo.getDownsample() > 1
                 && (simpleSource == null || simple != null && simple.isDownsampledSourceSupported());
         }
 

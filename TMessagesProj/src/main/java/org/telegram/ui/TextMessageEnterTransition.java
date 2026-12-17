@@ -361,6 +361,10 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             drawableFromTop -= dp(46);
         }
 
+        // the input goes back to its one-line height once the text has left: 44 dp, or taller with a row under the field
+        listViewTargetBottomPadding = listView.getPaddingBottom()
+            - (chatActivity.getInputIslandHeightTarget() - chatActivityEnterView.getRestingFieldHeight());
+
         gradientMatrix = new Matrix();
         gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         gradientPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
@@ -433,6 +437,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
     private final RectF messageReplySelectorRect = new RectF();
     private Path replyRoundRect;
     private float[] roundRectRadii;
+    private float listViewTargetBottomPadding;
 
     public void onDraw(Canvas canvas) {
         if (drawBitmaps && !initBitmaps && crossfadeTextBitmap != null && messageView.getTransitionParams().wasDraw) {
@@ -462,7 +467,7 @@ public class TextMessageEnterTransition implements MessageEnterTransitionContain
             messageViewX = messageView.getX() + listView.getX() - container.getX();
             messageViewY = messageView.getTop() + messageView.getPaddingTop() + listView.getTop() - container.getY();
 
-            messageViewY += (chatActivity.getInputIslandHeightTarget() - chatActivity.getChatActivityEnterView().getRestingFieldHeight());
+            messageViewY -= (listViewTargetBottomPadding - listView.getPaddingBottom());
 
             lastMessageX = messageViewX;
             lastMessageY = messageViewY;

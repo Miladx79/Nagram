@@ -41,7 +41,6 @@ import org.telegram.ui.Components.conference.message.GroupCallMessageCell;
 import org.telegram.ui.SelectAnimatedEmojiDialog;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Random;
 
 public class ReactionsEffectOverlay {
@@ -79,10 +78,6 @@ public class ReactionsEffectOverlay {
     private final ReactionsLayoutInBubble.VisibleReaction reaction;
     private float lastDrawnToX;
     private float lastDrawnToY;
-    private float inu_lastDrawnToH;
-    private final int[] inu_fromRadius = new int[4];
-    private final int[] inu_lastDrawnToRadius = new int[4];
-    private final int[] inu_drawnRadius = new int[4];
     public boolean started;
     private ReactionsContainerLayout.ReactionHolderView holderView = null;
     private SelectAnimatedEmojiDialog.ImageViewEmoji holderView2 = null;
@@ -90,8 +85,6 @@ public class ReactionsEffectOverlay {
     private View cell;
     private boolean useWindow;
     private ViewGroup decorView;
-    private BaseFragment baseFragment;
-    private static final ArrayList<ReactionsEffectOverlay> activeOverlays = new ArrayList<>();
     private static long lastHapticTime;
     ArrayList<AvatarParticle> avatars = new ArrayList<>();
     public long startTime;
@@ -118,7 +111,6 @@ public class ReactionsEffectOverlay {
         this.animationType = animationType;
         this.currentAccount = currentAccount;
         this.cell = cell;
-        this.baseFragment = fragment;
         ReactionsLayoutInBubble.ReactionButton reactionButton = null;
         if (cell instanceof ChatMessageCell) {
             reactionButton = ((ChatMessageCell) cell).getReactionButton(visibleReaction);
@@ -240,15 +232,11 @@ public class ReactionsEffectOverlay {
             fromX = loc[0] + holderView.loopImageView.getX();
             fromY = loc[1] + holderView.loopImageView.getY();
             fromHeight = holderView.loopImageView.getWidth() * holderView.getScaleX();
-            if (holderView.loopImageView.animatedEmojiDrawable != null) {
-                inu_copyRoundRadius(holderView.loopImageView.animatedEmojiDrawable.getImageReceiver(), holderView.getScaleX(), inu_fromRadius);
-            }
         } else if (reactionButton != null) {
             cell.getLocationInWindow(loc);
             fromX = loc[0] + (reactionButton.imageReceiver == null ? 0 : reactionButton.imageReceiver.getImageX());
             fromY = loc[1] + (reactionButton.imageReceiver == null ? 0 : reactionButton.imageReceiver.getImageY());
             fromHeight = reactionButton.imageReceiver == null ? 0 : reactionButton.imageReceiver.getImageHeight();
-            inu_copyRoundRadius(inu_getDrawnImageReceiver(reactionButton), 1f, inu_fromRadius);
         } else if (cell != null) {
             ((View) cell.getParent()).getLocationInWindow(loc);
             fromX = loc[0] + x;
@@ -341,6 +329,9 @@ public class ReactionsEffectOverlay {
                     if (drawingCell instanceof ChatMessageCell) {
                         ChatMessageCell messageCell = (ChatMessageCell) drawingCell;
                         reactionButton = messageCell.getReactionButton(reaction);
+                        if (messageCell.drawPinnedBottom && !messageCell.shouldDrawTimeOnMedia()) {
+                            toY += AndroidUtilities.dp(2);
+                        }
                         toY += messageCell.getPaddingTop();
                     } else if (drawingCell instanceof ChatActionCell) {
                         reactionButton = ((ChatActionCell) drawingCell).getReactionButton(reaction);
@@ -352,9 +343,6 @@ public class ReactionsEffectOverlay {
                     if (reactionButton != null) {
                         toX += reactionButton.drawingImageRect.left;
                         toY += reactionButton.drawingImageRect.top;
-                        toH = reactionButton.drawingImageRect.width();
-                        inu_lastDrawnToH = toH;
-                        inu_copyRoundRadius(inu_getDrawnImageReceiver(reactionButton), 1f, inu_lastDrawnToRadius);
                     }
                     if (chatActivity != null) {
                         toY += chatActivity.drawingChatListViewYoffset;
@@ -367,9 +355,6 @@ public class ReactionsEffectOverlay {
                 } else {
                     toX = lastDrawnToX;
                     toY = lastDrawnToY;
-                    if (inu_lastDrawnToH > 0) {
-                        toH = inu_lastDrawnToH;
-                    }
                 }
 
                 if (fragment != null && fragment.getParentActivity() != null && fragment.getFragmentView() != null && fragment.getFragmentView().getParent() != null && fragment.getFragmentView().getVisibility() == View.VISIBLE && fragment.getFragmentView() != null) {
@@ -462,18 +447,6 @@ public class ReactionsEffectOverlay {
                 container.setScaleX(scale);
                 container.setScaleY(scale);
 
-                if (emojiImageView.animatedEmojiDrawable != null && emojiImageView.animatedEmojiDrawable.getImageReceiver() != null && scale > 0) {
-                    float radiusProgress = animationType == ONLY_MOVE_ANIMATION ? animateInProgressX : animateOutProgress;
-                    for (int i = 0; i < 4; i++) {
-                        inu_drawnRadius[i] = Math.round((inu_fromRadius[i] * (1f - radiusProgress) + inu_lastDrawnToRadius[i] * radiusProgress) / scale);
-                    }
-                    ImageReceiver emojiReceiver = emojiImageView.animatedEmojiDrawable.getImageReceiver();
-                    if (!Arrays.equals(emojiReceiver.getRoundRadius(), inu_drawnRadius)) {
-                        emojiReceiver.setRoundRadius(inu_drawnRadius);
-                        emojiImageView.invalidate();
-                    }
-                }
-
                 super.dispatchDraw(canvas);
 
                 if ((animationType == SHORT_ANIMATION || emojiImageView.wasPlaying) && animateInProgress != 1f) {
@@ -506,9 +479,6 @@ public class ReactionsEffectOverlay {
 
                                     ViewGroup viewGroup = (ViewGroup) getParent();
                                     viewGroup.addView(nextReactionOverlay.windowView);
-                                    if (!activeOverlays.contains(nextReactionOverlay)) {
-                                        activeOverlays.add(nextReactionOverlay);
-                                    }
                                     nextReactionOverlay.isStories = true;
                                     nextReactionOverlay.started = true;
                                     nextReactionOverlay.startTime = System.currentTimeMillis();
@@ -684,7 +654,7 @@ public class ReactionsEffectOverlay {
                 } else if (animationType == ONLY_MOVE_ANIMATION) {
                     emojiImageView.setAnimatedReactionDrawable(new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, currentAccount, visibleReaction.documentId));
                 }
-                if (animationType == LONG_ANIMATION || (animationType == SHORT_ANIMATION && LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_CHAT))) {
+                if (animationType == LONG_ANIMATION || animationType == SHORT_ANIMATION) {
                     AnimatedEmojiDrawable animatedEmojiDrawable = new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, currentAccount, visibleReaction.documentId);
                     int color;
                     if (messageObject != null) {
@@ -769,7 +739,6 @@ public class ReactionsEffectOverlay {
     }
 
     private void removeCurrentView() {
-        activeOverlays.remove(this);
         try {
             if (useWindow) {
                 windowManager.removeView(windowView);
@@ -778,21 +747,6 @@ public class ReactionsEffectOverlay {
             }
         } catch (Exception e) {
 
-        }
-    }
-
-    public static void dismissByFragment(BaseFragment fragment) {
-        for (int i = activeOverlays.size() - 1; i >= 0; i--) {
-            ReactionsEffectOverlay overlay = activeOverlays.get(i);
-            if (overlay.baseFragment == fragment) {
-                if (currentOverlay == overlay) {
-                    currentOverlay = null;
-                }
-                if (currentShortOverlay == overlay) {
-                    currentShortOverlay = null;
-                }
-                overlay.removeCurrentView();
-            }
         }
     }
 
@@ -838,7 +792,6 @@ public class ReactionsEffectOverlay {
             reactionsEffectOverlay.decorView = (FrameLayout) baseFragment.getParentActivity().getWindow().getDecorView();
             reactionsEffectOverlay.decorView.addView(reactionsEffectOverlay.windowView);
         }
-        activeOverlays.add(reactionsEffectOverlay);
         cell.invalidate();
         if (cell instanceof ChatMessageCell && ((ChatMessageCell) cell).getCurrentMessagesGroup() != null && cell.getParent() != null) {
             ((View) cell.getParent()).invalidate();
@@ -901,17 +854,6 @@ public class ReactionsEffectOverlay {
         return false;
     }
 
-
-    private static ImageReceiver inu_getDrawnImageReceiver(ReactionsLayoutInBubble.ReactionButton button) {
-        return button.animatedEmojiDrawable != null ? button.animatedEmojiDrawable.getImageReceiver() : button.imageReceiver;
-    }
-
-    private static void inu_copyRoundRadius(ImageReceiver receiver, float scale, int[] out) {
-        int[] radius = receiver != null ? receiver.getRoundRadius() : null;
-        for (int i = 0; i < 4; i++) {
-            out[i] = radius != null ? Math.round(radius[i] * scale) : 0;
-        }
-    }
 
     private class AnimationView extends BackupImageView {
 

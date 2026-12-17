@@ -1173,9 +1173,8 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         final int viewType = holder.getItemViewType();
         if (viewType >= UItem.factoryViewTypeStartsWith) {
             UItem.UItemFactory<?> factory = UItem.findFactory(viewType);
-            final UItem item = getItem(holder.getAdapterPosition());
-            if (factory != null && item != null) {
-                factory.attachedView(listView, holder.itemView, item);
+            if (factory != null) {
+                factory.attachedView(listView, holder.itemView, getItem(holder.getAdapterPosition()));
             }
         } else {
             switch (viewType) {

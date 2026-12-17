@@ -107,7 +107,6 @@ import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
-import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.FloatingDebug.FloatingDebugController;
@@ -451,13 +450,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         cameraButton = new FrameLayout(context);
         ThemeBind.fillBackground(cameraButton, Theme.createCircleDrawable(dp(32), getThemedColor(Theme.key_windowBackgroundGray)), ThemeBind.of(Theme.key_windowBackgroundGray), getResourceProvider());
+        cameraButton.setPadding(dp(2), dp(2), dp(2), dp(2));
         cameraBackground = new FrameLayout(context);
         ThemeBind.fillBackground(cameraBackground, Theme.createCircleDrawable(dp(30), getThemedColor(Theme.key_featuredStickers_addButton)), ThemeBind.of(Theme.key_featuredStickers_addButton), getResourceProvider());
         cameraImageView = new ImageView(context);
         cameraImageView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         cameraImageView.setImageResource(R.drawable.filled_premium_camera);
         cameraBackground.addView(cameraImageView, LayoutHelper.createFrame(22, 22, Gravity.CENTER));
-        cameraButton.addView(cameraBackground, LayoutHelper.createFrame(30, 30, Gravity.CENTER));
+        cameraButton.addView(cameraBackground, LayoutHelper.createFrame(30, 30));
         // over the avatar, so it scales and hides with it; its touches go to the place of the avatar in the list
         // over the avatar layer, not in it: the goo is made of the avatar only. It follows the avatar
         // (at its bottom right, past its edge), its touches go to the place of the avatar in the list
@@ -471,7 +471,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setGravity(Gravity.CENTER);
         titleView.setSingleLine();
         titleView.setEllipsize(TextUtils.TruncateAt.END);
-        NotificationCenter.listenEmojiLoading(titleView);
         topView.addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 16, 138.333f - 12, 16, 0));
 
         subtitleView = new TextView(context);
@@ -534,18 +533,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         updateActionBarFadeHeight(mSystemInsets.top);
         updateActionBarVisible(true, false);
 
-        Bulletin.addDelegate(this, new Bulletin.Delegate() {
-            @Override
-            public int getTopOffset(int tag) {
-                return AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight();
-            }
-
-            @Override
-            public int getBottomOffset(int tag) {
-                return navigationBarHeight + additionNavigationBarHeight;
-            }
-        });
-
         ViewCompat.setOnApplyWindowInsetsListener(contentView, this::onApplyWindowInsets);
         return fragmentView = contentView;
     }
@@ -584,8 +571,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (avatarUploadingRequest != -1) return;
 
         avatarDrawable.setInfo(user);
-        avatarView.setImage(null, null, ImageLocation.getForUserOrChat(currentAccount, user, ImageLocation.TYPE_BIG), "90_90", ImageLocation.getForUserOrChat(currentAccount, user, ImageLocation.TYPE_SMALL), "50_50", avatarDrawable, user);
-        titleView.setText(Emoji.replaceEmoji(UserObject.getUserName(user), titleView.getPaint().getFontMetricsInt(), false));
+        avatarView.setForUserOrChat(user, avatarDrawable);
+        titleView.setText(UserObject.getUserName(user));
         final StringBuilder sb = new StringBuilder();
         String value = LocaleController.getString(R.string.NumberUnknown);
         if (!NekoConfig.hidePhone.Bool()) {
@@ -1159,7 +1146,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             textView = new SimpleTextView(context);
             textView.setTextSize(15);
             textView.setTypeface(AndroidUtilities.bold());
-            NotificationCenter.listenEmojiLoading(textView);
             ThemeBind.textColor(textView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
 
             botDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(textView, dp(24), AnimatedEmojiDrawable.CACHE_TYPE_EMOJI_STATUS);
@@ -1250,7 +1236,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             avatarDrawable.setInfo(account, user);
             avatarView.getImageReceiver().setCurrentAccount(account);
             avatarView.setForUserOrChat(user, avatarDrawable);
-            textView.setText(Emoji.replaceEmoji(UserObject.getUserName(user), textView.getPaint().getFontMetricsInt(), false));
+            textView.setText(UserObject.getUserName(user));
 
             botDrawable.setCurrentAccount(account);
             emojiStatusDrawable.setCurrentAccount(account);

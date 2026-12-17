@@ -228,8 +228,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
 
                 @Override
                 public void onStop() {
-                    MediaController.getInstance().cleanupPlayer(true, true);
-                    stopSelf();
+                    //stopSelf();
                 }
             });
             mediaSession.setActive(true);
@@ -248,13 +247,12 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         try {
             if (intent != null && (getPackageName() + ".STOP_PLAYER").equals(intent.getAction())) {
                 MediaController.getInstance().cleanupPlayer(true, true);
-                stopSelf(startId);
                 return START_NOT_STICKY;
             }
             MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
             if (messageObject == null) {
-                stopSelf(startId);
-                return START_NOT_STICKY;
+                AndroidUtilities.runOnUIThread(this::stopSelf);
+                return START_STICKY;
             }
             if (supportLockScreenControls) {
                 ComponentName remoteComponentName = new ComponentName(getApplicationContext(), MusicPlayerReceiver.class.getName());
@@ -837,7 +835,6 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         unregisterReceiver(headsetPlugReceiver);
         super.onDestroy();
         stopForeground(true);
-        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_NOTIFICATION);
         if (remoteControlClient != null) {
             RemoteControlClient.MetadataEditor metadataEditor = remoteControlClient.editMetadata(true);
             metadataEditor.clear();

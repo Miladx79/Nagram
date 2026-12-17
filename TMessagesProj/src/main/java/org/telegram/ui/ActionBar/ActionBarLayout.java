@@ -329,12 +329,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             int width = MeasureSpec.getSize(widthMeasureSpec);
             int height = MeasureSpec.getSize(heightMeasureSpec);
             boolean isPortrait = height > width;
-            if (wasPortrait != isPortrait && isInPreviewMode() && !inu_previewFinishPosted) {
-                inu_previewFinishPosted = true;
-                AndroidUtilities.runOnUIThread(() -> {
-                    inu_previewFinishPosted = false;
-                    finishPreviewFragment();
-                });
+            if (wasPortrait != isPortrait && isInPreviewMode()) {
+                finishPreviewFragment();
             }
             wasPortrait = isPortrait;
 
@@ -595,8 +591,6 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private boolean inPreviewMode;
     private boolean previewOpenAnimationInProgress;
     private ColorDrawable previewBackgroundDrawable;
-
-    private boolean inu_previewFinishPosted;
 
     public LayoutContainer containerView;
     public LayoutContainer containerViewBack;
@@ -1417,15 +1411,6 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         if (!backAnimation) {
             if (fragmentsStack.size() < 2) {
                 checkBlackScreen("onSlideAnimationEnd exit");
-                // the stack was drained mid-animation; still reset the slide state, or startedTracking /
-                // animationInProgress stay set and navigation locks up
-                containerViewBack.setVisibility(View.INVISIBLE);
-                startedTracking = false;
-                animationInProgress = false;
-                containerView.setTranslationX(0);
-                containerViewBack.setTranslationX(0);
-                containerView.setLayerType(LAYER_TYPE_NONE, null);
-                setInnerTranslationX(0);
                 return;
             }
             BaseFragment lastFragment = fragmentsStack.get(fragmentsStack.size() - 1);
@@ -2262,8 +2247,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         }
 
         View wrappedView = fragmentView;
-        containerViewBack.setShouldHandleBottomInsets(!preview ? edgeToEdgeSupportMode : EdgeToEdgeSupportMode.NONE);
         containerViewBack.addView(wrappedView);
+        containerViewBack.setShouldHandleBottomInsets(!preview ? edgeToEdgeSupportMode : EdgeToEdgeSupportMode.NONE);
         containerViewBack.setDrawNavigationBar(!preview && drawNavigationBar);
         int menuHeight = 0;
         if (menu != null) {
@@ -2785,7 +2770,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         fragment.setInMenuMode(false);
 
         try {
-            AndroidUtilities.setLightStatusBar(parentActivity, fragment.isLightStatusBar());
+            AndroidUtilities.setLightStatusBar(parentActivity, Theme.getColor(Theme.key_actionBarDefault) == Color.WHITE || (fragment.hasForceLightStatusBar() && !Theme.getCurrentTheme().isDark()));
         } catch (Exception ignore) {}
     }
 
@@ -2829,7 +2814,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         }
 
         if (previousFragment != null) {
-            AndroidUtilities.setLightStatusBar(parentActivity, previousFragment.isLightStatusBar());
+            AndroidUtilities.setLightStatusBar(parentActivity, Theme.getColor(Theme.key_actionBarDefault) == Color.WHITE || (previousFragment.hasForceLightStatusBar() && !Theme.getCurrentTheme().isDark()));
             LayoutContainer temp = containerView;
             containerView = containerViewBack;
             containerViewBack = temp;

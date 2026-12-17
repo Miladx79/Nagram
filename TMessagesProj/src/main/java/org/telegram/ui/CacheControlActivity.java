@@ -962,9 +962,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         return count;
     }
 
-    // returns the bytes actually deleted
-    public static long cleanDirJava(String fileName, int docType, int[] p, Utilities.Callback<Float> onProgress) {
-        long clearedSize = 0;
+    public static void cleanDirJava(String fileName, int docType, int[] p, Utilities.Callback<Float> onProgress) {
         int count = countDirJava(fileName, docType);
         if (p == null) {
             p = new int[] { 0 };
@@ -972,7 +970,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         File dir = new File(fileName);
         if (dir.exists()) {
             File[] entries = dir.listFiles();
-            if (entries == null) return 0;
+            if (entries == null) return;
             for (int i = 0; i < entries.length; ++i) {
                 File entry = entries[i];
                 String name = entry.getName();
@@ -1002,12 +1000,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                     if ("drafts".equals(entry.getName())) {
                         continue;
                     }
-                    clearedSize += cleanDirJava(fileName + "/" + name, docType, p, onProgress);
+                    cleanDirJava(fileName + "/" + name, docType, p, onProgress);
                 } else {
-                    long size = entry.length();
-                    if (entry.delete()) {
-                        clearedSize += size;
-                    }
+                    entry.delete();
 
                     p[0]++;
                     if (onProgress != null) {
@@ -1016,7 +1011,6 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 }
             }
         }
-        return clearedSize;
     }
 
     private void cleanupFoldersInternal(Utilities.Callback2<Float, Boolean> onProgress, Runnable onDone) {
@@ -1042,27 +1036,37 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             int documentsMusicType = 0;
             if (a == 0) {
                 type = FileLoader.MEDIA_DIR_IMAGE;
+                clearedSize += photoSize;
             } else if (a == 1) {
                 type = FileLoader.MEDIA_DIR_VIDEO;
+                clearedSize += videoSize;
             } else if (a == 2) {
                 type = FileLoader.MEDIA_DIR_DOCUMENT;
                 documentsMusicType = 1;
+                clearedSize += documentsSize;
             } else if (a == 3) {
                 type = FileLoader.MEDIA_DIR_DOCUMENT;
                 documentsMusicType = 2;
+                clearedSize += musicSize;
             } else if (a == 4) {
                 type = FileLoader.MEDIA_DIR_AUDIO;
+                clearedSize += audioSize;
             } else if (a == 5) {
                 type = FileLoader.MEDIA_DIR_STORIES;
+                clearedSize += storiesSize;
             } else if (a == 6) {
                 type = 100;
+                clearedSize += stickersCacheSize + cacheEmojiSize + cacheCustomEmojiSize;
             } else if (a == 7) {
+                clearedSize += cacheSize;
                 documentsMusicType = 5;
                 type = FileLoader.MEDIA_DIR_CACHE;
             } else if (a == 8) {
+                clearedSize += cacheTempSize;
                 documentsMusicType = 4;
                 type = FileLoader.MEDIA_DIR_CACHE;
             } else if (a == 9) {
+                clearedSize += logsSize;
                 documentsMusicType = 1;
                 type = 0;
             }
@@ -1071,7 +1075,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             }
             if (a == 7) {
                 try {
-                    clearedSize += cleanDirJava(ApplicationLoader.getFilesDirFixed("rasterized/wallpaper").getAbsolutePath(), 0, null, null);
+                    cleanDirJava(ApplicationLoader.getFilesDirFixed("rasterized/wallpaper").getAbsolutePath(), 0, null, null);
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
@@ -1085,16 +1089,15 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 file = FileLoader.checkDirectory(type);
             }
             if (file != null) {
-                clearedSize += cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, updateProgress);
+                cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, updateProgress);
             }
             clearDirI[0]++;
             next.run();
             if (type == 100) {
                 file = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_CACHE);
                 if (file != null) {
-                    clearedSize += cleanDirJava(file.getAbsolutePath(), 3, null, updateProgress);
+                    cleanDirJava(file.getAbsolutePath(), 3, null, updateProgress);
                 }
-                clearedSize += EmojiHelper.getInstance().getEmojiSize();
                 EmojiHelper.getInstance().deleteAll();
                 clearDirI[0]++;
                 next.run();
@@ -1109,7 +1112,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
                 file = FileLoader.checkDirectory(publicDirectoryType);
 
                 if (file != null) {
-                    clearedSize += cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, updateProgress);
+                    cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, updateProgress);
                 }
                 clearDirI[0]++;
                 next.run();
@@ -1117,7 +1120,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             if (type == FileLoader.MEDIA_DIR_DOCUMENT) {
                 file = FileLoader.checkDirectory(FileLoader.MEDIA_DIR_FILES);
                 if (file != null) {
-                    clearedSize += cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, updateProgress);
+                    cleanDirJava(file.getAbsolutePath(), documentsMusicType, null, updateProgress);
                 }
                 clearDirI[0]++;
                 next.run();

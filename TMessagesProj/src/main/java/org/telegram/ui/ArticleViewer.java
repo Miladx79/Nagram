@@ -4190,7 +4190,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.messagePlayingDidStart);
-        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.emojiLoaded);
         if (parentActivity == activity || parentActivity != null && isSheet && sheet != null && sheet.dialog != null) {
             updatePaintColors(this);
             refreshThemeColors();
@@ -6191,7 +6191,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidStart);
-        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.emojiLoaded);
 
         if (activityVisibilityController != null) {
             activityVisibilityController.destroy();
@@ -9927,7 +9927,15 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             tableLayout.setStriped(currentBlock.striped);
             tableLayout.setRtl(adapter != null && adapter.isRtl);
 
-            int maxCols = TableLayout.sanitizeSpans(currentBlock.rows);
+            int maxCols = 0;
+
+            if (!currentBlock.rows.isEmpty()) {
+                TL_iv.pageTableRow row = currentBlock.rows.get(0);
+                for (int c = 0, size2 = row.cells.size(); c < size2; c++) {
+                    TL_iv.pageTableCell cell = row.cells.get(c);
+                    maxCols += (cell.colspan != 0 ? cell.colspan : 1);
+                }
+            }
 
             for (int r = 0, size = currentBlock.rows.size(); r < size; r++) {
                 TL_iv.pageTableRow row = currentBlock.rows.get(r);
@@ -16229,15 +16237,6 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         @Override
         public void release() {
             released = true;
-            NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingProgressDidChanged);
-            NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingDidReset);
-            NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingPlayStateChanged);
-            NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingDidStart);
-            NotificationCenter.getGlobalInstance().removeObserver(ArticleViewer.this, NotificationCenter.emojiLoaded);
-            if (activityVisibilityController != null) {
-                activityVisibilityController.destroy();
-                activityVisibilityController = null;
-            }
             if (pages[0] != null && pages[0].swipeBack) {
                 pages[0].swipeContainer.setSwipeOffsetY(-pages[0].swipeContainer.offsetY + pages[0].swipeContainer.topActionBarOffsetY);
                 pages[0].swipeBack = false;

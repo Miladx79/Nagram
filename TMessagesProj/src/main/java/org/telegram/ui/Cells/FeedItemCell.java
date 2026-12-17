@@ -1551,15 +1551,6 @@ public class FeedItemCell extends FrameLayout implements ItemOptions.ScrimView {
         return -1;
     }
 
-    // I549: a press on a link, spoiler, code copy or Show Original is the text's own, not the row's
-    public boolean isTextActionAt(float x, float y) {
-        if (progress < 1f) return false;
-        if (translateLine.getVisibility() == VISIBLE && translateLine.hit((int) (x - translateLine.getX()), (int) (y - translateLine.getY())) != null) return true;
-        if (bodyClip.getVisibility() != VISIBLE) return false;
-        float bx = x - bodyClip.getLeft() - bodyClip.getTranslationX(), by = y - bodyClip.getTop() - bodyClip.getTranslationY();
-        return by >= 0 && by <= bodyClip.getHeight() && ((FeedPostTextView) body).hasActionAt(bx, by);
-    }
-
     public boolean isInGallery(float x, float y) {
         return progress > 0f && gallery.getVisibility() == VISIBLE && y >= gallery.getTop() && y <= gallery.getBottom();
     }

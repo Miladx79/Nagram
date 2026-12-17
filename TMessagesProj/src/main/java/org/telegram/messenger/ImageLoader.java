@@ -143,7 +143,6 @@ public class ImageLoader {
     private HashMap<String, Integer> forceLoadingImages = new HashMap<>();
     private static ThreadLocal<byte[]> bytesLocal = new ThreadLocal<>();
     private static ThreadLocal<byte[]> bytesThumbLocal = new ThreadLocal<>();
-    private static final int MAX_REUSABLE_BYTE_ARRAY_SIZE = 16 * 1024 * 1024;
     private static byte[] header = new byte[12];
     private static byte[] headerThumb = new byte[12];
     private int currentHttpTasksCount = 0;
@@ -178,24 +177,6 @@ public class ImageLoader {
             }
         }
         return false;
-    }
-
-    // reuse a per-thread buffer, but never keep a huge one alive after reading one big file
-    private static byte[] getByteArray(ThreadLocal<byte[]> local, int len) {
-        if (len <= MAX_REUSABLE_BYTE_ARRAY_SIZE) {
-            byte[] data = local.get();
-            if (data != null && data.length > MAX_REUSABLE_BYTE_ARRAY_SIZE) {
-                local.remove();
-                data = null;
-            }
-            if (data == null || data.length < len) {
-                data = new byte[len];
-                local.set(data);
-            }
-            return data;
-        }
-        local.remove();
-        return new byte[len];
     }
 
     public static Drawable createStripedBitmap(ArrayList<TLRPC.PhotoSize> thumbs) {
@@ -1316,7 +1297,12 @@ public class ImageLoader {
                                 if (secureDocumentKey != null) {
                                     RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r");
                                     int len = (int) f.length();
-                                    byte[] data = getByteArray(bytesLocal, len);
+                                    byte[] bytes = bytesLocal.get();
+                                    byte[] data = bytes != null && bytes.length >= len ? bytes : null;
+                                    if (data == null) {
+                                        bytes = data = new byte[len];
+                                        bytesLocal.set(bytes);
+                                    }
                                     f.readFully(data, 0, len);
                                     f.close();
                                     EncryptedFileInputStream.decryptBytesWithKeyFile(data, 0, len, secureDocumentKey);
@@ -1356,9 +1342,9 @@ public class ImageLoader {
                             opts.inJustDecodeBounds = false;
                             if (scaleFactor > 1.0f && (photoW > w_filter || photoH > h_filter)) {
                                 int sample = 1;
-                                while (sample * 2 <= scaleFactor) {
+                                do {
                                     sample *= 2;
-                                }
+                                } while (sample * 2 < scaleFactor);
                                 opts.inSampleSize = sample;
                             } else {
                                 opts.inSampleSize = (int) scaleFactor;
@@ -1409,7 +1395,12 @@ public class ImageLoader {
                             RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r");
                             int len = (int) f.length();
                             int offset = 0;
-                            byte[] data = getByteArray(bytesThumbLocal, len);
+                            byte[] bytesThumb = bytesThumbLocal.get();
+                            byte[] data = bytesThumb != null && bytesThumb.length >= len ? bytesThumb : null;
+                            if (data == null) {
+                                bytesThumb = data = new byte[len];
+                                bytesThumbLocal.set(bytesThumb);
+                            }
                             f.readFully(data, 0, len);
                             f.close();
                             boolean error = false;
@@ -1516,11 +1507,8 @@ public class ImageLoader {
                             if (mediaIsVideo) {
                                 if (mediaId == 0) {
                                     AnimatedFileDrawable fileDrawable = new AnimatedFileDrawable(cacheFileFinal, true, 0, 0, null, null, null, 0, 0, true, null);
-                                    try {
-                                        image = fileDrawable.getFrameAtTime(0, true);
-                                    } finally {
-                                        fileDrawable.recycle();
-                                    }
+                                    image = fileDrawable.getFrameAtTime(0, true);
+                                    fileDrawable.recycle();
                                 } else {
                                     image = MediaStore.Video.Thumbnails.getThumbnail(ApplicationLoader.applicationContext.getContentResolver(), mediaId, MediaStore.Video.Thumbnails.MINI_KIND, opts);
                                 }
@@ -1562,7 +1550,12 @@ public class ImageLoader {
                                     RandomAccessFile f = new RandomAccessFile(cacheFileFinal, "r");
                                     int len = (int) f.length();
                                     int offset = 0;
-                                    byte[] data = getByteArray(bytesLocal, len);
+                                    byte[] bytes = bytesLocal.get();
+                                    byte[] data = bytes != null && bytes.length >= len ? bytes : null;
+                                    if (data == null) {
+                                        bytes = data = new byte[len];
+                                        bytesLocal.set(bytes);
+                                    }
                                     f.readFully(data, 0, len);
                                     f.close();
                                     boolean error = false;
@@ -1868,7 +1861,12 @@ public class ImageLoader {
 
         try {
             int len = photoBytes.length - 3 + Bitmaps.header.length + Bitmaps.footer.length;
-            byte[] data = getByteArray(bytesLocal, len);
+            byte[] bytes = bytesLocal.get();
+            byte[] data = bytes != null && bytes.length >= len ? bytes : null;
+            if (data == null) {
+                bytes = data = new byte[len];
+                bytesLocal.set(bytes);
+            }
             System.arraycopy(Bitmaps.header, 0, data, 0, Bitmaps.header.length);
             System.arraycopy(photoBytes, 3, data, Bitmaps.header.length, photoBytes.length - 3);
             System.arraycopy(Bitmaps.footer, 0, data, Bitmaps.header.length + photoBytes.length - 3, Bitmaps.footer.length);

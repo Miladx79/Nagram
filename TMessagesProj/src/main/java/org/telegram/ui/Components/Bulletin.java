@@ -1944,22 +1944,16 @@ public class Bulletin {
             reactionsContainerLayout.setMessage(null, null, true);
         }
 
-        private int savedMessagesForwardedAccount = -1;
-
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
-            savedMessagesForwardedAccount = UserConfig.selectedAccount;
-            NotificationCenter.getInstance(savedMessagesForwardedAccount).addWeakObserver(this, NotificationCenter.savedMessagesForwarded);
+            NotificationCenter.getInstance(UserConfig.selectedAccount).addWeakObserver(this, NotificationCenter.savedMessagesForwarded);
         }
 
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
-            if (savedMessagesForwardedAccount >= 0) {
-                NotificationCenter.getInstance(savedMessagesForwardedAccount).removeObserver(this, NotificationCenter.savedMessagesForwarded);
-                savedMessagesForwardedAccount = -1;
-            }
+            NotificationCenter.getInstance(UserConfig.selectedAccount).removeObserver(this, NotificationCenter.savedMessagesForwarded);
         }
 
         public void hideReactionsDialog() {

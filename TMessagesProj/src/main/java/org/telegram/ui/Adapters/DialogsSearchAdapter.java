@@ -1743,8 +1743,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 view = messagesEmptyLayout = new EmptyLayout(mContext, resourcesProvider, () -> {
                     currentMessagesFilter = Filter.All;
                     searchResultMessages.clear();
-                    forceLoadingMessages = true;
-                    notifyDataSetChanged();
+                    if (messagesSectionPosition >= 0 && messagesSectionPosition < getItemCount()) {
+                        notifyItemChanged(messagesSectionPosition);
+                    }
                     loadMoreSearchMessages();
                 });
                 messagesEmptyLayout.setQuery(lastMessagesSearchString);

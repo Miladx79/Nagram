@@ -199,10 +199,6 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         if (!(child.getParent() instanceof View)) return child.getY();
         return getChildY((View) child.getParent()) + child.getY();
     }
-    private float getChildAlpha(View child) {
-        if (child == contentView || !(child.getParent() instanceof View)) return child.getAlpha();
-        return getChildAlpha((View) child.getParent()) * child.getAlpha();
-    }
 
     private void collectSections() {
         sectionsCount = 0;
@@ -216,7 +212,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
                 start = prev = null;
                 continue;
             }
-            if (start != null && Math.abs(getChildAlpha(prev) - getChildAlpha(child)) > 0.1f) {
+            if (start != null && Math.abs(prev.getAlpha() - child.getAlpha()) > 0.1f) {
                 addSection(start, prev);
                 start = null;
             }
@@ -254,7 +250,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         sections[sectionsCount++] = top;
         sections[sectionsCount++] = right;
         sections[sectionsCount++] = bottom;
-        sections[sectionsCount++] = getChildAlpha(from);
+        sections[sectionsCount++] = from.getAlpha();
     }
 
     // bottom paddings of the gathered parents that end with this child (e.g. under LinkActionView buttons)

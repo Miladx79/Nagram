@@ -76,7 +76,6 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.DownloadController;
-import org.telegram.messenger.Emoji;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.FileRefController;
@@ -1703,7 +1702,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     idx++;
                 }
                 if (idx >= 0) {
-                    if (MediaController.getInstance().isPlaylistOrderReversed()) {
+                    if (SharedConfig.playOrderReversed) {
                         layoutManager.scrollToPosition(idx);
                     } else {
                         layoutManager.scrollToPosition(playlist.size() - idx);
@@ -3610,7 +3609,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     textViews[i].setAlpha(0f);
                     textViews[i].setVisibility(GONE);
                 }
-                NotificationCenter.listenEmojiLoading(textViews[i]);
                 addView(textViews[i], LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
             }
             gradientMatrix = new Matrix();
@@ -3714,7 +3712,6 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         }
 
         public void setText(CharSequence text, boolean animated) {
-            text = Emoji.replaceEmoji(text, textViews[activeIndex].getPaint().getFontMetricsInt(), false);
             final CharSequence currentText = textViews[activeIndex].getText();
 
             if (TextUtils.isEmpty(currentText) || !animated) {

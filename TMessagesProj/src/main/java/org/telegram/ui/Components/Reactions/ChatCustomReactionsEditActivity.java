@@ -109,7 +109,6 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
     private final List<TLRPC.TL_availableReaction> allAvailableReactions = new ArrayList<>();
     private boolean initialPaid;
     private int initialSelectedType;
-    private boolean initialEnabled;
 
     private final int maxReactionsCount = getMessagesController().config.boostsChannelLevelMax.get();
     private boolean emojiKeyboardVisible = false;
@@ -272,7 +271,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
             if (enableReactionsCell.isChecked() && paidCheckCell != null && paidCheckCell.isChecked()) {
                 toggleStarsEnabled();
             }
-            setCheckedEnableReactionCell(enableReactionsCell.isChecked() ? SELECT_TYPE_NONE : getEnabledSelectType(), enableReactionsCell.isChecked() ? false : paid, true);
+            setCheckedEnableReactionCell(enableReactionsCell.isChecked() ? SELECT_TYPE_NONE : SELECT_TYPE_SOME, enableReactionsCell.isChecked() ? false : paid, true);
         });
         reactionsInfoCell = new TextInfoPrivacyCell(context, 12, resourceProvider);
         ThemeBind.textColor(reactionsInfoCell.getTextView(), Theme.key_windowBackgroundWhiteGrayText4);
@@ -524,7 +523,6 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         initialSelectedEmojis.putAll(selectedEmojisMap);
         initialPaid = paid;
         initialSelectedType = selectedType;
-        initialEnabled = selectedType != SELECT_TYPE_NONE || paid;
 
         fragmentView = rootLayout;
         return rootLayout;
@@ -836,7 +834,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         if (boostsStatus != null && boostsStatus.level < selectedCustomReactions) {
             hasChanges = false;
         }
-        if (initialPaid != paid || initialEnabled != (selectedType != SELECT_TYPE_NONE || paid)) {
+        if (initialPaid != paid) {
             hasChanges = true;
         }
         if (invoked && hasChanges) {
@@ -857,7 +855,7 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         if (boostsStatus == null) {
             return;
         }
-        if (selectedType == SELECT_TYPE_ALL && !isAllReactionsSelected()) {
+        if (selectedType == SELECT_TYPE_ALL) {
             selectedType = SELECT_TYPE_SOME;
         }
         selectedCustomReactions = grabReactions(true).size();
@@ -872,23 +870,6 @@ public class ChatCustomReactionsEditActivity extends BaseFragment implements Not
         } else {
             actionButton.removeLvlRequiredState();
         }
-    }
-
-    private int getEnabledSelectType() {
-        return selectedEmojisMap.isEmpty() || isAllReactionsSelected() ? SELECT_TYPE_ALL : SELECT_TYPE_SOME;
-    }
-
-    private boolean isAllReactionsSelected() {
-        int count = Math.min(allAvailableReactions.size(), maxReactionsCount);
-        if (selectedEmojisMap.size() - (selectedEmojisMap.containsKey(-1L) ? 1 : 0) != count) {
-            return false;
-        }
-        for (int i = 0; i < count; i++) {
-            if (!selectedEmojisMap.containsKey(allAvailableReactions.get(i).activate_animation.id)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private List<TLRPC.Reaction> grabReactions(boolean onlyCustom) {

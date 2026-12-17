@@ -265,7 +265,6 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
         }
 
         int oldParentColumnsCount = currentParentColumnsCount;
-        final int inu_prevMsgId = currentMessageObject == null ? 0 : currentMessageObject.getId();
         currentParentColumnsCount = parentColumnsCount;
         if (currentMessageObject == null && messageObject == null) {
             return;
@@ -284,13 +283,6 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
             return;
         }
         currentMessageObject = messageObject;
-        // PhotoViewer hides the source cell's receiver during its transition and restores it by
-        // re-resolving the cell later. if this cell got recycled onto another message in between,
-        // that restore lands elsewhere and this receiver would stay invisible forever - the flag
-        // belongs to the (cell, message) pair, so drop it whenever the message changes.
-        if (messageObject == null || inu_prevMsgId != messageObject.getId()) {
-            this.imageReceiver.setVisible(true, false);
-        }
         isStory = currentMessageObject != null && currentMessageObject.isStory();
         isStoryUploading = currentMessageObject != null && currentMessageObject.uploadingStory != null;
         updateSpoilers2();
@@ -683,7 +675,7 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
             imageReceiver.draw(canvas);
             if (currentMessageObject != null && currentMessageObject.hasMediaSpoilers() && !currentMessageObject.isMediaSpoilersRevealedInSharedMedia) {
                 canvas.save();
-                canvas.clipRect(imageReceiver.getImageX(), imageReceiver.getImageY(), imageReceiver.getImageX2(), imageReceiver.getImageY2());
+                canvas.clipRect(leftpadding, toppadding, leftpadding + imageWidth - rightpadding, toppadding + imageHeight - bottompadding);
 
                 if (spoilerRevealProgress != 0f) {
                     path.rewind();

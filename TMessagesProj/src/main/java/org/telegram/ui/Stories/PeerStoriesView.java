@@ -2276,7 +2276,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                 if (user == null) {
                     return;
                 }
-                String firstName = UserObject.getForcedFirstName(user);
+                String firstName = user.first_name;
                 int index;
                 if ((index = firstName.indexOf(' ')) > 0) {
                     firstName = firstName.substring(0, index);
@@ -6356,9 +6356,6 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             // it registers itself in NotificationCenter in its constructor, only onDestroy() unregisters it
             chatActivityEnterView.onDestroy();
         }
-        if (mentionContainer != null && mentionContainer.getAdapter() != null) {
-            mentionContainer.getAdapter().onDestroy();
-        }
     }
 
     public void reset() {
@@ -7291,9 +7288,6 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             }
             if (!keyboardVisible && reactionsContainerLayout != null) {
                 reactionsContainerLayout.reset();
-                if (reactionsContainerLayout.getReactionsWindow() != null) {
-                    reactionsContainerLayout.getReactionsWindow().dismissWithAlpha();
-                }
             }
             headerView.setEnabled(!keyboardVisible);
             if (chatActivityEnterView != null) {

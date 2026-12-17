@@ -135,7 +135,6 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
     private int resultStartPosition;
     private int resultLength;
     private String lastText;
-    private int emojiSearchGeneration;
     private boolean lastForSearch;
     private boolean lastUsernameOnly;
     private int lastPosition;
@@ -511,7 +510,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         if (!inlineMediaEnabled && foundContextBot != null && parentFragment != null) {
             TLRPC.Chat chat = parentFragment.getCurrentChat();
             if (chat != null) {
-                inlineMediaEnabled = ChatObject.canSendInline(chat);
+                inlineMediaEnabled = ChatObject.canSendStickers(chat);
                 if (inlineMediaEnabled) {
                     searchResultUsernames = null;
                     notifyDataSetChanged();
@@ -585,7 +584,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             if (parentFragment != null) {
                 TLRPC.Chat chat = parentFragment.getCurrentChat();
                 if (chat != null) {
-                    inlineMediaEnabled = ChatObject.canSendInline(chat);
+                    inlineMediaEnabled = ChatObject.canSendStickers(chat);
                     inu_viaRestricted = !inlineMediaEnabled;
                     inlineMediaEnabled = true;
                     if (!inlineMediaEnabled) {
@@ -999,7 +998,6 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             searchGlobalRunnable = null;
         }
         xyz.nextalone.nagram.helper.SearchFromGlobalHelper.cancel();
-        emojiSearchGeneration++;
         if (checkAgainRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(checkAgainRunnable);
             checkAgainRunnable = null;
@@ -1688,11 +1686,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                 MediaDataController.getInstance(currentAccount).fetchNewEmojiKeywords(newLanguage);
             }
             lastSearchKeyboardLanguage = newLanguage;
-            final int searchGeneration = emojiSearchGeneration;
             MediaDataController.getInstance(currentAccount).getEmojiSuggestions(lastSearchKeyboardLanguage, result.toString(), false, (param, alias) -> {
-                if (searchGeneration != emojiSearchGeneration) {
-                    return;
-                }
                 searchResultSuggestions = param;
                 searchResultHashtags = null;
                 stickers = null;

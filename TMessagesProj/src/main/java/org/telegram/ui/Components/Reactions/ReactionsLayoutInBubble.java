@@ -875,7 +875,6 @@ public class ReactionsLayoutInBubble {
                 textDrawable.ignoreRTL = true;
                 textDrawable.setAnimationProperties(.4f, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
                 textDrawable.setTextSize(dp(13));
-                textDrawable.setIncludeFontPadding(false);
                 textDrawable.setCallback(supercallback);
                 textDrawable.setTypeface(AndroidUtilities.bold());
                 textDrawable.setOverrideFullWidth(AndroidUtilities.displaySize.x);
@@ -1024,7 +1023,7 @@ public class ReactionsLayoutInBubble {
             ImageReceiver imageReceiver = animatedEmojiDrawable != null ? animatedEmojiDrawable.getImageReceiver() : this.imageReceiver;
             if (isSmall && imageReceiver != null) {
                 imageReceiver.setAlpha(alpha);
-                drawingImageRect.set((int) x, (int) y, (int) x + dp(14), (int) y + dp(14));
+                drawingImageRect.set((int) x, (int) y, dp(14), dp(14));
                 imageReceiver.setImageCoords(drawingImageRect);
                 imageReceiver.setRoundRadius(0);
                 drawImage(canvas, drawingImageRect, alpha);
@@ -1617,7 +1616,7 @@ public class ReactionsLayoutInBubble {
                         return o1.choosenOrder - o2.choosenOrder;
                     }
                 }
-                return inu_compareTied(o1, o2);
+                return o1.reactionCount.lastDrawnPosition - o2.reactionCount.lastDrawnPosition;
             } else {
                 if (o1.paid != o2.paid) {
                     return o1.paid ? -1 : 1;
@@ -1630,17 +1629,7 @@ public class ReactionsLayoutInBubble {
 //            if (availableReaction1 != null && availableReaction2 != null) {
 //                return availableReaction1.positionInList - availableReaction2.positionInList;
 //            }
-            return inu_compareTied(o1, o2);
-        }
-
-        private int inu_compareTied(ReactionButton o1, ReactionButton o2) {
-            int position = Integer.compare(inu_getReactionPosition(o1), inu_getReactionPosition(o2));
-            return position != 0 ? position : String.valueOf(o1.key).compareTo(String.valueOf(o2.key));
-        }
-
-        private int inu_getReactionPosition(ReactionButton button) {
-            TLRPC.TL_availableReaction reaction = button.reaction instanceof TLRPC.TL_reactionEmoji ? MediaDataController.getInstance(currentAccount).getReactionsMap().get(button.key) : null;
-            return reaction == null || reaction.inactive ? Integer.MAX_VALUE : reaction.positionInList;
+            return o1.reactionCount.lastDrawnPosition - o2.reactionCount.lastDrawnPosition;
         }
     }
 

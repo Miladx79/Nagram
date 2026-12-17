@@ -2589,7 +2589,7 @@ public class EmojiView extends FrameLayout implements
         pager = new ViewPager(context) {
             @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
-                if (ignorePagerScroll || isFakeDragging()) {
+                if (ignorePagerScroll) {
                     return false;
                 }
                 if (getParent() != null) {

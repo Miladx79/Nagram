@@ -564,13 +564,13 @@ public class FileRefController extends BaseController {
                 TLRPC.TL_messages_getScheduledMessages req = new TLRPC.TL_messages_getScheduledMessages();
                 req.peer = getMessagesController().getInputPeer(messageObject.getDialogId());
                 req.id.add(messageObject.getRealId());
-                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, detachFromHistory(response), error, true, false));
+                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
             } else if (messageObject.isQuickReply()) {
                 TLRPC.TL_messages_getQuickReplyMessages req = new TLRPC.TL_messages_getQuickReplyMessages();
                 req.shortcut_id = messageObject.getQuickReplyId();
                 req.flags |= 1;
                 req.id.add(messageObject.getRealId());
-                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, detachFromHistory(response), error, true, false));
+                getConnectionsManager().sendRequest(req, (response, error) -> onRequestComplete(locationKey, parentKey, response, error, true, false));
             } else if (messageObject.messageOwner != null && messageObject.messageOwner.rich_message != null && richMessagePeer != null) {
                 TL_iv.getRichMessage req = new TL_iv.getRichMessage();
                 req.peer = richMessagePeer;
@@ -1123,22 +1123,6 @@ public class FileRefController extends BaseController {
         }
     }
 
-    // scheduled messages and quick replies have their own id spaces that overlap with the chat history:
-    // their refreshed copies must never be written over history messages with the same id
-    private static class DetachedMessages extends TLRPC.TL_messages_messages {
-    }
-
-    private static TLObject detachFromHistory(TLObject response) {
-        if (!(response instanceof TLRPC.messages_Messages)) {
-            return response;
-        }
-        DetachedMessages detached = new DetachedMessages();
-        detached.messages = ((TLRPC.messages_Messages) response).messages;
-        detached.users = ((TLRPC.messages_Messages) response).users;
-        detached.chats = ((TLRPC.messages_Messages) response).chats;
-        return detached;
-    }
-
     private boolean onRequestComplete(String locationKey, String parentKey, TLObject response, TLRPC.TL_error error, boolean cache, boolean fromCache) {
         boolean found = false;
         String cacheKey = parentKey;
@@ -1168,15 +1152,7 @@ public class FileRefController extends BaseController {
                 if (found) {
                     putReponseToCache(cacheKey, response);
                 }
-                // E374: requesters that only got the same expired reference from the cache stay until the server answers
-                for (int q = arrayList.size() - 1; q >= 0; q--) {
-                    if (arrayList.get(q).completed) {
-                        arrayList.remove(q);
-                    }
-                }
-                if (arrayList.isEmpty()) {
-                    parentRequester.remove(parentKey);
-                }
+                parentRequester.remove(parentKey);
             }
         }
         byte[] result = null;
@@ -1237,13 +1213,13 @@ public class FileRefController extends BaseController {
                             result = getFileReference(message.action.photo, requester.location, needReplacement, locationReplacement);
                         }
                         if (result != null) {
-                            if (cache && !(res instanceof DetachedMessages)) {
+                            if (cache) {
                                 getMessagesStorage().replaceMessageIfExists(message, res.users, res.chats, false);
                             }
                             break;
                         }
                     }
-                    if (result == null && !(res instanceof DetachedMessages)) {
+                    if (result == null) {
                         getMessagesStorage().replaceMessageIfExists(res.messages.get(0), res.users, res.chats, true);
                         if (BuildVars.DEBUG_VERSION) {
                             FileLog.d("file ref not found in messages, replacing message");
@@ -1576,23 +1552,12 @@ public class FileRefController extends BaseController {
             if (result != null) {
                 if (onUpdateObjectReference(requester, result, locationReplacement != null ? locationReplacement[0] : null, fromCache)) {
                     found = true;
-                } else {
-                    // E374: a cached response held the same expired reference; keep this requester waiting
-                    // for the server response instead of dropping it (the download would stall forever)
-                    requester.completed = false;
                 }
             } else {
                 sendErrorToObject(requester.args, 1);
             }
         }
-        for (int q = arrayList.size() - 1; q >= 0; q--) {
-            if (arrayList.get(q).completed) {
-                arrayList.remove(q);
-            }
-        }
-        if (arrayList.isEmpty()) {
-            locationRequester.remove(locationKey);
-        }
+        locationRequester.remove(locationKey);
         if (found) {
             putReponseToCache(cacheKey, response);
         }
@@ -1650,7 +1615,7 @@ public class FileRefController extends BaseController {
                         result = getFileReference(message.action.photo, location, needReplacement, locationReplacement);
                     }
                 }
-                if (result == null && !(res instanceof DetachedMessages)) {
+                if (result == null) {
                     getMessagesStorage().replaceMessageIfExists(res.messages.get(0), res.users, res.chats, true);
                     if (BuildVars.DEBUG_VERSION) {
                         FileLog.d("file ref not found in messages, replacing message");

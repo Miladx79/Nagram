@@ -7,10 +7,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
-import android.graphics.RenderNode;
 import android.graphics.Region;
 import android.graphics.Typeface;
-import android.os.Build;
 import android.text.Layout;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
@@ -22,7 +20,6 @@ import android.text.style.LineHeightSpan;
 import android.text.style.MetricAffectingSpan;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
-import android.view.View;
 import android.view.ViewConfiguration;
 
 import androidx.annotation.NonNull;
@@ -68,15 +65,6 @@ public class FeedPostTextView extends LinkSpanDrawable.LinksTextView {
     private boolean spoilersRevealed, revealing;
     private final Path clipPath = new Path();
     private Layout lastLayout;
-    private RenderNode na_textNode;
-    private boolean na_textDirty = true;
-    private boolean na_recordingText;
-    private final View na_emojiView = new View(getContext()) {
-        @Override
-        public void invalidate() {
-            FeedPostTextView.super.invalidate();
-        }
-    };
 
     public FeedPostTextView(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context, resourcesProvider);
@@ -322,65 +310,6 @@ public class FeedPostTextView extends LinkSpanDrawable.LinksTextView {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !canvas.isHardwareAccelerated() || !spoilers.isEmpty()) {
-            na_drawPost(canvas);
-            return;
-        }
-        if (na_textNode == null) {
-            na_textNode = new RenderNode("FeedPostText");
-            na_textNode.setClipToBounds(false);
-        }
-        if (na_textDirty || !na_textNode.hasDisplayList()) {
-            na_textDirty = false;
-            na_textNode.setPosition(0, 0, getWidth(), getHeight());
-            na_recordingText = true;
-            try {
-                na_drawPost(na_textNode.beginRecording());
-            } finally {
-                na_recordingText = false;
-                na_textNode.endRecording();
-            }
-        }
-        canvas.drawRenderNode(na_textNode);
-        super.na_drawAnimatedEmojis(canvas);
-    }
-
-    @Override
-    protected void na_drawAnimatedEmojis(Canvas canvas) {
-        if (!na_recordingText) super.na_drawAnimatedEmojis(canvas);
-    }
-
-    @Override
-    protected View na_getEmojiView() {
-        // TextView's constructor sets the text before this subclass's fields are initialized
-        return na_emojiView != null ? na_emojiView : this;
-    }
-
-    @Override
-    public void invalidate() {
-        na_textDirty = true;
-        super.invalidate();
-    }
-
-    @Override
-    public void invalidate(int l, int t, int r, int b) {
-        na_textDirty = true;
-        super.invalidate(l, t, r, b);
-    }
-
-    @Override
-    public void invalidate(Rect dirty) {
-        na_textDirty = true;
-        super.invalidate(dirty);
-    }
-
-    @Override
-    protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
-        if (na_textNode != null) na_textNode.discardDisplayList();
-    }
-
-    private void na_drawPost(Canvas canvas) {
         updateBlocks();
         final float left = getTotalPaddingLeft() - getScrollX(), top = getTotalPaddingTop() - getScrollY();
         final Layout layout = getLayout();
@@ -486,7 +415,6 @@ public class FeedPostTextView extends LinkSpanDrawable.LinksTextView {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        na_textDirty = true;
         lastLayout = null;
     }
 
@@ -575,16 +503,6 @@ public class FeedPostTextView extends LinkSpanDrawable.LinksTextView {
             linkDown = false;
         }
         return handled;
-    }
-
-    public boolean hasActionAt(float x, float y) {
-        if (hit((int) x, (int) y) != null) return true;
-        final CodeCard copy = pressedCopy;
-        final URLSpanMono mono = pressedMono;
-        final boolean found = findTarget(x, y) != TARGET_NONE;
-        pressedCopy = copy;
-        pressedMono = mono;
-        return found;
     }
 
     private void clearPress() {

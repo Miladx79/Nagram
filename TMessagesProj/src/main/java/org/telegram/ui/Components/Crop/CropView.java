@@ -52,8 +52,6 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
     private PaintingOverlay paintingOverlay;
     private VideoEditTextureView videoEditTextureView;
     private CropTransform cropTransform;
-    // set when the editor is cancelled: late updates from running crop animations must not overwrite the restored transform
-    public boolean dismissing;
 
     private RectF previousAreaRect;
     private RectF initialAreaRect;
@@ -333,7 +331,6 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
         paintingOverlay = null;
         videoEditTextureView = null;
         cropTransform = transform;
-        dismissing = false;
         bitmapRotation = rotation;
         bitmap = null;
         areaView.setIsVideo(videoEditTextureView != null);
@@ -410,7 +407,6 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
         paintingOverlay = overlay;
         videoEditTextureView = videoView;
         cropTransform = transform;
-        dismissing = false;
         bitmapRotation = rotation;
         bitmap = b;
         areaView.setIsVideo(videoEditTextureView != null);
@@ -1201,7 +1197,7 @@ public class CropView extends FrameLayout implements CropAreaView.AreaViewListen
     RectF sizeRect = new RectF(0, 0, RESULT_SIDE, RESULT_SIDE);
 
     private void updateCropTransform() {
-        if (cropTransform == null || state == null || dismissing) {
+        if (cropTransform == null || state == null) {
             return;
         }
         areaView.getCropRect(cropRect);

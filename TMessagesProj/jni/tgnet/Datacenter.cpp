@@ -799,24 +799,6 @@ void Datacenter::suspendConnections(bool suspendPush) {
     }
 }
 
-void Datacenter::restartConnectsStartedWhilePaused() {
-    for (Connection *connection : {genericConnection, genericMediaConnection, tempConnection, pushConnection}) {
-        if (connection != nullptr) {
-            connection->restartConnectStartedWhilePaused();
-        }
-    }
-    for (auto & a : uploadConnection) {
-        if (a != nullptr) {
-            a->restartConnectStartedWhilePaused();
-        }
-    }
-    for (auto & a : downloadConnection) {
-        if (a != nullptr) {
-            a->restartConnectStartedWhilePaused();
-        }
-    }
-}
-
 void Datacenter::getSessions(std::vector<int64_t> &sessions) {
     if (genericConnection != nullptr) {
         sessions.push_back(genericConnection->getSessionId());

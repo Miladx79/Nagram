@@ -394,13 +394,17 @@ public class MessageDrawable extends Drawable {
         boolean drawWithShadow = shadow && gradientShader == null && !isSelected && !isCrossfadeBackground && !isCompact();
         int shadowColor = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);
         if (lastDrawWithShadow != drawWithShadow || currentBackgroundDrawableRadius[idx2][idx] != newRad || (drawWithShadow && shadowDrawableColor[idx] != shadowColor) || backgroundDrawableColor[idx2][idx] != color) {
+            currentBackgroundDrawableRadius[idx2][idx] = newRad;
             renderingBackgroundCache = true;
-            backupRect.set(getBounds());
             try {
                 Bitmap bitmap = Bitmap.createBitmap(dp(50), dp(40), Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bitmap);
 
+                backupRect.set(getBounds());
+
                 if (drawWithShadow) {
+                    shadowDrawableColor[idx] = shadowColor;
+
                     Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
                     LinearGradient gradientShader = new LinearGradient(0, 0, 0, dp(40), new int[]{0x155F6569, 0x295F6569}, null, Shader.TileMode.CLAMP);
@@ -430,20 +434,14 @@ public class MessageDrawable extends Drawable {
                 draw(canvas, shadowPaint);
 
                 backgroundDrawable[idx2][idx] = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, color).array(), new Rect(), null);
-                // mark the cache valid only after the bitmap was built, so a failed allocation retries next draw
-                currentBackgroundDrawableRadius[idx2][idx] = newRad;
-                if (drawWithShadow) {
-                    shadowDrawableColor[idx] = shadowColor;
-                }
-                backgroundDrawableColor[idx2][idx] = color;
+                setBounds(backupRect);
             } catch (Throwable ignore) {
 
-            } finally {
-                setBounds(backupRect);
             }
             renderingBackgroundCache = false;
         }
         lastDrawWithShadow = drawWithShadow;
+        backgroundDrawableColor[idx2][idx] = color;
         return backgroundDrawable[idx2][idx];
     }
 
@@ -497,6 +495,10 @@ public class MessageDrawable extends Drawable {
         }
         boolean forceSetColor = false;
         if (currentShadowDrawableRadius[idx] != newRad) {
+            currentShadowDrawableRadius[idx] = newRad;
+            if (shadowDrawableBitmap[idx] != null) {
+                shadowDrawableBitmap[idx].recycle();
+            }
             try {
                 Bitmap bitmap = Bitmap.createBitmap(dp(50), dp(40), Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bitmap);
@@ -524,15 +526,9 @@ public class MessageDrawable extends Drawable {
                     draw(canvas, shadowPaint);
                 }
 
-                // recycle the old bitmap only once the new one exists; on OOM the old drawable keeps working
-                Bitmap previousBitmap = shadowDrawableBitmap[idx];
                 shadowDrawableBitmap[idx] = bitmap;
                 shadowDrawable[idx] = new NinePatchDrawable(bitmap, getByteBuffer(bitmap.getWidth() / 2 - 1, bitmap.getWidth() / 2 + 1, bitmap.getHeight() / 2 - 1, bitmap.getHeight() / 2 + 1, centralColorHint).array(), new Rect(), null);
-                currentShadowDrawableRadius[idx] = newRad;
                 forceSetColor = true;
-                if (previousBitmap != null) {
-                    previousBitmap.recycle();
-                }
             } catch (Throwable ignore) {
 
             }

@@ -231,8 +231,6 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
                 }
             } catch (InterruptedException e) {
                 FileLog.e(e);
-                // I305: restore the flag so ExoPlayer's loader sees the cancellation and closes this source
-                Thread.currentThread().interrupt();
                 return C.RESULT_NOTHING_READ;
             } catch (Exception e) {
                 throw new IOException(e);

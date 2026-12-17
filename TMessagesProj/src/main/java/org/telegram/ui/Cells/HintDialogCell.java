@@ -121,15 +121,6 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
             checkBox.setChecked(false, false);
             setWillNotDraw(false);
         }
-
-        // keep the unread counter current even while the parent list skips updates (frozen or detached)
-        NotificationCenter.getInstance(currentAccount).listen(this, NotificationCenter.updateInterfaces, args -> update(args.length > 0 && args[0] instanceof Integer ? (Integer) args[0] : 0));
-    }
-
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        update(0);
     }
 
     public void showPremiumBlocked() {

@@ -41,7 +41,6 @@ public:
     int8_t getConnectionNum();
     Datacenter *getDatacenter();
     bool isSuspended();
-    void restartConnectStartedWhilePaused();
     static bool isMediaConnectionType(ConnectionType type);
 
 protected:
@@ -103,7 +102,6 @@ private:
     uint32_t currentTimeout = 4;
     uint32_t receivedDataAmount = 0;
     uint32_t generation = 0;
-    bool connectStartedWhilePaused = false;
 
     uint8_t temp[64];
 

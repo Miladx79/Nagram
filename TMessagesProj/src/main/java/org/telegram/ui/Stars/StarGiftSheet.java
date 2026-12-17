@@ -375,7 +375,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
 
             @Override
             protected boolean canScroll(MotionEvent e) {
-                return (currentPage == null || currentPage.is(PAGE_INFO)) && recyclerListView.getScrollState() != RecyclerView.SCROLL_STATE_DRAGGING;
+                return currentPage == null || currentPage.is(PAGE_INFO);
             }
         };
         viewPager.setAdapter(new ViewPagerFixed.Adapter() {
@@ -8406,13 +8406,13 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                 return inputSavedStarGiftSlug;
             }
             return stargift;
-        } else if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGift && (messageObject.messageOwner.action.flags & 4096) != 0 && ((TLRPC.TL_messageActionStarGift) messageObject.messageOwner.action).peer instanceof TLRPC.TL_peerChannel && !((TLRPC.TL_messageActionStarGift) messageObject.messageOwner.action).prepaid_upgrade) {
+        } else if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGift && (messageObject.messageOwner.action.flags & 4096) != 0) {
             final TLRPC.TL_messageActionStarGift action = (TLRPC.TL_messageActionStarGift) messageObject.messageOwner.action;
             final TL_stars.TL_inputSavedStarGiftChat stargift = new TL_stars.TL_inputSavedStarGiftChat();
             stargift.peer = MessagesController.getInstance(currentAccount).getInputPeer(action.peer != null ? DialogObject.getPeerDialogId(action.peer) : messageObject.getDialogId());
             stargift.saved_id = action.saved_id;
             return stargift;
-        } else if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique && (messageObject.messageOwner.action.flags & 128) != 0 && ((TLRPC.TL_messageActionStarGiftUnique) messageObject.messageOwner.action).peer instanceof TLRPC.TL_peerChannel && !((TLRPC.TL_messageActionStarGiftUnique) messageObject.messageOwner.action).prepaid_upgrade) {
+        } else if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.action instanceof TLRPC.TL_messageActionStarGiftUnique && (messageObject.messageOwner.action.flags & 128) != 0) {
             final TLRPC.TL_messageActionStarGiftUnique action = (TLRPC.TL_messageActionStarGiftUnique) messageObject.messageOwner.action;
             final TL_stars.TL_inputSavedStarGiftChat stargift = new TL_stars.TL_inputSavedStarGiftChat();
             stargift.peer = MessagesController.getInstance(currentAccount).getInputPeer(action.peer != null ? DialogObject.getPeerDialogId(action.peer) : messageObject.getDialogId());

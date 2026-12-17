@@ -10,7 +10,7 @@ import java.util.concurrent.CountDownLatch;
 public class AnimatedFileDrawableStream implements FileLoadOperationStream {
 
     private FileLoadOperation loadOperation;
-    private volatile CountDownLatch countDownLatch;
+    private CountDownLatch countDownLatch;
     private TLRPC.Document document;
     private ImageLocation location;
     private Object parentObject;
@@ -62,9 +62,6 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
             long availableLength = 0;
             try {
                 while (availableLength == 0) {
-                    // I503: arm the latch before checking, so data that arrives in between is not missed
-                    CountDownLatch latch = new CountDownLatch(1);
-                    countDownLatch = latch;
                     long[] result = loadOperation.getDownloadedLengthFromOffset(offset, readLength);
                     availableLength = result[0];
                     if (!finishedLoadingFile && result[1] != 0) {
@@ -78,7 +75,8 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
                                 return 0;
                             }
                         }
-                        if (loadOperation.isPaused() || loadOperation.isCancelledOrCancelling() || lastOffset != offset || preview) {
+                        countDownLatch = new CountDownLatch(1);
+                        if (loadOperation.isPaused() || lastOffset != offset || preview) {
                             FileLoadOperation loadOperation = FileLoader.getInstance(currentAccount).loadStreamFile(this, document, location, parentObject, offset, preview, loadingPriority);
                             if (this.loadOperation != loadOperation) {
                                 this.loadOperation.removeStreamListener(this);
@@ -96,16 +94,16 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
                         if (!preview) {
                             FileLoader.getInstance(currentAccount).setLoadingVideo(document, false, true);
                         }
-                        waitingForLoad = true;
-                        latch.await();
-                        waitingForLoad = false;
+                        if (countDownLatch != null) {
+                            waitingForLoad = true;
+                            countDownLatch.await();
+                            waitingForLoad = false;
+                        }
                     }
                 }
                 lastOffset = offset + availableLength;
             } catch (Exception e) {
                 FileLog.e(e, false);
-            } finally {
-                countDownLatch = null;
             }
             return (int) availableLength;
         }
@@ -179,9 +177,9 @@ public class AnimatedFileDrawableStream implements FileLoadOperationStream {
 
     @Override
     public void newDataAvailable() {
-        CountDownLatch latch = countDownLatch;
-        if (latch != null) {
-            latch.countDown();
+        if (countDownLatch != null) {
+            countDownLatch.countDown();
+            countDownLatch = null;
         }
     }
 

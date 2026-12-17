@@ -4457,14 +4457,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
             TLRPC.Dialog dialog = dialogs_dict.get(did);
-            final int sentDate = args[2] instanceof TLRPC.Message ? ((TLRPC.Message) args[2]).date : 0;
-            if (dialog != null && (dialog.top_message == msgId || dialog.top_message == newMsgId && sentDate > dialog.last_message_date)) {
+            if (dialog != null && dialog.top_message == msgId) {
                 dialog.top_message = newMsgId;
-                // sort the chat by the confirmed server time, not the local send time
-                if (sentDate > dialog.last_message_date) {
-                    dialog.last_message_date = sentDate;
-                    sortDialogs(null);
-                }
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             }
             if (DialogObject.isChatDialog(did)) {
@@ -5712,11 +5706,6 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void loadChannelAdmins(long chatId, boolean cache) {
-        // server rejects channelParticipantsAdmins with COMMUNITY_FILTER_INVALID for non-admins of a community
-        final TLRPC.Chat adminsChat = getChat(chatId);
-        if (ChatObject.isCommunity(adminsChat) && !ChatObject.hasAdminRights(adminsChat)) {
-            return;
-        }
         int loadTime = loadingChannelAdmins.get(chatId);
         if ((SystemClock.elapsedRealtime() / 1000) - loadTime < 60) {
             return;
@@ -15077,7 +15066,6 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             if (updateState == 0) {
                 processUpdates(updates, true);
-                channelPts = channelsPts.get(channelId);
                 anyProceed = true;
                 if (a >= updatesQueue.size()) break;
                 updatesQueue.remove(a);
@@ -15090,11 +15078,6 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                     if (anyProceed) {
                         updatesStartWaitTimeChannels.put(channelId, System.currentTimeMillis());
-                    }
-                } else if (gettingDifferenceChannels.get(channelId, false)) {
-                    // a difference is already in flight: keep the queue, it is replayed once the difference lands
-                    if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("HOLE IN CHANNEL " + channelId + " UPDATES QUEUE - wait for difference");
                     }
                 } else {
                     if (BuildVars.LOGS_ENABLED) {
@@ -15532,6 +15515,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             if (!res.other_updates.isEmpty()) {
                                 processUpdateArray(res.other_updates, res.users, res.chats, true, 0);
                             }
+                            processChannelsUpdatesQueue(channelId, 1);
                             getMessagesStorage().saveChannelPts(channelId, res.pts);
                         } else if (res instanceof TLRPC.TL_updates_channelDifferenceTooLong) {
                             long dialogId = -channelId;
@@ -15559,10 +15543,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             notifyAbountDifference = false;
                         }
                         gettingDifferenceChannels.delete(channelId);
-                        // channelDifferenceTooLong carries its pts in the dialog, res.pts is 0 there
-                        channelsPts.put(channelId, res instanceof TLRPC.TL_updates_channelDifferenceTooLong ? ((TLRPC.TL_updates_channelDifferenceTooLong) res).dialog.pts : res.pts);
-                        // replay queued updates only after pts is current
-                        processChannelsUpdatesQueue(channelId, 1);
+                        channelsPts.put(channelId, res.pts);
 
                         if ((res.flags & 2) != 0) {
                             shortPollChannels.put(channelId, (int) (System.currentTimeMillis() / 1000) + res.timeout);
@@ -15652,17 +15633,6 @@ public class MessagesController extends BaseController implements NotificationCe
                 TLRPC.updates_Difference res = (TLRPC.updates_Difference) response;
                 if (res instanceof TLRPC.TL_updates_differenceTooLong) {
                     AndroidUtilities.runOnUIThread(() -> {
-                        final TLRPC.User selfUser = getUserConfig().getCurrentUser();
-                        if (selfUser != null && selfUser.bot) {
-                            // bot accounts can't call messages.getDialogs, so resetDialogs would never finish
-                            // and updates would stall: jump to the new state and keep receiving updates
-                            getMessagesStorage().setLastPtsValue(res.pts);
-                            getMessagesStorage().setLastDateValue(date);
-                            getMessagesStorage().setLastQtsValue(qts);
-                            gettingDifference = false;
-                            getDifference();
-                            return;
-                        }
                         loadedFullUsers.clear();
                         loadedFullChats.clear();
                         resetDialogs(true, getMessagesStorage().getLastSeqValue(), res.pts, date, qts);
@@ -16571,30 +16541,6 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
-    // I122: an edit and a reaction update for the same message in one batch: keep the reactions from the reaction update
-    private static void mergeMessageReactionUpdates(ArrayList<TLRPC.Update> updates) {
-        for (int a = 0, size = updates.size(); a < size; a++) {
-            TLRPC.Update baseUpdate = updates.get(a);
-            TLRPC.Message message;
-            if (baseUpdate instanceof TL_update.TL_updateEditChannelMessage) {
-                message = ((TL_update.TL_updateEditChannelMessage) baseUpdate).message;
-            } else if (baseUpdate instanceof TL_update.TL_updateEditMessage) {
-                message = ((TL_update.TL_updateEditMessage) baseUpdate).message;
-            } else {
-                continue;
-            }
-            long dialogId = MessageObject.getDialogId(message);
-            for (int b = 0; b < size; b++) {
-                if (updates.get(b) instanceof TL_update.TL_updateMessageReactions) {
-                    TL_update.TL_updateMessageReactions update = (TL_update.TL_updateMessageReactions) updates.get(b);
-                    if (message.id == update.msg_id && dialogId == MessageObject.getPeerId(update.peer)) {
-                        MessageObject.updateReactions(message, update.reactions);
-                    }
-                }
-            }
-        }
-    }
-
     public static long getUpdateChannelId(TLRPC.Update update) {
         if (update instanceof TL_update.TL_updateNewChannelMessage) {
             return ((TL_update.TL_updateNewChannelMessage) update).message.peer_id.channel_id;
@@ -16936,7 +16882,6 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             if (!needGetDiff) {
                 getMessagesStorage().putUsersAndChats(updates.users, updates.chats, true, true);
-                mergeMessageReactionUpdates(updates.updates);
                 Collections.sort(updates.updates, updatesComparator);
                 for (int a = 0; a < updates.updates.size(); a++) {
                     TLRPC.Update update = updates.updates.get(a);
@@ -17232,7 +17177,6 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             return true;
         }
-        mergeMessageReactionUpdates(updates);
         long currentTime = System.currentTimeMillis();
         boolean printChanged = false;
 
@@ -19904,7 +19848,6 @@ public class MessagesController extends BaseController implements NotificationCe
                                     updateDialogs = true;
                                     break;
                                 } else if (oldObject.getDialogId() == newMessage.getDialogId() && oldObject.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage && oldObject.replyMessageObject != null && oldObject.replyMessageObject.getId() == newMessage.getId()) {
-                                    if (oldObject.replyMessageObject.isSpoilersRevealed) newMessage.isSpoilersRevealed = true;
                                     oldObject.replyMessageObject = newMessage;
                                     oldObject.generatePinMessageText(null, null);
                                     updateDialogs = true;
@@ -22188,11 +22131,7 @@ public class MessagesController extends BaseController implements NotificationCe
             loadMessagesInternal(dialogId, 0, true, count, finalMessageId, 0, true, 0, classGuid, 2, 0, 0, 0, -1, 0, 0, 0, false, 0, true, false, false, null, 0L);
         }
 
-        return () -> {
-            getNotificationCenter().removeObserver(delegate, NotificationCenter.messagesDidLoadWithoutProcess);
-            getNotificationCenter().removeObserver(delegate, NotificationCenter.loadingMessagesFailed);
-            getConnectionsManager().cancelRequestsForGuid(classGuid);
-        };
+        return () -> getConnectionsManager().cancelRequestsForGuid(classGuid);
     }
 
     public int getChatPendingRequestsOnClosed(long chatId) {

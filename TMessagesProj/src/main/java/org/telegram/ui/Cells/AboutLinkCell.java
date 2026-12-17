@@ -91,7 +91,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     private Drawable showMoreBackgroundDrawable;
 
     private LinkSpanDrawable pressedLink;
-    private float pressedLinkXOffset, pressedLinkYOffset;
+    private float pressedLinkYOffset;
     private Layout pressedLinkLayout;
     private LinkSpanDrawable.LinkCollector links;
     private Point urlPathOffset = new Point();
@@ -235,10 +235,6 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             return false;
         }
 
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
-            rippleBackground.setHotspot(x, y);
-        }
-
         boolean result = false;
         if (textLayout != null || nextLinesLayouts != null) {
             if (event.getAction() == MotionEvent.ACTION_DOWN || pressedLink != null && event.getAction() == MotionEvent.ACTION_UP) {
@@ -247,12 +243,13 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                     LinkSpanDrawable link = hitLink(x, y);
                     if (link != null) {
                         result = true;
+                        pressedLinkLayout = textLayout;
                         links.addLink(pressedLink = link);
                         AndroidUtilities.runOnUIThread(longPressedRunnable, ViewConfiguration.getLongPressTimeout());
                     }
                 } else if (pressedLink != null) {
                     try {
-                        onLinkClick((ClickableSpan) pressedLink.getSpan(), pressedLinkLayout, pressedLinkXOffset, pressedLinkYOffset);
+                        onLinkClick((ClickableSpan) pressedLink.getSpan(), textLayout, pressedLinkYOffset);
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
@@ -470,7 +467,6 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 }
 
                 final Layout layout = pressedLinkLayout;
-                final float xOffset = pressedLinkXOffset;
                 final float yOffset = pressedLinkYOffset;
 
                 if (getContext() != null) {
@@ -481,7 +477,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                             new int[]{R.drawable.msg_openin, R.drawable.msg_copy},
                             (which, __, ___) -> {
                                 if (which == 0) {
-                                    onLinkClick(pressedLinkFinal, layout, xOffset, yOffset);
+                                    onLinkClick(pressedLinkFinal, layout, yOffset);
                                 } else if (which == 1) {
                                     AndroidUtilities.addToClipboard(url);
                                     if (AndroidUtilities.shouldShowClipboardToast()) {
@@ -547,14 +543,12 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 Spannable buffer = (Spannable) textLayout.getText();
                 ClickableSpan[] link = buffer.getSpans(off, off, ClickableSpan.class);
                 if (link.length != 0 && !AndroidUtilities.isAccessibilityScreenReaderEnabled()) {
-                    LinkSpanDrawable linkDrawable = new LinkSpanDrawable(link[0], resourcesProvider, ex - this.textX, ey);
+                    LinkSpanDrawable linkDrawable = new LinkSpanDrawable(link[0], resourcesProvider, ex, ey);
                     linkDrawable.setColor(processColor(Theme.getColor(Theme.key_chat_linkSelectBackground, resourcesProvider)));
                     int start = buffer.getSpanStart(link[0]);
                     int end = buffer.getSpanEnd(link[0]);
                     LinkPath path = linkDrawable.obtainNewPath();
-                    // I518: the collapsed description's extra lines sit at their own x; links are drawn after translating by this.textX
-                    pressedLinkLayout = textLayout;
-                    path.setCurrentLayout(textLayout, start, pressedLinkXOffset = textX - this.textX, pressedLinkYOffset = textY);
+                    path.setCurrentLayout(textLayout, start, pressedLinkYOffset = textY);
                     textLayout.getSelectionPath(start, end, path);
                     return linkDrawable;
                 }
@@ -565,7 +559,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
         return null;
     }
 
-    private void onLinkClick(ClickableSpan pressedLink, Layout layout, float xOffset, float yOffset) {
+    private void onLinkClick(ClickableSpan pressedLink, Layout layout, float yOffset) {
         if (currentProgress != null) {
             currentProgress.cancel();
             currentProgress = null;
@@ -578,7 +572,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
                 if (currentLoading != null) {
                     links.removeLoading(currentLoading, true);
                 }
-                currentLoading = thisLoading = LinkSpanDrawable.LinkCollector.makeLoading(layout, pressedLink, xOffset, yOffset);
+                currentLoading = thisLoading = LinkSpanDrawable.LinkCollector.makeLoading(layout, pressedLink, yOffset);
                 final int color = processColor(Theme.getColor(Theme.key_chat_linkSelectBackground, resourcesProvider));
                 thisLoading.setColors(
                     Theme.multAlpha(color, .8f),
@@ -897,7 +891,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             sb.setSpan(new ClickableSpan() {
                 @Override
                 public void onClick(View widget) {
-                    onLinkClick(original, textLayout, 0, 0);
+                    onLinkClick(original, textLayout, 0);
                 }
             }, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }

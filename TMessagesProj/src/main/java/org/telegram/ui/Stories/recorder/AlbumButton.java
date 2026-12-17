@@ -38,9 +38,6 @@ public class AlbumButton extends View implements Theme.Colorable {
     private StaticLayout countLayout;
     private float countLayoutWidth, countLayoutLeft;
 
-    private final MediaController.PhotoEntry cover;
-    private boolean imageLoaded;
-
     private final Theme.ResourcesProvider resourcesProvider;
 
     @Override
@@ -75,7 +72,23 @@ public class AlbumButton extends View implements Theme.Colorable {
         subtitle = "" + count;
 
         imageReceiver.setRoundRadius(dp(4));
-        this.cover = cover;
+        final Drawable noPhotosIcon = context.getResources().getDrawable(R.drawable.msg_media_gallery).mutate();
+        noPhotosIcon.setColorFilter(new PorterDuffColorFilter(0x4dFFFFFF, PorterDuff.Mode.MULTIPLY));
+        final CombinedDrawable noGalleryDrawable = new CombinedDrawable(Theme.createRoundRectDrawable(dp(6), 0xFF2E2E2F), noPhotosIcon);
+        noGalleryDrawable.setFullsize(false);
+        noGalleryDrawable.setIconSize(dp(18), dp(18));
+        final String filter = imageSize + "_" + imageSize;
+        if (cover != null && cover.thumbPath != null) {
+            imageReceiver.setImage(ImageLocation.getForPath(cover.thumbPath), filter, null, null, noGalleryDrawable, null, 0);
+        } else if (cover != null && cover.path != null) {
+            if (cover.isVideo) {
+                imageReceiver.setImage(ImageLocation.getForPath("vthumb://" + cover.imageId + ":" + cover.path), filter, null, null, noGalleryDrawable, null, 0);
+            } else {
+                imageReceiver.setImage(ImageLocation.getForPath("thumb://" + cover.imageId + ":" + cover.path), filter, null, null, noGalleryDrawable, null, 0);
+            }
+        } else {
+            imageReceiver.setImageBitmap(noGalleryDrawable);
+        }
 
         setContentDescription(title + (count > 0 ? " " + LocaleController.formatPluralStringComma("Media", count) : ""));
     }
@@ -84,27 +97,6 @@ public class AlbumButton extends View implements Theme.Colorable {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         imageReceiver.onAttachedToWindow();
-        // the thumbnail loads when the album list is actually shown, not for every album each time the attach sheet builds it
-        if (!imageLoaded) {
-            imageLoaded = true;
-            final Drawable noPhotosIcon = getContext().getResources().getDrawable(R.drawable.msg_media_gallery).mutate();
-            noPhotosIcon.setColorFilter(new PorterDuffColorFilter(0x4dFFFFFF, PorterDuff.Mode.MULTIPLY));
-            final CombinedDrawable noGalleryDrawable = new CombinedDrawable(Theme.createRoundRectDrawable(dp(6), 0xFF2E2E2F), noPhotosIcon);
-            noGalleryDrawable.setFullsize(false);
-            noGalleryDrawable.setIconSize(dp(18), dp(18));
-            final String filter = imageSize + "_" + imageSize;
-            if (cover != null && cover.thumbPath != null) {
-                imageReceiver.setImage(ImageLocation.getForPath(cover.thumbPath), filter, null, null, noGalleryDrawable, null, 0);
-            } else if (cover != null && cover.path != null) {
-                if (cover.isVideo) {
-                    imageReceiver.setImage(ImageLocation.getForPath("vthumb://" + cover.imageId + ":" + cover.path), filter, null, null, noGalleryDrawable, null, 0);
-                } else {
-                    imageReceiver.setImage(ImageLocation.getForPath("thumb://" + cover.imageId + ":" + cover.path), filter, null, null, noGalleryDrawable, null, 0);
-                }
-            } else {
-                imageReceiver.setImageBitmap(noGalleryDrawable);
-            }
-        }
     }
 
     @Override
