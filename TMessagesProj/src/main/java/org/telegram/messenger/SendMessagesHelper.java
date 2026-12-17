@@ -2498,7 +2498,18 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         newMsg.fwd_from = new TLRPC.TL_messageFwdHeader();
                         newMsg.fwd_from.channel_post = msgObj.getId();
                         newMsg.fwd_from.flags |= 4;
-                        if (msgObj.isFromUser()) {
+                        // if the author hides their account in forwards, show the hidden name right away like the server will
+                        String privateForwardName = null;
+                        if (msgObj.isFromUser() && msgObj.messageOwner.from_id.user_id != 0 && msgObj.messageOwner.from_id.user_id != myId) {
+                            TLRPC.UserFull fromUserFull = getMessagesController().getUserFull(msgObj.messageOwner.from_id.user_id);
+                            if (fromUserFull != null && !TextUtils.isEmpty(fromUserFull.private_forward_name)) {
+                                privateForwardName = fromUserFull.private_forward_name;
+                            }
+                        }
+                        if (privateForwardName != null) {
+                            newMsg.fwd_from.from_name = privateForwardName;
+                            newMsg.fwd_from.flags |= 32;
+                        } else if (msgObj.isFromUser()) {
                             newMsg.fwd_from.from_id = msgObj.messageOwner.from_id;
                             newMsg.fwd_from.flags |= 1;
                         } else {
