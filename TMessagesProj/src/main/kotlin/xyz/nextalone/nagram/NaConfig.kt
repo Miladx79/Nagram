@@ -1723,6 +1723,21 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+
+    // entinyGram recent chats picker: what the Recent chats menu entry opens (0 popup, 1 side panel, 2 full page, 3 strip under folders)
+    // and how many chats the history keeps; the defaults keep the old behaviour (full page, 1000 chats)
+    val recentChatsStyle =
+        addConfig(
+            "RecentChatsStyle",
+            ConfigItem.configTypeInt,
+            2
+        )
+    val recentChatsLimit =
+        addConfig(
+            "RecentChatsLimit",
+            ConfigItem.configTypeInt,
+            1000
+        )
     val customDialogsMenuNewGroup =
         addConfig(
             "NewGroup",

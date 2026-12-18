@@ -12,6 +12,7 @@ import xyz.nextalone.nagram.NaConfig;
 import com.radolyn.ayugram.proprietary.AyuMessageUtils;
 import com.radolyn.ayugram.messages.AyuSavePreferences;
 import com.radolyn.ayugram.messages.AyuMessagesController;
+import com.radolyn.ayugram.messages.AyuStaleChannelPosts;
 import com.radolyn.ayugram.AyuConstants;
 import static org.telegram.messenger.MessagesController.LOAD_AROUND_DATE;
 import static org.telegram.messenger.MessagesController.LOAD_AROUND_MESSAGE;
@@ -12512,6 +12513,8 @@ public class MessagesStorage extends BaseController {
 
                 database.executeFast("DELETE FROM chat_pinned_count WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM chat_pinned_v2 WHERE uid = " + did).stepThis().dispose();
+                // entinyGram (anti-delete): posts cached above the channel's new top were deleted while we were away; keep them before the resync wipes them
+                ayu_keepStaleChannelPosts(channelId, did, difference);
                 database.executeFast("DELETE FROM messages_v2 WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM bot_keyboard WHERE uid = " + did).stepThis().dispose();
                 database.executeFast("DELETE FROM bot_keyboard_topics WHERE uid = " + did).stepThis().dispose();
@@ -12565,6 +12568,79 @@ public class MessagesStorage extends BaseController {
                 onDone.run();
             }
         });
+    }
+
+    /**
+     * entinyGram (keep deleted channel posts during history resync): when a channel's difference is too long its local
+     * history is wiped and reloaded. Cached posts above the channel's current top message no longer exist on the server,
+     * so they were deleted while no delete update could reach us. Save them to the deleted-messages archive first, under
+     * the usual save rules (exclusions, bots). Only while "Save deleted messages" is on; never the user's own posts, and
+     * nothing in chats where the user may delete other people's posts himself (see AyuStaleChannelPosts).
+     * Posts already in the archive are skipped by onMessageDeleted. Reads only; runs on the storage queue inside
+     * overwriteChannel, before its DELETE of messages_v2, and changes nothing that overwriteChannel does afterwards.
+     */
+    private void ayu_keepStaleChannelPosts(long channelId, long did, TLRPC.TL_updates_channelDifferenceTooLong difference) {
+        if (!NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || difference == null || difference.dialog == null) {
+            return;
+        }
+        final int topMessage = difference.dialog.top_message;
+        if (topMessage <= 0) {
+            return;
+        }
+        SQLiteCursor cursor = null;
+        try {
+            TLRPC.Chat chat = null;
+            if (difference.chats != null) {
+                for (TLRPC.Chat c : difference.chats) {
+                    if (c != null && c.id == channelId) {
+                        chat = c;
+                        break;
+                    }
+                }
+            }
+            if (chat == null) {
+                chat = getMessagesController().getChat(channelId);
+            }
+            if (!AyuStaleChannelPosts.canInferDeletions(chat != null, chat != null && chat.creator,
+                    chat != null && chat.admin_rights != null && chat.admin_rights.delete_messages)) {
+                return;
+            }
+            final long selfId = getUserConfig().clientUserId;
+            ArrayList<TLRPC.Message> stale = new ArrayList<>();
+            cursor = database.queryFinalized(String.format(Locale.US, "SELECT data FROM messages_v2 WHERE uid = %d AND mid > %d ORDER BY mid DESC LIMIT 3000", did, topMessage));
+            while (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(0);
+                if (data != null) {
+                    TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    if (message != null) {
+                        message.readAttachPath(data, selfId);
+                        final boolean own = message.out || (message.from_id != null && message.from_id.user_id == selfId);
+                        if (AyuStaleChannelPosts.isStale(message.id, topMessage, own)) {
+                            stale.add(message);
+                        }
+                    }
+                    data.reuse();
+                }
+            }
+            cursor.dispose();
+            cursor = null;
+            if (stale.isEmpty()) {
+                return;
+            }
+            final boolean forum = getMessagesController().isForum(did);
+            final int now = getConnectionsManager().getCurrentTime();
+            AyuMessagesController ayuMessagesController = AyuMessagesController.getInstance();
+            for (TLRPC.Message msg : stale) {
+                long topicId = MessageObject.getTopicId(currentAccount, msg, forum);
+                ayuMessagesController.onMessageDeleted(new AyuSavePreferences(msg, currentAccount, did, topicId, msg.id, now));
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        } finally {
+            if (cursor != null) {
+                cursor.dispose();
+            }
+        }
     }
 
     public void putChannelViews(LongSparseArray<SparseIntArray> channelViews, LongSparseArray<SparseIntArray> channelForwards, LongSparseArray<SparseArray<TLRPC.MessageReplies>> channelReplies, boolean addReply) {

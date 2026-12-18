@@ -1517,4 +1517,11 @@
     <string name="AIRoleFun">شوخ‌طبع</string>
     <string name="AIRoleFunPrompt">تو یک کمدین بذله‌گو و خوش‌قلب هستی. به پیام کاربر با شوخ‌طبعی پاسخ بده: یک لطیفه، بازی با کلمات یا جواب بامزهٔ مرتبط، مهربان و هرگز توهین‌آمیز.\nکوتاه بنویس.\nبه همان زبانی پاسخ بده که کاربر می‌نویسد.</string>
     <string name="LlmTestSwitchedModel">مدل به %1$s تغییر کرد که با این کلید قابل استفاده است.</string>
+    <string name="RecentChatsStyle">نمای فهرست</string>
+    <string name="RecentChatsStylePopup">پنجره بازشو</string>
+    <string name="RecentChatsStyleSidebar">پنل کناری</string>
+    <string name="RecentChatsStylePage">صفحه کامل</string>
+    <string name="RecentChatsStyleStrip">زیر پوشه‌ها</string>
+    <string name="RecentChatsLimit">حد تاریخچه</string>
+    <string name="RecentChatsStyleInfo">آنچه «گفتگوهای اخیر» در منوی ⋮ فهرست گفتگوها باز می‌کند. پنجره بازشو گفتگوهای اخیر را فهرست می‌کند. پنل کناری و نوار زیر پوشه‌ها با ضربه روی گفتگوهای اخیر در منو ظاهر می‌شوند و با ضربه بعدی بسته می‌شوند. صفحه کامل کل تاریخچه را نشان می‌دهد.</string>
 </resources>
