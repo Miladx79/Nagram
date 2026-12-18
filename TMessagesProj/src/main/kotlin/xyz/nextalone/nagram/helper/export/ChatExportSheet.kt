@@ -636,7 +636,7 @@ internal class ChatExportSheet(
             anchor.getLocationOnScreen(loc)
             val anchorBottom = loc[1] + anchor.height
             // a header taller than 40% of the screen is not a plain bar: keep the standard limit
-            if (anchorBottom - containerTop < container.height * 0.4f) bottom = maxOf(bottom, anchorBottom)
+            if (anchorBottom - containerTop < AndroidUtilities.displaySize.y * 0.4f) bottom = maxOf(bottom, anchorBottom)
         }
         return (bottom - containerTop).coerceAtLeast(0)
     }
