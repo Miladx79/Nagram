@@ -152,7 +152,11 @@ public class FilterTabsPreviewCell extends FrameLayout implements NotificationCe
         filterTabsView.removeTabs();
         idsWithCounters.clear();
 
-        ArrayList<MessagesController.DialogFilter> dialogFilters = MessagesController.getInstance(currentAccount).getDialogFilters();
+        // entinyGram folder groups: the preview shows a group as the one tab it is in the chat list
+        java.util.List<MessagesController.DialogFilter> dialogFilters = MessagesController.getInstance(currentAccount).getDialogFilters();
+        if (dialogFilters != null) {
+            dialogFilters = tw.nekomimi.nekogram.folder.FolderGroupTabs.forDisplay(currentAccount, dialogFilters, false);
+        }
         int count = 0;
         int firstTabId = -1;
 

@@ -1477,7 +1477,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     /** a secret chat is matched by its user in filters */
-    private long getUnreadListDialogId(TLRPC.Dialog d) {
+    public long getUnreadListDialogId(TLRPC.Dialog d) {
         if (DialogObject.isEncryptedDialog(d.id)) {
             final TLRPC.EncryptedChat encryptedChat = getEncryptedChat(DialogObject.getEncryptedChatId(d.id));
             if (encryptedChat != null) {
@@ -2210,6 +2210,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     putUsers(users, true);
                     putChats(chats, true);
                     dialogFiltersLoaded = true;
+                    if (remote == 1) tw.nekomimi.nekogram.folder.FolderGroups.prune(currentAccount, dialogFilters);
                     getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
                     if (remote == 0) {
                         loadRemoteFilters(false);
@@ -2478,7 +2479,8 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public void onFilterUpdate(DialogFilter filter) {
         for (int a = 0; a < 2; a++) {
-            if (selectedDialogFilter[a] == filter) {
+            if (selectedDialogFilter[a] == filter || selectedDialogFilter[a] instanceof tw.nekomimi.nekogram.folder.FolderGroupFilter &&
+                    ((tw.nekomimi.nekogram.folder.FolderGroupFilter) selectedDialogFilter[a]).getChildren().contains(filter)) {
                 sortDialogs(null);
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload, true);
                 break;
@@ -2646,6 +2648,7 @@ public class MessagesController extends BaseController implements NotificationCe
     public void removeFilter(DialogFilter filter) {
         dialogFilters.remove(filter);
         dialogFiltersById.remove(filter.id);
+        tw.nekomimi.nekogram.folder.FolderGroups.prune(currentAccount, dialogFilters);
         if (unreadOnlyFilterIds.remove(filter.id)) {
             saveUnreadOnlyFilters();
         }
@@ -21191,6 +21194,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void maybeSaveFilterCache(DialogFilter filter, ArrayList<TLRPC.Dialog> dialogs) {
+        if (filter instanceof tw.nekomimi.nekogram.folder.FolderGroupFilter) return; // local folder groups have no server cache
         if (!filterCachePreloaded || filter == null || filter.isDefault() || dialogs == null || dialogs.isEmpty()) {
             return;
         }
@@ -21384,6 +21388,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 sortingDialogFilter = selectedDialogFilter[b];
                 if (sortingDialogFilter == null) {
                     continue;
+                }
+                if (sortingDialogFilter instanceof tw.nekomimi.nekogram.folder.FolderGroupFilter) {
+                    ((tw.nekomimi.nekogram.folder.FolderGroupFilter) sortingDialogFilter).prepare(currentAccount);
                 }
                 ArrayList<TLRPC.Dialog> dialogs = sortingDialogFilter.dialogs;
                 ArrayList<TLRPC.Dialog> dialogsForward = sortingDialogFilter.dialogsForward;
@@ -22680,6 +22687,7 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             frozenDialogFilters = null;
             hiddenUndoChats.clear();
+            tw.nekomimi.nekogram.folder.FolderGroups.prune(currentAccount, dialogFilters);
             getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
             if (hidChats) {
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);

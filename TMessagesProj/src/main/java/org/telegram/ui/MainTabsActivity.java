@@ -756,8 +756,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private boolean openFoldersSelector(View anchor) {
         if (getContext() == null || getParentActivity() == null) return false;
-        ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+        List<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
         if (filters == null || filters.size() <= 1) filters = new ArrayList<>(); // no folders: only the Home Layout entry
+        else filters = tw.nekomimi.nekogram.folder.FolderGroupTabs.forDisplay(currentAccount, filters); // entinyGram folder groups: a group is one entry
 
         final ItemOptions o = ItemOptions.makeOptions(this, anchor);
         for (int i = 0; i < filters.size(); i++) {

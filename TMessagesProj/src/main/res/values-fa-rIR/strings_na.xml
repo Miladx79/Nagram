@@ -1519,4 +1519,13 @@
     <string name="LlmTestSwitchedModel">مدل به %1$s تغییر کرد که با این کلید قابل استفاده است.</string>
     <string name="CleanMediaMetadata">حذف فراداده پیش از ارسال</string>
     <string name="CleanMediaMetadataDesc">مکان، اطلاعات دوربین و تاریخ از عکس‌ها و ویدیوهای JPEG، PNG، WebP، HEIC، MP4 و MOV (حتی هنگام ارسال به‌صورت فایل) حذف می‌شوند. یک نسخهٔ پاک‌شده ارسال می‌شود و فایل اصلی تغییر نمی‌کند؛ اگر پاک‌سازی ممکن نباشد، همان فایل اصلی ارسال می‌شود.</string>
+    <string name="FolderGroups">گروه‌های پوشه</string>
+    <string name="FolderGroupsInfo">پوشه‌ها را در یک زبانه روی این دستگاه گروه‌بندی کنید. بین پوشه‌ها جابه‌جا شوید یا همهٔ گفتگوهایشان را یکجا ببینید.</string>
+    <string name="FolderGroupsManage">مدیریت گروه‌های پوشه</string>
+    <string name="FolderGroupCreate">گروه جدید پوشه‌ها</string>
+    <string name="FolderGroupNeedFolders">دست‌کم دو پوشه لازم است که عضو هیچ گروهی نباشند.</string>
+    <string name="FolderGroupChoose">دست‌کم دو پوشه انتخاب کنید. برای تغییر ترتیب زبانه‌ها، پوشه‌ها را بکشید.</string>
+    <string name="FolderGroupDelete">حذف گروه پوشه‌ها</string>
+    <string name="FolderGroupDeleteInfo">این گروه حذف شود؟ پوشه‌ها و گفتگوهای آن باقی می‌مانند.</string>
+    <string name="FolderGroupChanged">فهرست پوشه‌ها تغییر کرده است. برای به‌روزرسانی انتخابتان، گروه را دوباره باز کنید.</string>
 </resources>
