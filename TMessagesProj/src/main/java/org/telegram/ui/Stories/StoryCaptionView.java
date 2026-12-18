@@ -1383,6 +1383,7 @@ public class StoryCaptionView extends NestedScrollView implements ItemOptions.Sc
             if (text == null) {
                 text = "";
             }
+            text = xyz.nextalone.nagram.helper.ZalgoFilter.display(text);
             if (MediaDataController.stringsEqual(state[0].text, text) && state[0].topPanel == panel && state[0].bottomPanel == panel2) {
                 state[0].translating = translating;
                 invalidate();

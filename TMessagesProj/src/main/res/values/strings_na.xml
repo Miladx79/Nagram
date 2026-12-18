@@ -112,7 +112,7 @@
     <string name="ToTheMessage">To the message</string>
     <string name="HideOriginAfterTranslation">Hide origin after translation</string>
     <string name="ZalgoFilter">Filter \"Zalgo\" symbols</string>
-    <string name="ZalgoFilterNotice">All \"Z̷͍͌ā̸̜l̸̞̂g̷̝͘o̶̩̓\" symbols in nicknames or messages will be removed.</string>
+    <string name="ZalgoFilterNotice">Stacked \"Z̷͍͌ā̸̜l̸̞̂g̷̝͘o̶̩̓\" symbols are trimmed in messages, captions, names, chat previews, stories and notifications. Normal accents and Persian/Arabic vowel marks are kept.</string>
     <string name="CustomChannelLabel">Custom default channel label</string>
     <string name="AlwaysShowDownloadIcon">Always Show Download Icon</string>
     <string name="QuickToggleAnonymous">Quick toggle anonymous</string>
@@ -1159,6 +1159,14 @@
     <string name="ProxyConnectImmediately">Connect right away</string>
     <string name="ProxyCopyAllLinks">Copy all links</string>
     <string name="ProxyShareAllLinks">Share all links</string>
+    <string name="ProxyListTools">Proxy list tools</string>
+    <string name="ProxyListToolsDesc">Sort the proxy list by lowest ping or date added, and import or export it as a TXT file. Exported TXT files include proxy secrets and passwords</string>
+    <string name="ProxySortPing">Lowest ping</string>
+    <string name="ProxySortAdded">Date added</string>
+    <string name="ProxyImportFromFile">Import from file</string>
+    <string name="ProxyExportToFile">Export list to file</string>
+    <string name="ProxyListExported">Proxy list exported</string>
+    <string name="ProxyListImported">Proxies imported: %1$d</string>
     <!-- entinyGram E066 open-by-user-id -->
     <string name="InuOpenAsUserId">Open as User ID</string>
     <string name="OpenByUserId">Open by ID in messages</string>

@@ -121,7 +121,7 @@ public class AccountSelectCell extends FrameLayout {
         if (object instanceof TLRPC.User) {
             TLRPC.User user = (TLRPC.User) object;
             avatarDrawable.setInfo(user);
-            infoTextView.setText(ContactsController.formatName(user.first_name, user.last_name));
+            infoTextView.setText(xyz.nextalone.nagram.helper.ZalgoFilter.display(ContactsController.formatName(user.first_name, user.last_name)));
             imageView.setForUserOrChat(user, avatarDrawable);
         } else {
             TLRPC.Chat chat = (TLRPC.Chat) object;
@@ -135,7 +135,7 @@ public class AccountSelectCell extends FrameLayout {
         accountNumber = account;
         TLRPC.User user = UserConfig.getInstance(accountNumber).getCurrentUser();
         avatarDrawable.setInfo(account, user);
-        textView.setText(ContactsController.formatName(user.first_name, user.last_name));
+        textView.setText(xyz.nextalone.nagram.helper.ZalgoFilter.display(ContactsController.formatName(user.first_name, user.last_name)));
         imageView.getImageReceiver().setCurrentAccount(account);
         imageView.setForUserOrChat(user, avatarDrawable);
         checkImageView.setVisibility(check && account == UserConfig.selectedAccount ? VISIBLE : INVISIBLE);

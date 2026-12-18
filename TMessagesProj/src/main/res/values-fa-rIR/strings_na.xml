@@ -112,7 +112,7 @@
     <string name="ToTheMessage">رفتن به پیام</string>
     <string name="HideOriginAfterTranslation">پنهان کردن متن اصلی پس از ترجمه</string>
     <string name="ZalgoFilter">فیلتر نمادهای «Zalgo»</string>
-    <string name="ZalgoFilterNotice">همهٔ نمادهای «Z̷͍͌ā̸̜l̸̞̂g̷̝͘o̶̩̓» در نام‌ها و پیام‌ها حذف می‌شوند.</string>
+    <string name="ZalgoFilterNotice">نمادهای انباشتهٔ «Z̷͍͌ā̸̜l̸̞̂g̷̝͘o̶̩̓» در پیام‌ها، کپشن‌ها، نام‌ها، پیش‌نمایش گفتگوها، استوری‌ها و اعلان‌ها کوتاه می‌شوند. اعراب و حرکات عادی فارسی و عربی حفظ می‌شوند.</string>
     <string name="CustomChannelLabel">برچسب پیش‌فرض سفارشی برای کانال</string>
     <string name="AlwaysShowDownloadIcon">نمایش همیشگی آیکون دانلود</string>
     <string name="QuickToggleAnonymous">تغییر سریع حالت ناشناس</string>
@@ -1153,6 +1153,14 @@
     <string name="ProxyConnectImmediately">همین حالا وصل شود</string>
     <string name="ProxyCopyAllLinks">کپی همه‌ی لینک‌ها</string>
     <string name="ProxyShareAllLinks">اشتراک همه‌ی لینک‌ها</string>
+    <string name="ProxyListTools">ابزارهای فهرست پروکسی</string>
+    <string name="ProxyListToolsDesc">مرتب‌سازی فهرست پروکسی بر اساس کمترین پینگ یا تاریخ افزودن، و وارد کردن یا ذخیرهٔ فهرست به‌صورت فایل TXT. فایل TXT ذخیره‌شده شامل رمز و سکرت پروکسی‌ها است</string>
+    <string name="ProxySortPing">کمترین پینگ</string>
+    <string name="ProxySortAdded">تاریخ افزودن</string>
+    <string name="ProxyImportFromFile">وارد کردن از فایل</string>
+    <string name="ProxyExportToFile">ذخیرهٔ فهرست در فایل</string>
+    <string name="ProxyListExported">فهرست پروکسی‌ها ذخیره شد</string>
+    <string name="ProxyListImported">پروکسی‌های وارد شده: %1$d</string>
     <!-- entinyGram E066 open-by-user-id -->
     <string name="InuOpenAsUserId">باز کردن با شناسه کاربر</string>
     <string name="OpenByUserId">باز کردن با شناسه در پیام‌ها</string>

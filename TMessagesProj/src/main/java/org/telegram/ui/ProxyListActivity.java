@@ -110,6 +110,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private int rotationTimeoutRow;
     private int rotationTimeoutInfoRow;
     private int deleteAllRow;
+    private int proxySortRow = -1;
 
     private ItemTouchHelper itemTouchHelper;
     private ActionBarMenuItem shareMenuItem;
@@ -457,6 +458,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private final static int na_menu_delete_unavailable = 1006;
     private final static int na_menu_copy_all = 1007;
     private final static int na_menu_share_all = 1008;
+    private final static int na_menu_import_file = 1009;
+    private final static int na_menu_export_file = 1010;
 
     @Override
     public View createView(Context context) {
@@ -481,6 +484,19 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         otherItem.setContentDescription(LocaleController.getString("AccDescrMoreOptions", R.string.AccDescrMoreOptions));
         otherItem.addSubItem(na_menu_add_input_telegram, LocaleController.getString("AddProxyTelegram", R.string.AddProxyTelegram)).setOnClickListener((v) -> presentFragment(new ProxySettingsActivity()));
         otherItem.addSubItem(na_menu_add_import_from_clipboard, LocaleController.getString("ImportProxyFromClipboard", R.string.ImportProxyFromClipboard)).setOnClickListener((v) -> ProxyUtil.importFromClipboard(getParentActivity()));
+        if (xyz.nextalone.nagram.helper.ProxyListToolsHelper.toolsEnabled()) {
+            otherItem.addSubItem(na_menu_import_file, getString(R.string.ProxyImportFromFile)).setOnClickListener((v) -> {
+                otherItem.closeSubMenu();
+                xyz.nextalone.nagram.helper.ProxyListToolsHelper.pickFile(this, false);
+            });
+            otherItem.addSubItem(na_menu_export_file, getString(R.string.ProxyExportToFile)).setOnClickListener((v) -> {
+                otherItem.closeSubMenu();
+                if (SharedConfig.proxyList.isEmpty()) {
+                    return;
+                }
+                xyz.nextalone.nagram.helper.ProxyListToolsHelper.pickFile(this, true);
+            });
+        }
         otherItem.addSubItem(na_menu_retest_ping, LocaleController.getString("RetestPing", R.string.RetestPing)).setOnClickListener((v) -> {
             checkProxyList(true);
             for (int a = proxyStartRow; a < proxyEndRow; a++) {
@@ -626,6 +642,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                     textCheckCell.setChecked(true);
                 }
                 ConnectionsManager.setProxySettings(useProxySettings, SharedConfig.currentProxy.settings);
+            } else if (position == proxySortRow) {
+                xyz.nextalone.nagram.helper.ProxyListToolsHelper.chooseSort(this, () -> updateRows(true));
             } else if (position == proxyAddRow) {
                 presentFragment(new ProxySettingsActivity());
             } else if (position == deleteAllRow) {
@@ -747,6 +765,12 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         return super.onBackPressed(invoked);
     }
 
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        xyz.nextalone.nagram.helper.ProxyListToolsHelper.onFileResult(this, requestCode, resultCode, data);
+    }
+
     private void updateRows(boolean notify) {
         rowCount = 0;
         useProxyRow = rowCount++;
@@ -770,6 +794,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             useProxyShadowRow = -1;
         }
         connectionsHeaderRow = rowCount++;
+        proxySortRow = xyz.nextalone.nagram.helper.ProxyListToolsHelper.toolsEnabled() ? rowCount++ : -1;
 
         if (notify) {
             proxyList.clear();
@@ -789,7 +814,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
             }
 
             boolean isChecking = checking;
-            Collections.sort(proxyList, (o1, o2) -> {
+            // na: proxy list tools "Date added" keeps the saved order; otherwise the stock order ("Lowest ping")
+            if (!xyz.nextalone.nagram.helper.ProxyListToolsHelper.sortByDate()) Collections.sort(proxyList, (o1, o2) -> {
                 long bias1 = SharedConfig.currentProxy == o1 ? -200000 : 0;
                 if (!o1.available) {
                     bias1 += 100000;
@@ -1000,7 +1026,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 case VIEW_TYPE_TEXT_SETTING: {
                     TextSettingsCell textCell = (TextSettingsCell) holder.itemView;
                     ThemeBind.textColor(textCell.getTextView(), Theme.key_windowBackgroundWhiteBlackText);
-                    if (position == proxyAddRow) {
+                    if (position == proxySortRow) {
+                        textCell.setTextAndValue(getString(R.string.SortBy), xyz.nextalone.nagram.helper.ProxyListToolsHelper.sortLabel(), false);
+                    } else if (position == proxyAddRow) {
                         textCell.setText(getString(R.string.AddProxy), deleteAllRow != -1);
                     } else if (position == deleteAllRow) {
                         ThemeBind.textColor(textCell.getTextView(), Theme.key_text_RedRegular);
@@ -1099,7 +1127,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int position = holder.getAdapterPosition();
-            return position == useProxyRow || position == rotationRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
+            return position == proxySortRow || position == useProxyRow || position == rotationRow || position == proxyAddRow || position == deleteAllRow || position >= proxyStartRow && position < proxyEndRow;
         }
 
         @Override
@@ -1159,6 +1187,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 return -10;
             } else if (position == rotationTimeoutInfoRow) {
                 return -11;
+            } else if (position == proxySortRow) {
+                return -15;
             } else if (position >= proxyStartRow && position < proxyEndRow) {
                 return proxyList.get(position - proxyStartRow).hashCode();
             } else {
@@ -1170,7 +1200,7 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         public int getItemViewType(int position) {
             if (position == useProxyShadowRow || position == proxyShadowRow) {
                 return VIEW_TYPE_SHADOW;
-            } else if (position == proxyAddRow || position == deleteAllRow) {
+            } else if (position == proxySortRow || position == proxyAddRow || position == deleteAllRow) {
                 return VIEW_TYPE_TEXT_SETTING;
             } else if (position == useProxyRow || position == rotationRow) {
                 return VIEW_TYPE_TEXT_CHECK;

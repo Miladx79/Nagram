@@ -155,6 +155,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell proxyLinkSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyLinkSheet(), LocaleController.getString(R.string.ProxyLinkSheetDesc)));
     private final AbstractConfigCell proxyConnectChoiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyConnectChoice(), LocaleController.getString(R.string.ProxyConnectChoiceDesc)));
     private final AbstractConfigCell proxyCopyShareAllRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyCopyShareAll(), LocaleController.getString(R.string.ProxyCopyShareAllDesc)));
+    private final AbstractConfigCell proxyListToolsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyListTools(), LocaleController.getString(R.string.ProxyListToolsDesc)));
     private final AbstractConfigCell proxyAggressiveRotationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyAggressiveRotation(), LocaleController.getString(R.string.ProxyAggressiveRotationDesc)));
     private final AbstractConfigCell proxyServerInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyServerInfo(), LocaleController.getString(R.string.ProxyServerInfoDesc)));
     private final AbstractConfigCell customDoHRow = cellGroup.appendCell(new ConfigCellTextInput(null, NekoConfig.customDoH, "https://1.0.0.1/dns-query", null));

@@ -3137,6 +3137,20 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // proxy list tools (entinyGram 131b25a8): sort by ping or date added, TXT import/export, at most 4 checks at a time
+    val proxyListTools =
+        addConfig(
+            "ProxyListTools",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // proxy list order when the tools are on: false = lowest ping (stock), true = date added
+    val proxySortByDate =
+        addConfig(
+            "ProxySortByDate",
+            ConfigItem.configTypeBool,
+            false
+        )
     // auto switch keeps cycling through proxies while stuck connecting
     val proxyAggressiveRotation =
         addConfig(

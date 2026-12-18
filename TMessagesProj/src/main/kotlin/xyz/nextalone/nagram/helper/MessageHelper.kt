@@ -202,33 +202,21 @@ object MessageHelper {
         }
     }
 
+    /** Names and other plain strings: excess combining marks removed (see [ZalgoFilter.plain]). Null becomes "". */
     @JvmStatic
     fun zalgoFilter(
         text: String?
     ): String {
-        return zalgoFilter(text as CharSequence?).toString()
+        if (text == null) return ""
+        return ZalgoFilter.plain(text) ?: ""
     }
 
+    /** Message text and span-carrying text: excess marks replaced in place, so entity/span offsets stay valid (see [ZalgoFilter.display]). */
     fun zalgoFilter(
         text: CharSequence?
     ): CharSequence {
-        return if (text == null) {
-            ""
-        } else if (NaConfig.zalgoFilter.Bool() && text.matches(
-                ".*\\p{Mn}{4}.*".toRegex()
-            )
-        ) {
-            text.replace(
-                "(?i)([aeiouy]̈)|[̀-ͯ҉]".toRegex(),
-                ""
-            )
-                .replace(
-                    "[\\p{Mn}]".toRegex(),
-                    ""
-                )
-        } else {
-            text
-        }
+        if (text == null) return ""
+        return ZalgoFilter.display(text) ?: ""
     }
 
     @JvmStatic

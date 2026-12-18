@@ -2532,7 +2532,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if (nameString instanceof String) {
                 nameString = ((String) nameString).replace('\n', ' ');
             }
-            CharSequence nameStringFinal = nameString;
+            CharSequence nameStringFinal = xyz.nextalone.nagram.helper.ZalgoFilter.display(nameString);
             if (HiddenChatsHelper.isStrikedName(currentAccount, getDialogId())) {
                 SpannableString strikeSpan = new SpannableString(nameStringFinal);
                 strikeSpan.setSpan(new android.text.style.StrikethroughSpan(), 0, strikeSpan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -2920,6 +2920,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         try {
+            messageString = xyz.nextalone.nagram.helper.ZalgoFilter.display(messageString);
+            messageNameString = xyz.nextalone.nagram.helper.ZalgoFilter.display(messageNameString);
             CharSequence messageStringFinal;
             // Removing links and bold spans to get rid of underlining and boldness
             if (messageString instanceof Spannable) {

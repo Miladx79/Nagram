@@ -4687,15 +4687,16 @@ public class NotificationsController extends BaseController implements Notificat
                         }
                     }
                 }
+                message = xyz.nextalone.nagram.helper.ZalgoFilter.plain(message);
                 mBuilder.setContentText(message);
                 if (!allowSummary) {
                     detailText = message;
                 }
                 mBuilder.setStyle(new NotificationCompat.BigTextStyle().bigText(message));
             } else {
-                mBuilder.setContentText(detailText);
+                mBuilder.setContentText(xyz.nextalone.nagram.helper.ZalgoFilter.display(detailText));
                 NotificationCompat.InboxStyle inboxStyle = new NotificationCompat.InboxStyle();
-                inboxStyle.setBigContentTitle(name);
+                inboxStyle.setBigContentTitle(xyz.nextalone.nagram.helper.ZalgoFilter.display(name));
                 int count = Math.min(10, pushMessages.size());
                 boolean[] text = new boolean[1];
                 for (int i = 0; i < count; i++) {
@@ -4722,9 +4723,9 @@ public class NotificationsController extends BaseController implements Notificat
                             }
                         }
                     }
-                    inboxStyle.addLine(message);
+                    inboxStyle.addLine(xyz.nextalone.nagram.helper.ZalgoFilter.display(message));
                 }
-                inboxStyle.setSummaryText(detailText);
+                inboxStyle.setSummaryText(xyz.nextalone.nagram.helper.ZalgoFilter.display(detailText));
                 mBuilder.setStyle(inboxStyle);
             }
 
@@ -4963,7 +4964,7 @@ public class NotificationsController extends BaseController implements Notificat
             intent.putExtra("currentAccount", currentAccount);
             PendingIntent contentIntent = PendingIntent.getActivity(ApplicationLoader.applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT);
 
-            mBuilder.setContentTitle(name)
+            mBuilder.setContentTitle(xyz.nextalone.nagram.helper.ZalgoFilter.display(name))
                     .setSmallIcon(getNotificationIconResId())
                     .setAutoCancel(true)
                     .setNumber(total_unread_count)
@@ -5054,7 +5055,7 @@ public class NotificationsController extends BaseController implements Notificat
                     if (lastMessage.length() > 100) {
                         lastMessage = lastMessage.substring(0, 100).replace('\n', ' ').trim() + "...";
                     }
-                    mBuilder.setTicker(lastMessage);
+                    mBuilder.setTicker(xyz.nextalone.nagram.helper.ZalgoFilter.display(lastMessage));
                 }
                 if (soundPath != null && !soundPath.equalsIgnoreCase("NoSound")) {
                     if (Build.VERSION.SDK_INT >= 26) {
@@ -5579,7 +5580,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             if (chat != null) {
-                Person.Builder personBuilder = new Person.Builder().setName(name);
+                Person.Builder personBuilder = new Person.Builder().setName(xyz.nextalone.nagram.helper.ZalgoFilter.display(name));
                 if (Build.VERSION.SDK_INT >= 28 && !waitingForPasscode) {
                     loadRoundAvatar(dialogId, avatarFile, personBuilder, -chat.id, chat.title, null);
                 }
@@ -5670,7 +5671,7 @@ public class NotificationsController extends BaseController implements Notificat
                 messagingStyle = new NotificationCompat.MessagingStyle("");
             }
             if (Build.VERSION.SDK_INT < 28 || DialogObject.isChatDialog(dialogId) && !isChannel || UserObject.isReplyUser(dialogId)) {
-                messagingStyle.setConversationTitle(conversationName);
+                messagingStyle.setConversationTitle(xyz.nextalone.nagram.helper.ZalgoFilter.display(conversationName));
             }
             messagingStyle.setGroupConversation(Build.VERSION.SDK_INT < 28 || !isChannel && DialogObject.isChatDialog(dialogId) || UserObject.isReplyUser(dialogId));
 
@@ -5709,7 +5710,7 @@ public class NotificationsController extends BaseController implements Notificat
                 }
                 messagingStyle.setGroupConversation(false);
                 final String title = name = names.size() == 1 && !hidden ? names.get(0) : LocaleController.formatPluralString("Stories", storiesCount);
-                messagingStyle.addMessage(text, date, new Person.Builder().setName(title).build());
+                messagingStyle.addMessage(xyz.nextalone.nagram.helper.ZalgoFilter.display(text), date, new Person.Builder().setName(xyz.nextalone.nagram.helper.ZalgoFilter.display(title)).build());
                 if (!hidden) {
                     avatarBitmap = loadMultipleAvatars(avatars);
                 } else {
@@ -5729,7 +5730,7 @@ public class NotificationsController extends BaseController implements Notificat
                     if (tw.nekomimi.nekogram.filters.AyuFilter.isBlockedOrFiltered(messageObject)) {
                         continue;
                     }
-                    String message = getShortStringForMessage(messageObject, senderName, preview);
+                    String message = xyz.nextalone.nagram.helper.ZalgoFilter.plain(getShortStringForMessage(messageObject, senderName, preview));
                     if (dialogId == UserObject.OAUTH) {
                         senderName[0] = LocaleController.getString(R.string.BotAuthNotificationTitle);
                     } else if (dialogId == UserObject.VERIFY && messageObject.getForwardedFromId() != null) {
@@ -5749,6 +5750,7 @@ public class NotificationsController extends BaseController implements Notificat
                     if (text.length() > 0) {
                         text.append("\n\n");
                     }
+                    senderName[0] = xyz.nextalone.nagram.helper.ZalgoFilter.plain(senderName[0]);
                     if (dialogId != selfUserId && messageObject.messageOwner.from_scheduled && DialogObject.isUserDialog(dialogId)) {
                         message = String.format("%1$s: %2$s", LocaleController.getString(R.string.NotificationMessageScheduledName), message);
                         text.append(message);
@@ -5793,7 +5795,7 @@ public class NotificationsController extends BaseController implements Notificat
                     }
 
                     if (person == null || !TextUtils.equals(person.getName(), personName)) {
-                        Person.Builder personBuilder = new Person.Builder().setName(personName);
+                        Person.Builder personBuilder = new Person.Builder().setName(xyz.nextalone.nagram.helper.ZalgoFilter.display(personName));
                         if (preview[0] && !waitingForPasscode && !DialogObject.isEncryptedDialog(dialogId) && Build.VERSION.SDK_INT >= 28) {
                             File avatar = null;
                             TLRPC.User senderUser = null;
@@ -5956,7 +5958,7 @@ public class NotificationsController extends BaseController implements Notificat
                                     }, 20_000);
 
                                     if (!TextUtils.isEmpty(messageObject.caption)) {
-                                        messagingStyle.addMessage(messageObject.caption, ((long) messageObject.messageOwner.date) * 1000, person);
+                                        messagingStyle.addMessage(xyz.nextalone.nagram.helper.ZalgoFilter.display(messageObject.caption), ((long) messageObject.messageOwner.date) * 1000, person);
                                     }
                                     setPhoto = true;
                                 }
@@ -6088,9 +6090,9 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             NotificationCompat.Builder builder = new NotificationCompat.Builder(ApplicationLoader.applicationContext)
-                    .setContentTitle(name)
+                    .setContentTitle(xyz.nextalone.nagram.helper.ZalgoFilter.display(name))
                     .setSmallIcon(getNotificationIconResId())
-                    .setContentText(text.toString())
+                    .setContentText(xyz.nextalone.nagram.helper.ZalgoFilter.display(text.toString()))
                     .setAutoCancel(true)
                     .setNumber(dialogKey.story ? storyPushMessages.size() : messageObjects.size())
                     .setColor(NekoXConfig.getNotificationColor())
@@ -6162,7 +6164,7 @@ public class NotificationsController extends BaseController implements Notificat
                 }
             }
             if (sortedDialogs.size() == 1 && !TextUtils.isEmpty(summary) && !dialogKey.story) {
-                builder.setSubText(summary);
+                builder.setSubText(xyz.nextalone.nagram.helper.ZalgoFilter.display(summary));
             }
             if (DialogObject.isEncryptedDialog(dialogId)) {
                 builder.setLocalOnly(true);

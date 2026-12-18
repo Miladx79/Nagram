@@ -384,7 +384,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
     }
 
     protected boolean createLayout(int width) {
-        CharSequence text = this.text;
+        CharSequence text = xyz.nextalone.nagram.helper.ZalgoFilter.display(this.text);
         replacingDrawableTextIndex = -1;
         rightDrawableHidden = false;
         if (text != null) {
