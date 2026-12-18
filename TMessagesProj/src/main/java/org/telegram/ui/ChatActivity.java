@@ -14180,14 +14180,13 @@ public class ChatActivity extends BaseFragment implements
         if (!NaConfig.INSTANCE.getForwardViaShareSheet().Bool() || selectedObject == null || getParentActivity() == null) {
             return false;
         }
-        if (chatMode == MODE_SCHEDULED || isPeerNoForwards() || selectedObject.isAyuDeleted()
-                || selectedObject.messageOwner == null || selectedObject.messageOwner.noforwards
+        if (chatMode == MODE_SCHEDULED || nkMenuForwardNeedsStock(selectedObject)
                 || selectedObject.isInvoice() || selectedObject.isPoll() || selectedObject.isTodo()) {
             return false;
         }
         if (selectedObjectGroup != null) {
             for (MessageObject m : selectedObjectGroup.messages) {
-                if (m == null || m.isAyuDeleted() || m.messageOwner == null || m.messageOwner.noforwards) {
+                if (nkMenuForwardNeedsStock(m)) {
                     return false;
                 }
             }
@@ -14198,6 +14197,25 @@ public class ChatActivity extends BaseFragment implements
         selectedObjectGroup = null;
         nkOpenShareAlert(target, noQuote ? Boolean.FALSE : null);
         return true;
+    }
+
+    /**
+     * r13: whether the message menu Forward keeps the stock "Forward to..." screen for this message. Protected chats /
+     * messages and messages kept after deletion use the share sheet too when the stock forward would send them as copies
+     * (Ayu Forward, Forward protected messages as copies; same conditions as the menu's Forward item): the sheet sends
+     * through SendMessagesHelper.sendMessage, which copies them (NoQuoteForwardHelper) like the stock screen did.
+     */
+    private boolean nkMenuForwardNeedsStock(MessageObject m) {
+        if (m == null || m.messageOwner == null) {
+            return true;
+        }
+        if (m.isAyuDeleted()) {
+            return !NoQuoteForwardHelper.canForwardAyuDeleted(m);
+        }
+        if (isPeerNoForwards() || m.messageOwner.noforwards) {
+            return getDialogId() == UserObject.VERIFY || !NoQuoteForwardHelper.isCopyProtectedEnabled();
+        }
+        return false;
     }
 
     /** Opens the share sheet (same as the side share button) for a message. nkShowSenders != null fixes the sender-name option. */
@@ -14303,9 +14321,13 @@ public class ChatActivity extends BaseFragment implements
         if (!ForwardShareSheetHelper.isEnabled() || getParentActivity() == null || fragmentView == null || chatMode == MODE_SCHEDULED || getDialogId() == UserObject.VERIFY) {
             return false;
         }
-        if (isPeerNoForwardsRaw() || isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage()) {
+        // r13: protected chats / messages and messages kept after deletion: same gate as openForward. If they can't be
+        // sent as copies, openForward shows the "not allowed" hint; if they can (Ayu Forward, Forward protected messages
+        // as copies), the share sheet opens like for any message and its send copies them (SendMessagesHelper.sendMessage).
+        if ((isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage()) && !canCopyForwardSelected()) {
             return false;
         }
+        final boolean asCopies = canCopyForwardSelected();
         // the same messages in the same order as the stock forward (didSelectDialogs)
         final ArrayList<MessageObject> fmessages = new ArrayList<>();
         for (int a = 1; a >= 0; a--) {
@@ -14321,7 +14343,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         }
-        if (!ForwardShareSheetHelper.canUse(currentAccount, fmessages)) {
+        if (!ForwardShareSheetHelper.canUse(currentAccount, fmessages, asCopies)) {
             return false;
         }
         if (selectionReactionsOverlay != null && selectionReactionsOverlay.isVisible()) {
