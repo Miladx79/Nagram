@@ -689,6 +689,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public boolean isOnlySelectMode() {
         return onlySelect;
     }
+
+    // recent chats side panel / strip (tw.nekomimi.nekogram.helpers.RecentChatsPanels)
+    public int nkGetFolderId() {
+        return folderId;
+    }
+
+    public View nkGetFilterTabsView() {
+        return filterTabsView;
+    }
     private boolean canSelectTopics;
     private String searchString;
     private String initialSearchString;
@@ -2144,6 +2153,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             t -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
             additionalPadding -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+
+            // entinyGram recent chats strip under the folders: 0 unless that look is chosen and open
+            final int nkRecentStrip = tw.nekomimi.nekogram.helpers.RecentChatsPanels.stripTopPush(DialogsActivity.this);
+            t += nkRecentStrip;
+            additionalPadding += nkRecentStrip;
 
             final int b = calculateListViewPaddingBottom();
             if (t != topPadding || b != getPaddingBottom()) {
@@ -5934,6 +5948,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         glassEngine.setGlassInvalidationListener(this::invalidateBlurCaptures);
 
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
+        tw.nekomimi.nekogram.helpers.RecentChatsPanels.attach(this);
         return fragmentView;
     }
 
@@ -14707,7 +14722,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }));
         nkMenuVisible.put(DialogsMenuLayout.RECENT, DialogsMenuLayout.isEnabled(DialogsMenuLayout.RECENT));
         nkMenuAdders.put(DialogsMenuLayout.RECENT, () -> io.add(R.drawable.msg_recent, LocaleController.getString(R.string.RecentChats), () -> {
-            presentFragment(new tw.nekomimi.nekogram.ChatHistoryActivity());
+            // the look chosen in Home layout > Recent chats (full page by default, as before)
+            tw.nekomimi.nekogram.helpers.RecentChatsPanels.open(this);
         }));
         // entinyGram message bookmarks: only while the feature is on (MenuOrderConfig isFeatureOn there)
         nkMenuVisible.put(DialogsMenuLayout.BOOKMARKS, NaConfig.INSTANCE.getBookmarksEnabled().Bool() && DialogsMenuLayout.isEnabled(DialogsMenuLayout.BOOKMARKS));

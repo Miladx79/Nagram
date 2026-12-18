@@ -97,6 +97,12 @@ public class HomeLayoutSettingsActivity extends BaseNekoXSettingsActivity implem
     private final AbstractConfigCell sidebarSettingsActivityRow = cellGroup.appendCell(new ConfigCellCustom(NaConfig.INSTANCE.getSidebarSettingsActivity(), CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     private final AbstractConfigCell dividerBottom = cellGroup.appendCell(new ConfigCellDivider());
 
+    // entinyGram: what the Recent chats menu entry opens, as previews, and the history limit in one tap
+    private final AbstractConfigCell headerRecentChats = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.RecentChats)));
+    private final AbstractConfigCell recentChatsStyleRow = cellGroup.appendCell(new ConfigCellCustom("RecentChatsStyle", ConfigCellCustom.CUSTOM_ITEM_RecentChatsStyle, false));
+    private final AbstractConfigCell recentChatsLimitRow = cellGroup.appendCell(new ConfigCellCustom("RecentChatsLimit", ConfigCellCustom.CUSTOM_ITEM_RecentChatsLimit, false));
+    private final AbstractConfigCell recentChatsInfoRow = cellGroup.appendCell(new ConfigCellCustom("RecentChatsStyleInfo", CellGroup.ITEM_TYPE_TEXT, false));
+
     private final AbstractConfigCell resetRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutReset", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell footerInfoRow = cellGroup.appendCell(new ConfigCellCustom("HomeLayoutFooter", CellGroup.ITEM_TYPE_TEXT, false));
 
@@ -222,7 +228,7 @@ public class HomeLayoutSettingsActivity extends BaseNekoXSettingsActivity implem
 
     @Override
     protected String getRowKey(AbstractConfigCell row) {
-        if (row == previewRow || row == footerInfoRow) {
+        if (row == previewRow || row == footerInfoRow || row == recentChatsInfoRow) {
             return null;
         }
         return super.getRowKey(row);
@@ -249,7 +255,9 @@ public class HomeLayoutSettingsActivity extends BaseNekoXSettingsActivity implem
         listView.setItemSelectorColorProvider(position ->
                 position == cellGroup.rows.indexOf(previewRow)
                         || position == cellGroup.rows.indexOf(bottomChipsRow)
-                        || position == cellGroup.rows.indexOf(bottomWidthSliderRow) ? Color.TRANSPARENT : null);
+                        || position == cellGroup.rows.indexOf(bottomWidthSliderRow)
+                        || position == cellGroup.rows.indexOf(recentChatsStyleRow)
+                        || position == cellGroup.rows.indexOf(recentChatsLimitRow) ? Color.TRANSPARENT : null);
 
         listView.setOnItemClickListener((view, position, x, y) -> {
             AbstractConfigCell cell = cellGroup.rows.get(position);
@@ -644,6 +652,9 @@ public class HomeLayoutSettingsActivity extends BaseNekoXSettingsActivity implem
             if (position == cellGroup.rows.indexOf(previewRow)
                     || position == cellGroup.rows.indexOf(bottomChipsRow)
                     || position == cellGroup.rows.indexOf(bottomWidthSliderRow)
+                    || position == cellGroup.rows.indexOf(recentChatsStyleRow)
+                    || position == cellGroup.rows.indexOf(recentChatsLimitRow)
+                    || position == cellGroup.rows.indexOf(recentChatsInfoRow)
                     || position == cellGroup.rows.indexOf(footerInfoRow)) {
                 return false;
             }
@@ -665,8 +676,11 @@ public class HomeLayoutSettingsActivity extends BaseNekoXSettingsActivity implem
                 ((HomeBottomBarChipsCell) view).setData(snapshot, newsAvailable, callsTabShown, divider);
             } else if (view instanceof BottomBarWidthSeekBarCell) {
                 ((BottomBarWidthSeekBarCell) view).bind(divider);
+            } else if (view instanceof RecentChatsPickerCell) {
+                ((RecentChatsPickerCell) view).bind(false);
             } else if (view instanceof TextInfoPrivacyCell) {
-                ((TextInfoPrivacyCell) view).setText(LocaleController.getString(R.string.HomeLayoutFooter));
+                ((TextInfoPrivacyCell) view).setText(LocaleController.getString(position == cellGroup.rows.indexOf(recentChatsInfoRow)
+                        ? R.string.RecentChatsStyleInfo : R.string.HomeLayoutFooter));
             } else if (view instanceof TextCheckCell) {
                 TextCheckCell checkCell = (TextCheckCell) view;
                 checkCell.setEnabled(true, null);
@@ -742,6 +756,12 @@ public class HomeLayoutSettingsActivity extends BaseNekoXSettingsActivity implem
                 }
                 case ConfigCellCustom.CUSTOM_ITEM_HomeBottomBarWidth:
                     view = new BottomBarWidthSeekBarCell(mContext);
+                    break;
+                case ConfigCellCustom.CUSTOM_ITEM_RecentChatsStyle:
+                    view = new RecentChatsPickerCell(mContext, true);
+                    break;
+                case ConfigCellCustom.CUSTOM_ITEM_RecentChatsLimit:
+                    view = new RecentChatsPickerCell(mContext, false);
                     break;
             }
             if (view != null) {
