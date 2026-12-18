@@ -299,6 +299,13 @@
     <string name="NavigationAnimationSpring">پویانمایی فنری ناوبری</string>
     <string name="UseSystemPhotoPicker">سازگاری با انتخاب‌کننده عکس سیستم</string>
     <string name="UseSystemPhotoPickerDesc">در اندروید ۱۳ و بالاتر، برای فایل‌های پیوست گالری از انتخاب‌کننده عکس سیستم استفاده می‌شود بدون اینکه نیاز به دسترسی کامل به عکس‌ها و ویدیوها باشد.</string>
+    <string name="UnlimitedRecentStickers">استیکرهای اخیر نامحدود</string>
+    <string name="UnlimitedRecentStickersDesc">استیکرهای اخیر بیشتر از سقف سرور روی همین دستگاه نگه داشته و همه نمایش داده می‌شوند (تا ۱۰۰۰ عدد). موارد اضافه فقط روی این دستگاه می‌مانند.</string>
+    <string name="UnlimitedSavedGifs">گیف‌های ذخیره‌شدهٔ نامحدود</string>
+    <string name="UnlimitedSavedGifsDesc">گیف‌های ذخیره‌شده بیشتر از سقف سرور روی همین دستگاه نگه داشته می‌شوند (تا ۱۰۰۰ عدد). موارد اضافه فقط روی این دستگاه می‌مانند.</string>
+    <string name="QrScanFromGallery">خواندن کد QR از گالری</string>
+    <string name="QrScanFromGalleryDesc">در همهٔ صفحه‌های اسکن QR (اتصال دستگاه رومیزی، پروکسی، مخاطب و…) دکمهٔ گالری نشان داده می‌شود تا کد QR از یک عکس ذخیره‌شده خوانده شود.</string>
+    <string name="QrNotFoundInImage">در این عکس کد QR معتبری پیدا نشد</string>
     <string name="TabStyle">سبک برگه</string>
     <string name="TabStylePure">ساده</string>
     <string name="TabStylePills">کپسولی</string>
