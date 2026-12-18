@@ -8,8 +8,6 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.Cells.BaseCell;
-import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.BulletinFactory;
 
@@ -53,15 +51,28 @@ public class TelegramUtil {
         if (message == null) {
             return Collections.emptyList();
         }
-        List<TLRPC.Document> out = new ArrayList<>(2);
-        TLRPC.Document doc = message.getDocument();
-        if (doc != null) {
-            out.add(doc);
-        }
+        List<TLRPC.Document> out = new ArrayList<>(4);
+        addDocument(out, message.getDocument());
+        // multi-quality videos: getDocument() is the chosen quality, the original lives in media.document
+        addDocument(out, MessageObject.getDocument(message.messageOwner));
         if (message.messageOwner != null && message.messageOwner.media != null && message.messageOwner.media.alt_documents != null) {
-            out.addAll(message.messageOwner.media.alt_documents);
+            for (TLRPC.Document alt : message.messageOwner.media.alt_documents) {
+                addDocument(out, alt);
+            }
         }
         return out;
+    }
+
+    private static void addDocument(List<TLRPC.Document> out, TLRPC.Document doc) {
+        if (doc == null) {
+            return;
+        }
+        for (TLRPC.Document d : out) {
+            if (d.id == doc.id && d.dc_id == doc.dc_id) {
+                return;
+            }
+        }
+        out.add(doc);
     }
 
     private static List<File> partialDownloadFiles(TLRPC.Document doc) {
@@ -113,6 +124,38 @@ public class TelegramUtil {
         }
     }
 
+    // true when path is root itself or inside it (not a sibling that only shares the prefix)
+    static boolean isInsideDir(String path, String root) {
+        if (path == null || root == null || root.isEmpty()) {
+            return false;
+        }
+        String r = root.endsWith(File.separator) ? root.substring(0, root.length() - 1) : root;
+        return path.equals(r) || path.startsWith(r + File.separator);
+    }
+
+    // Paths FileLoader resolved for the message: Telegram storage, or Nagram's own "Save to Gallery"
+    // folders (Android/media/<pkg>/Nagram/...). The sender's attachPath / document.localPath (the user's own
+    // picked files) only count when inside Telegram storage, as before.
+    private static void addIfLoaderManaged(List<File> out, File file, String telegramPath, List<String> galleryDirs, List<String> userPaths) {
+        if (file == null) {
+            return;
+        }
+        String path = file.getAbsolutePath();
+        if (path.startsWith(telegramPath)) {
+            out.add(file);
+            return;
+        }
+        if (userPaths.contains(path)) {
+            return;
+        }
+        for (String dir : galleryDirs) {
+            if (isInsideDir(path, dir)) {
+                out.add(file);
+                return;
+            }
+        }
+    }
+
     private static List<File> cachedFilesForMessage(int currentAccount, MessageObject message) {
         if (message == null || message.messageOwner == null) {
             return Collections.emptyList();
@@ -120,13 +163,30 @@ public class TelegramUtil {
         TLRPC.Message owner = message.messageOwner;
         FileLoader loader = FileLoader.getInstance(currentAccount);
         String telegramPath = EnvUtil.getTelegramPath().getAbsolutePath();
+        List<String> galleryDirs = new ArrayList<>(2);
+        for (int type : new int[]{FileLoader.MEDIA_DIR_IMAGE_PUBLIC, FileLoader.MEDIA_DIR_VIDEO_PUBLIC}) {
+            File dir = FileLoader.checkDirectory(type);
+            if (dir != null) {
+                galleryDirs.add(dir.getAbsolutePath());
+            }
+        }
+        List<TLRPC.Document> docs = messageDocuments(message);
+        List<String> userPaths = new ArrayList<>(2);
+        if (owner.attachPath != null && !owner.attachPath.isEmpty()) {
+            userPaths.add(new File(owner.attachPath).getAbsolutePath());
+        }
+        for (TLRPC.Document doc : docs) {
+            if (doc.localPath != null && !doc.localPath.isEmpty()) {
+                userPaths.add(new File(doc.localPath).getAbsolutePath());
+            }
+        }
         List<File> out = new ArrayList<>(8);
         if (owner.attachPath != null && !owner.attachPath.isEmpty()) {
             addIfManaged(out, new File(owner.attachPath), telegramPath);
         }
-        addIfManaged(out, loader.getPathToMessage(owner), telegramPath);
-        for (TLRPC.Document doc : messageDocuments(message)) {
-            addIfManaged(out, loader.getPathToAttach(doc, false), telegramPath);
+        addIfLoaderManaged(out, loader.getPathToMessage(owner), telegramPath, galleryDirs, userPaths);
+        for (TLRPC.Document doc : docs) {
+            addIfLoaderManaged(out, loader.getPathToAttach(doc, false), telegramPath, galleryDirs, userPaths);
             addIfManaged(out, loader.getPathToAttach(doc, true), telegramPath);
             for (File partial : partialDownloadFiles(doc)) {
                 addIfManaged(out, partial, telegramPath);
@@ -145,8 +205,7 @@ public class TelegramUtil {
             if (msg == null) {
                 continue;
             }
-            TLRPC.Document doc = msg.getDocument();
-            if (doc != null) {
+            for (TLRPC.Document doc : messageDocuments(msg)) {
                 loader.cancelLoadFile(doc, true);
             }
             TLRPC.PhotoSize photoSize = FileLoader.getClosestPhotoSizeWithSize(msg.photoThumbs, AndroidUtilities.getPhotoSize(true));
@@ -155,6 +214,7 @@ public class TelegramUtil {
             }
         }
         Utilities.globalQueue.postRunnable(() -> {
+            boolean failed = false;
             for (MessageObject msg : messages) {
                 if (msg == null) {
                     continue;
@@ -162,26 +222,48 @@ public class TelegramUtil {
                 for (File file : cachedFilesForMessage(account, msg)) {
                     try {
                         if (file.exists() && !file.delete()) {
+                            failed = true;
                             file.deleteOnExit();
                         }
                     } catch (Exception ignore) {
+                        failed = true;
                     }
                 }
-                msg.checkMediaExistance();
             }
+            final boolean deleteFailed = failed;
             AndroidUtilities.runOnUIThread(() -> {
+                boolean stillExists = false;
+                ArrayList<MessageObject> updated = new ArrayList<>(messages.size());
                 for (MessageObject msg : messages) {
                     if (msg == null) {
                         continue;
                     }
+                    // quality uris keep their file:// once cached; rebuild them so mediaExists() is re-checked
+                    msg.resetVideoQualities();
+                    msg.checkMediaExistance();
+                    if (msg.mediaExists() || msg.mediaExists || msg.attachPathExists) {
+                        stillExists = true;
+                    }
                     msg.loadingCancelled = true;
-                    BaseCell cell = activity.findMessageCell(msg.getId(), false);
-                    if (cell instanceof ChatMessageCell) {
-                        ((ChatMessageCell) cell).updateButtonState(false, true, false);
+                    msg.forceUpdate = true;
+                    updated.add(msg);
+                }
+                // rebind the rows so an autoplaying video stops using the deleted file
+                if (activity.chatAdapter != null && activity.getFragmentView() != null) {
+                    for (MessageObject msg : updated) {
+                        activity.chatAdapter.updateRowWithMessageObject(msg, true, false);
                     }
                 }
+                String text;
+                if (!stillExists) {
+                    text = LocaleController.getString(R.string.DeleteDownloadedFileSucceed);
+                } else if (deleteFailed) {
+                    text = LocaleController.getString(R.string.ErrorOccurred);
+                } else {
+                    text = LocaleController.getString(R.string.DeleteDownloadedFileExternal);
+                }
                 BulletinFactory.of(activity)
-                        .createSimpleBulletin(R.raw.ic_delete, LocaleController.getString(R.string.DeleteDownloadedFileSucceed))
+                        .createSimpleBulletin(stillExists ? R.raw.error : R.raw.ic_delete, text)
                         .show();
             });
         });
