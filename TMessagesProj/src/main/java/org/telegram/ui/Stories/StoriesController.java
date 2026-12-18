@@ -468,6 +468,16 @@ public class StoriesController {
         MessagesController.getInstance(currentAccount).putUsers(storiesResponse.users, fromCache);
         MessagesController.getInstance(currentAccount).putChats(storiesResponse.chats, fromCache);
 
+        for (int i = 0; i < storiesResponse.peer_stories.size(); i++) {
+            long dialogId = DialogObject.getPeerDialogId(storiesResponse.peer_stories.get(i).peer);
+            if (isHiddenProxySponsor(dialogId)) {
+                storiesResponse.peer_stories.remove(i);
+                i--;
+                allStoriesMap.remove(dialogId);
+                removeFromStoriesLists(dialogId);
+            }
+        }
+
         final int now = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
         for (int i = 0; i < storiesResponse.peer_stories.size(); i++) {
             TL_stories.PeerStories userStories = storiesResponse.peer_stories.get(i);
@@ -539,6 +549,44 @@ public class StoriesController {
             });
         }
         sortUserStories();
+    }
+
+    private boolean isHiddenProxySponsor(long dialogId) {
+        return MessagesController.getInstance(currentAccount).isHiddenProxySponsor(dialogId);
+    }
+
+    private void removeFromStoriesLists(long dialogId) {
+        for (int k = 0; k < 2; k++) {
+            ArrayList<TL_stories.PeerStories> storiesList = k == 0 ? hiddenListStories : dialogListStories;
+            for (int j = 0; j < storiesList.size(); j++) {
+                if (DialogObject.getPeerDialogId(storiesList.get(j).peer) == dialogId) {
+                    storiesList.remove(j);
+                    j--;
+                }
+            }
+        }
+    }
+
+    // The proxy sponsor peer became known (or changed) while it is hidden: take what is already
+    // loaded out of the stories strip, as if the proxy had no sponsor.
+    public void removeHiddenProxySponsorStories() {
+        boolean changed = false;
+        for (int k = 0; k < 2; k++) {
+            ArrayList<TL_stories.PeerStories> storiesList = k == 0 ? hiddenListStories : dialogListStories;
+            for (int j = 0; j < storiesList.size(); j++) {
+                long dialogId = DialogObject.getPeerDialogId(storiesList.get(j).peer);
+                if (isHiddenProxySponsor(dialogId)) {
+                    storiesList.remove(j);
+                    j--;
+                    allStoriesMap.remove(dialogId);
+                    changed = true;
+                }
+            }
+        }
+        if (changed) {
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.storiesUpdated);
+            MessagesController.getInstance(currentAccount).checkArchiveFolder();
+        }
     }
 
     private void addUserToHiddenList(TL_stories.PeerStories userStories) {
@@ -631,7 +679,7 @@ public class StoriesController {
     }
 
     private void preloadStory(long dialogId, TL_stories.StoryItem storyItem) {
-        if (storyItem.attachPath != null) {
+        if (storyItem.attachPath != null || isHiddenProxySponsor(dialogId)) {
             return;
         }
         boolean canPreloadStories = DownloadController.getInstance(currentAccount).canPreloadStories();
@@ -861,6 +909,10 @@ public class StoriesController {
             FileLog.d("StoriesController can't update story dialogId == 0");
             return;
         }
+        if (isHiddenProxySponsor(dialogId)) {
+            FileLog.d("StoriesController skip story update of hidden proxy sponsor " + dialogId);
+            return;
+        }
         TLRPC.User user = null;
         if (dialogId > 0) {
             user = MessagesController.getInstance(currentAccount).getUser(dialogId);
@@ -1062,6 +1114,10 @@ public class StoriesController {
                 FileLog.d("StoriesController can't apply story chat == null");
                 return;
             }
+        }
+        if (isHiddenProxySponsor(dialogId)) {
+            FileLog.d("StoriesController can't apply story of hidden proxy sponsor");
+            return;
         }
         boolean found = false;
         for (int i = 0; i < dialogListStories.size(); i++) {

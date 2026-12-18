@@ -399,6 +399,9 @@ public class MessagesController extends BaseController implements NotificationCe
     private TLRPC.Dialog promoDialog;
     private boolean isLeftPromoChannel;
     private long promoDialogId;
+    // Peer of the proxy sponsor channel while "Hide proxy sponsor channel" (or disable ads) is on.
+    // promoDialogId stays 0 in that case, so this remembers whom to keep out of stories and preloads.
+    private volatile long hiddenProxySponsorId;
     public int promoDialogType;
     public String promoPsaMessage;
     public String promoPsaType;
@@ -1764,6 +1767,7 @@ public class MessagesController extends BaseController implements NotificationCe
         canRevokePmInbox = mainPreferences.getBoolean("canRevokePmInbox", canRevokePmInbox);
         preloadFeaturedStickers = mainPreferences.getBoolean("preloadFeaturedStickers", false);
         promoDialogId = mainPreferences.getLong("proxy_dialog", 0);
+        hiddenProxySponsorId = mainPreferences.getLong("hidden_proxy_sponsor", 0);
         nextPromoInfoCheckTime = mainPreferences.getInt("nextPromoInfoCheckTime", 0);
         promoDialogType = mainPreferences.getInt("promo_dialog_type", 0);
         promoPsaMessage = mainPreferences.getString("promo_psa_message", null);
@@ -9397,6 +9401,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 TLRPC.TL_help_promoDataEmpty res = (TLRPC.TL_help_promoDataEmpty) response;
                 nextPromoInfoCheckTime = res.expires;
                 noDialog = true;
+                setHiddenProxySponsorId(0);
                 AndroidUtilities.runOnUIThread(() -> applyServerSuggestions(null, null, null));
             } else if (response instanceof TLRPC.TL_help_promoData) {
                 TLRPC.TL_help_promoData res = (TLRPC.TL_help_promoData) response;
@@ -9405,7 +9410,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (res.proxy && (NekoConfig.hideProxySponsorChannel.Bool() || NekoConfig.disableAds.Bool())) {
                     nextPromoInfoCheckTime = getConnectionsManager().getCurrentTime() + 60 * 60;
                     noDialog = true;
+                    setHiddenProxySponsorId(res.peer == null ? 0 : DialogObject.getPeerDialogId(res.peer));
                 } else {
+                    setHiddenProxySponsorId(0);
 
                     final long did;
                     if (res.peer == null) {
@@ -9686,6 +9693,35 @@ public class MessagesController extends BaseController implements NotificationCe
         promoDialog = null;
         sortDialogs(null);
         getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+    }
+
+    private void setHiddenProxySponsorId(long id) {
+        if (hiddenProxySponsorId == id) {
+            return;
+        }
+        hiddenProxySponsorId = id;
+        mainPreferences.edit().putLong("hidden_proxy_sponsor", id).apply();
+        if (id != 0) {
+            AndroidUtilities.runOnUIThread(() -> getStoriesController().removeHiddenProxySponsorStories());
+        }
+    }
+
+    /**
+     * True for the proxy sponsor peer while it is being hidden, unless the user really joined it
+     * (a channel or group they are in, or a contact), so its stories are neither shown nor preloaded.
+     */
+    public boolean isHiddenProxySponsor(long dialogId) {
+        if (dialogId == 0 || dialogId != hiddenProxySponsorId) {
+            return false;
+        }
+        if (!NekoConfig.hideProxySponsorChannel.Bool() && !NekoConfig.disableAds.Bool()) {
+            return false;
+        }
+        if (dialogId < 0) {
+            return !ChatObject.isInChat(getChat(-dialogId));
+        }
+        TLRPC.User user = getUser(dialogId);
+        return user == null || !user.contact && !user.self;
     }
 
     public boolean isPromoDialog(long did, boolean checkLeft) {
