@@ -288,6 +288,8 @@ import java.util.Random;
 import tw.nekomimi.nekogram.BackButtonMenuRecent;
 import tw.nekomimi.nekogram.settings.GhostModeActivity;
 import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
+import tw.nekomimi.nekogram.folder.FolderGroupFilter;
+import tw.nekomimi.nekogram.folder.FolderGroupTabs;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.utils.PrivacyUtil;
 import tw.nekomimi.nekogram.utils.ProxyUtil;
@@ -551,6 +553,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private int undoViewIndex;
     private UndoView[] undoView = new UndoView[2];
     private FilterTabsView filterTabsView;
+    // entinyGram folder groups (77e51200): the grouped tab list, null while no group is shown
+    private FolderGroupTabs folderGroups;
     private boolean askingForPermissions;
     private int searchViewPagerIndex;
     @Nullable
@@ -856,7 +860,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         private boolean prepareForMoving(MotionEvent ev, boolean forward) {
             int id = filterTabsView.getNextPageId(forward);
-            if (!DialogsRecentForwardHelper.isSwipeTargetTabId(id)) {
+            if (!DialogsRecentForwardHelper.isSwipeTargetTabId(id) || tw.nekomimi.nekogram.folder.FolderGroupsLogic.INSTANCE.blocksSwipe(folderGroups != null, id, viewPages[0].selectedType)) {
                 return false;
             }
             getParent().requestDisallowInterceptTouchEvent(true);
@@ -1594,6 +1598,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                     viewPages[0].dialogsAdapter.resume();
                                     viewPages[1].dialogsAdapter.pause();
                                 }
+                                // the swipe has settled (committed or snapped back): viewPages[0] is the page shown
+                                updateFolderGroupBar();
                                 viewPages[1].setVisibility(View.GONE);
                                 showScrollbars(true);
                                 tabsAnimationInProgress = false;
@@ -2126,7 +2132,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final float filterTabsVisibility = getFilterTabsVisibilityFactor(false);
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
 
-            final float filterTabsHeight = dp(36 + 14) + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
+            final float filterTabsHeight = dp(36 + 14) + (filterTabsView != null ? filterTabsView.getExtraHeight() : 0);
             t += (int) (filterTabsHeight * filterTabsVisibility);
             additionalPadding += (int) (filterTabsHeight * filterTabsVisibility);
 
@@ -3153,6 +3159,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         AndroidUtilities.cancelRunOnUIThread(resortAfterTopicsLoaded);
+        if (folderGroups != null) folderGroups.releaseInactive(null);
         endListViews();
         super.onFragmentDestroy();
         if (observersGroup != null) {
@@ -3303,6 +3310,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         wasDrawn = false;
         pacmanAnimation = null;
         filterTabsView = null;
+        if (folderGroups != null) folderGroups.releaseInactive(null);
+        folderGroups = null;
         selectedDialogs.clear();
 
         maximumVelocity = ViewConfiguration.get(context).getScaledMaximumFlingVelocity();
@@ -3752,6 +3761,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             };
             filterTabsView.setVisibility(View.GONE);
+            // only while folder groups are shown; otherwise the toggle keeps its own list, as before
+            filterTabsView.tabFiltersSource = () -> folderGroups != null ? folderGroups.tabs : null;
             canShowFilterTabsView = false;
             animatorFilterTabsVisible.setValue(false, false);
             filterTabsView.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
@@ -3807,7 +3818,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         return;
                     }
 
-                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                    ArrayList<MessagesController.DialogFilter> dialogFilters = getTabFilters();
                     if (!isForwardRecentTab(tab.id) && !tab.isDefault && (tab.id < 0 || tab.id >= dialogFilters.size())) {
                         return;
                     }
@@ -3849,6 +3860,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         checkListLoad(viewPages[0]);
                         viewPages[0].dialogsAdapter.resume();
                         viewPages[1].dialogsAdapter.pause();
+                        updateFolderGroupBar();
                     }
                 }
 
@@ -3864,15 +3876,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (tabId == filterTabsView.getDefaultTabId()) {
                         return getMessagesStorage().getMainUnreadCount();
                     }
-                    ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                    ArrayList<MessagesController.DialogFilter> dialogFilters = getTabFilters();
                     if (tabId < 0 || tabId >= dialogFilters.size()) {
                         return 0;
                     }
-                    return getMessagesController().getDialogFilters().get(tabId).unreadCount;
+                    return dialogFilters.get(tabId).unreadCount;
                 }
 
                 @Override
                 public boolean didSelectTab(FilterTabsView.TabView tabView, boolean selected) {
+                    return showFolderMenu(tabView, null);
+                }
+
+                @Override
+                public boolean showFolderMenu(FilterTabsView.TabView tabView, MessagesController.DialogFilter child) {
                     if (initialDialogsType != DIALOGS_TYPE_DEFAULT) {
                         return false;
                     }
@@ -3886,10 +3903,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
 
                     final MessagesController.DialogFilter dialogFilter;
-                    if (tabView.getId() == filterTabsView.getDefaultTabId()) {
+                    if (child != null) {
+                        dialogFilter = child;
+                    } else if (folderGroups != null && folderGroups.editGroup(DialogsActivity.this, tabView.getId())) {
+                        return true;
+                    } else if (tabView.getId() == filterTabsView.getDefaultTabId()) {
                         dialogFilter = null;
                     } else {
-                        ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+                        ArrayList<MessagesController.DialogFilter> dialogFilters = getTabFilters();
                         final int index = tabView.getId();
                         if (dialogFilters != null && index >= 0 && index < dialogFilters.size()) {
                             dialogFilter = dialogFilters.get(tabView.getId());
@@ -3907,7 +3928,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(defaultTab ? getMessagesController().getDialogs(folderId) : getMessagesController().getAllDialogs());
                     MessagesController.DialogFilter filter = null;
                     if (dialogFilter != null) {
-                        filter = getMessagesController().getDialogFilters().get(tabView.getId());
+                        filter = dialogFilter;
                         if (filter != null) {
                             for (int i = 0; i < dialogs.size(); i++) {
                                 if (!filter.includesDialog(getAccountInstance(), dialogs.get(i).id)) {
@@ -3992,6 +4013,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 }
                             })
                             .addIf(getMessagesController().getDialogFilters().size() > 1, R.drawable.tabs_reorder, LocaleController.getString(R.string.FilterReorder), () -> {
+                                if (folderGroups != null) {
+                                    // grouped tabs are not the folder order: reorder the folders themselves
+                                    presentFragment(new FiltersSetupActivity());
+                                    return;
+                                }
                                 filterTabsView.setIsEditing(true);
                                 showDoneItem(true);
                             })
@@ -4040,6 +4066,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
                 @Override
                 public void onDeletePressed(int id) {
+                    if (folderGroups != null) return;
                     showDeleteAlert(getMessagesController().getDialogFilters().get(id));
                 }
             });
@@ -4192,7 +4219,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     });
                     showDialog(sheet);
                 } else if (id == remove_from_folder) {
-                    MessagesController.DialogFilter filter = getMessagesController().getDialogFilters().get(viewPages[0].selectedType);
+                    MessagesController.DialogFilter filter = getCurrentTabFilter();
+                    if (filter == null || filter instanceof FolderGroupFilter) return;
                     ArrayList<Long> neverShow = FiltersListBottomSheet.getDialogsCount(DialogsActivity.this, filter, selectedDialogs, false, false);
 
                     int currentCount;
@@ -6866,7 +6894,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (filterTabsView != null) {
             filterTabsView.setTranslationY(totalOffset - searchOffset);
             filtersTabVisibility = filterTabsView.getAlpha();
-            filtersTabHeight = (dp(36 + 7) + filterTabsView.getUnreadOnlyBannerHeight()) * filtersTabVisibility;
+            filtersTabHeight = (dp(36 + 7) + filterTabsView.getExtraHeight()) * filtersTabVisibility;
             totalOffset += filtersTabHeight;
         }
 
@@ -7057,12 +7085,77 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    // entinyGram folder groups (77e51200): the tab ids index this list
+    private ArrayList<MessagesController.DialogFilter> getTabFilters() {
+        return folderGroups == null ? getMessagesController().getDialogFilters() : folderGroups.tabs;
+    }
+
+    private boolean isMainDialogsScreen() {
+        return !onlySelect && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT;
+    }
+
+    /** the filter the current page lists: inside a group, its picked folder or the group itself */
+    private MessagesController.DialogFilter getCurrentTabFilter() {
+        if (viewPages == null || viewPages.length == 0 || viewPages[0] == null) {
+            return null;
+        }
+        ArrayList<MessagesController.DialogFilter> filters = getTabFilters();
+        int index = viewPages[0].selectedType;
+        return index >= 0 && index < filters.size() ? FolderGroupTabs.page(filters.get(index)) : null;
+    }
+
+    private void switchFolderGroupChild() {
+        switchToCurrentSelectedMode(false);
+        updateUnreadOnlyBanner(false);
+        updateCounters(false);
+    }
+
+    private void openGroupedFolder(int id) {
+        if (viewPages == null || startedTracking || tabsAnimationInProgress || filterTabsView.isAnimatingIndicator()) return;
+        int index = folderGroups.selectFolder(id);
+        if (index < 0 || folderGroups.tabs.get(index).locked) return;
+        if (!filterTabsView.hasTab(index)) {
+            if (id == 0 && NekoConfig.hideAllTab.Bool()) {
+                // the hidden All chats tab: show it, as a long press on the title does
+                filterTabsView.toggleAllTabs(true);
+                filterTabsView.selectDefaultTab();
+            }
+            return;
+        }
+        viewPages[0].selectedType = index;
+        filterTabsView.selectTabWithId(index, 1f);
+        switchFolderGroupChild();
+    }
+
+    /** shows the row of the current group's folders, or hides it; on a settled page only */
+    private void updateFolderGroupBar() {
+        if (folderGroups == null || filterTabsView == null || viewPages == null || viewPages[0] == null) {
+            return;
+        }
+        folderGroups.releaseInactive(getCurrentTabFilter());
+        filterTabsView.setFolderGroupChildTabs(folderGroups.childBar(this, filterTabsView, viewPages[0].selectedType, this::switchFolderGroupChild));
+    }
+
+    private void checkTabCounters(boolean force) {
+        if (folderGroups != null) {
+            folderGroups.updateCounters(force);
+        }
+        filterTabsView.checkTabsCounter();
+    }
+
     public void scrollToFolder(int fid) {
         if (filterTabsView == null) {
             updateFilterTabs(true, true);
             if (filterTabsView == null) {
                 return;
             }
+        }
+        if (folderGroups != null) {
+            openGroupedFolder(fid);
+            return;
+        }
+        if (fid < 0) {
+            return; // a folder group while this list shows no groups: there is no tab to open
         }
         int index = filterTabsView.getTabsCount() - 1;
         ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
@@ -7097,10 +7190,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             checkListLoad(viewPages[a]);
             return;
         }
-        if (viewPages[a].selectedType < 0 || viewPages[a].selectedType >= getMessagesController().getDialogFilters().size()) {
+        ArrayList<MessagesController.DialogFilter> tabFilters = getTabFilters();
+        if (viewPages[a].selectedType < 0 || viewPages[a].selectedType >= tabFilters.size()) {
             return;
         }
-        MessagesController.DialogFilter filter = getMessagesController().getDialogFilters().get(viewPages[a].selectedType);
+        MessagesController.DialogFilter filter = FolderGroupTabs.page(tabFilters.get(viewPages[a].selectedType));
         if (filter.isDefault()) {
             viewPages[a].dialogsType = initialDialogsType;
             viewPages[a].listView.updatePullState();
@@ -7116,6 +7210,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (viewPages.length > 1) {
             viewPages[1].isLocked = filter.locked;
+        }
+
+        if (!animated && !startedTracking && !tabsAnimationInProgress) {
+            updateFolderGroupBar();
         }
 
         viewPages[a].dialogsAdapter.setDialogsType(viewPages[a].dialogsType);
@@ -7164,7 +7262,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterOptions.dismiss();
             filterOptions = null;
         }
-        final ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+        // entinyGram folder groups: rebuild the grouped tab list whenever the tabs are rebuilt
+        final FolderGroupTabs previousGroups = folderGroups;
+        final boolean refreshGroups = (force || filterTabsView.getVisibility() != View.VISIBLE) && isMainDialogsScreen() &&
+                (previousGroups != null || NaConfig.INSTANCE.getFolderGroups().Bool());
+        final MessagesController.DialogFilter previousFilter = previousGroups != null ? getCurrentTabFilter() :
+                refreshGroups ? getPageFilter(viewPages[0]) : null;
+        if (refreshGroups) {
+            folderGroups = FolderGroupTabs.create(currentAccount, getMessagesController().getDialogFilters(), previousGroups);
+            if (previousGroups != null) previousGroups.releaseInactive(null);
+            if (folderGroups == null) filterTabsView.setFolderGroupChildTabs(null);
+            else folderGroups.updateCounters(true);
+        }
+        final boolean remapTabs = refreshGroups && (previousGroups != null || folderGroups != null);
+        final ArrayList<MessagesController.DialogFilter> filters = getTabFilters();
         final boolean showForwardRecentTab = shouldShowForwardRecentTab();
         if (filters.size() > 1 || showForwardRecentTab && !filters.isEmpty()) {
             if (force || filterTabsView.getVisibility() != View.VISIBLE) {
@@ -7201,7 +7312,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     id = filterTabsView.getFirstTabId();
                     viewPages[0].selectedType = id;
                 }
-                if (NekoConfig.hideAllTab.Bool() && stableId <= 0) {
+                if (remapTabs) {
+                    // tab ids index a different list now: keep the folder (or its group) that was shown
+                    int index = FolderGroupTabs.restoreIndex(filters, folderGroups, previousFilter);
+                    if (!filterTabsView.hasTab(index)) {
+                        index = filterTabsView.getFirstTabId();
+                    }
+                    viewPages[0].selectedType = index;
+                    updateCurrentTab |= FolderGroupTabs.page(filters.get(index)).id != (previousFilter == null ? 0 : previousFilter.id);
+                } else if (NekoConfig.hideAllTab.Bool() && stableId <= 0) {
                     id = filterTabsView.getFirstTabId();
                     updateCurrentTab = true;
                     viewPages[0].selectedType = id;
@@ -7229,8 +7348,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPage.listView.setScrollingTouchSlop(RecyclerView.TOUCH_SLOP_PAGING);
                 }
                 filterTabsView.finishAddingTabs(animatedUpdateItems);
+                if (remapTabs) {
+                    filterTabsView.selectTabWithId(viewPages[0].selectedType, 1f);
+                }
                 if (updateCurrentTab) {
                     switchToCurrentSelectedMode(false);
+                } else if (remapTabs) {
+                    // the same folder stays: a group made again is a new filter object to list
+                    MessagesController.DialogFilter current = getCurrentTabFilter();
+                    if (current != null && !current.isDefault() && getPageFilter(viewPages[0]) != current) {
+                        getMessagesController().selectDialogFilter(current, viewPages[0].dialogsType == DIALOGS_TYPE_FOLDER2 ? 1 : 0);
+                        reloadViewPageDialogs(viewPages[0], false);
+                    }
+                    updateFolderGroupBar();
                 }
                 if (filterTabsView.isLocked(filterTabsView.getCurrentTabId())) {
                     filterTabsView.selectFirstTab();
@@ -7280,7 +7410,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final int currentDialogsType = viewPages[0].dialogsType;
         if (currentDialogsType == 7 || currentDialogsType == 8) {
             MessagesController.DialogFilter currentFilter = getMessagesController().selectedDialogFilter[currentDialogsType - 7];
-            if (currentFilter != null) {
+            if (currentFilter != null && folderGroups == null) {
                 boolean found = false;
                 for (int i = 0; i < filters.size(); ++i) {
                     MessagesController.DialogFilter f = filters.get(i);
@@ -7593,7 +7723,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int dialogsType = viewPages[0].dialogsAdapter.getDialogsType();
             if (dialogsType == DIALOGS_TYPE_FOLDER1 || dialogsType == DIALOGS_TYPE_FOLDER2) {
                 MessagesController.DialogFilter dialogFilter = getMessagesController().selectedDialogFilter[dialogsType == DIALOGS_TYPE_FOLDER1 ? 0 : 1];
-                if (dialogFilter != null) {
+                if (folderGroups != null) {
+                    // a folder inside a group has no tab of its own
+                    filterTabsView.selectTabWithId(viewPages[0].selectedType, 1f);
+                } else if (dialogFilter != null) {
                     filterTabsView.selectTabWithStableId(dialogFilter.localId);
                 }
             }
@@ -7977,12 +8110,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (type != DIALOGS_TYPE_FOLDER1 && type != DIALOGS_TYPE_FOLDER2) {
             return false;
         }
-        ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+        ArrayList<MessagesController.DialogFilter> dialogFilters = getTabFilters();
         int selectedType = viewPages[0].selectedType;
         if (selectedType < 0 || selectedType >= dialogFilters.size()) {
             return false;
         }
-        MessagesController.DialogFilter filter = dialogFilters.get(selectedType);
+        MessagesController.DialogFilter filter = FolderGroupTabs.page(dialogFilters.get(selectedType));
         return filter != null && (filter.flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED) == 0;
     }
 
@@ -8529,9 +8662,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         boolean load = false;
         boolean loadFromCache = false;
         if (viewPage.dialogsType == DIALOGS_TYPE_FOLDER1 || viewPage.dialogsType == DIALOGS_TYPE_FOLDER2) {
-            ArrayList<MessagesController.DialogFilter> dialogFilters = getMessagesController().getDialogFilters();
+            ArrayList<MessagesController.DialogFilter> dialogFilters = getTabFilters();
             if (viewPage.selectedType >= 0 && viewPage.selectedType < dialogFilters.size()) {
-                MessagesController.DialogFilter filter = dialogFilters.get(viewPage.selectedType);
+                MessagesController.DialogFilter filter = FolderGroupTabs.page(dialogFilters.get(viewPage.selectedType));
                 if ((filter.flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED) == 0) {
                     if (visibleItemCount > 0 && lastVisibleItem >= getDialogsArray(currentAccount, viewPage.dialogsType, 1, dialogsListFrozen).size() - 10 ||
                             visibleItemCount == 0 && !getMessagesController().isDialogsEndReached(1)) {
@@ -8583,7 +8716,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int dialogsType = dialogsAdapter.getDialogsType();
             if (dialogsType == DIALOGS_TYPE_FOLDER1 || dialogsType == DIALOGS_TYPE_FOLDER2) {
                 MessagesController.DialogFilter dialogFilter = getMessagesController().selectedDialogFilter[dialogsType == DIALOGS_TYPE_FOLDER1 ? 0 : 1];
-                filterId = dialogFilter == null ? 0 : dialogFilter.id;
+                filterId = dialogFilter == null || dialogFilter instanceof FolderGroupFilter ? 0 : dialogFilter.id;
             }
             // Nagram Hashtags+: a hashtag pinned to the chat list opens its feed
             final String naPinnedHashtag = dialogsAdapter.getPinnedHashtag(position);
@@ -9458,7 +9591,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             hasPinAction[0] = !(secretLimitReached || dialogsLimitReached);
         }
 
-        if (hasPinAction[0]) {
+        if (hasPinAction[0] && !(filter instanceof FolderGroupFilter)) {
             ActionBarMenuSubItem unpinItem = new ActionBarMenuSubItem(getParentActivity(), !hasFolders && isCommunityCell, false);
             if (isDialogPinned(dialog)) {
                 unpinItem.setTextAndIcon(LocaleController.getString(R.string.UnpinMessage), R.drawable.msg_unpin);
@@ -9836,6 +9969,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (!movingDialogFilters.isEmpty()) {
             for (int a = 0, N = movingDialogFilters.size(); a < N; a++) {
                 MessagesController.DialogFilter filter = movingDialogFilters.get(a);
+                if (filter instanceof FolderGroupFilter) continue; // a local folder group is never sent to the server
                 FilterCreateActivity.saveFilterToServer(filter, filter.flags, filter.emoticon, filter.name, filter.entities, filter.title_noanimate, filter.color, filter.alwaysShow, filter.neverShow, filter.pinnedDialogs, false, false, true, true, false, DialogsActivity.this, null);
             }
             movingDialogFilters.clear();
@@ -9867,7 +10001,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
-            filterTabsView.checkTabsCounter();
+            checkTabCounters(true);
         }
     }
 
@@ -9890,12 +10024,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (viewPages == null || viewPages[0] == null) {
             return null;
         }
-        final ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
+        final ArrayList<MessagesController.DialogFilter> filters = getTabFilters();
         final int index = bannerSelectedType >= 0 ? bannerSelectedType : viewPages[0].selectedType;
         if (index < 0 || index >= filters.size()) {
             return null;
         }
-        return filters.get(index);
+        return FolderGroupTabs.page(filters.get(index));
     }
 
     private int bannerSelectedType = -1;
@@ -10074,6 +10208,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             filter = null;
         }
+        if ((action == pin || action == pin2) && filter instanceof FolderGroupFilter) return; // a group has no pins of its own
         int count = selectedDialogs.size();
         int pinnedActionCount = 0;
         if (action == archive || action == archive2) {
@@ -10835,7 +10970,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         if (pinItem != null && pin2Item != null) {
-            if ((canPinCount + canUnpinCount != count) || (communityId != 0)) {
+            if ((canPinCount + canUnpinCount != count) || (communityId != 0) || getCurrentTabFilter() instanceof FolderGroupFilter) {
                 pinItem.setVisibility(View.GONE);
                 pin2Item.setVisibility(View.GONE);
             } else {
@@ -10856,7 +10991,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
         if (removeFromFolderItem != null) {
-            boolean cantRemoveFromFolder = filterTabsView == null || filterTabsView.getVisibility() != View.VISIBLE || filterTabsView.currentTabIsDefault();
+            boolean cantRemoveFromFolder = filterTabsView == null || filterTabsView.getVisibility() != View.VISIBLE || filterTabsView.currentTabIsDefault() || getCurrentTabFilter() instanceof FolderGroupFilter;
             if (!cantRemoveFromFolder) {
                 try {
                     final int dialogsCount = getDialogsArray(currentAccount, viewPages[0].dialogsAdapter.getDialogsType(), folderId, dialogsListFrozen).size();
@@ -11477,7 +11612,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     AndroidUtilities.runOnUIThread(() -> {
                         reloadViewPageDialogs(viewPage, args.length > 0);
                         if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
-                            filterTabsView.checkTabsCounter();
+                            checkTabCounters(false);
                         }
                     }, 160);
                 } else {
@@ -11485,7 +11620,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
-                filterTabsView.checkTabsCounter();
+                checkTabCounters(false);
             }
             updateUnreadOnlyBanner(true);
             slowedReloadAfterDialogClick = false;
@@ -11577,7 +11712,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             Integer mask = (Integer) args[0];
             updateVisibleRows(mask);
             if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && (mask & MessagesController.UPDATE_MASK_READ_DIALOG_MESSAGE) != 0) {
-                filterTabsView.checkTabsCounter();
+                checkTabCounters(true);
             }
             if (communityId != 0 ) {
                 if ((mask & MessagesController.UPDATE_MASK_CHAT) != 0 || (mask & MessagesController.UPDATE_MASK_AVATAR) != 0 || (mask & MessagesController.UPDATE_MASK_CHAT_AVATAR) != 0 || (mask & MessagesController.UPDATE_MASK_CHAT_NAME) != 0) {

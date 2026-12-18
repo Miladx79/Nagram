@@ -174,6 +174,9 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
 
     private final AbstractConfigCell headerFolder = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Folder")));
     private final AbstractConfigCell filterTabsPreviewRow = cellGroup.appendCell(new ConfigCellCustom("Folder", ConfigCellCustom.CUSTOM_ITEM_FilterTabsPreview, false));
+    // entinyGram 77e51200 folder groups: the switch, and "Manage folder groups" while it is on
+    private final AbstractConfigCell folderGroupsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderGroups(), LocaleController.getString(R.string.FolderGroupsInfo)));
+    private final AbstractConfigCell folderGroupsManageRow = cellGroup.appendCell(new ConfigCellCustom("FolderGroupsManage", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell hideAllTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideAllTab, LocaleController.getString("HideAllTabAbout")));
     private final AbstractConfigCell ignoreMutedCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.ignoreMutedCount));
     private final AbstractConfigCell ignoreFolderCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getIgnoreFolderCount()));
@@ -464,6 +467,10 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                     presentFragment(new NekoContactOriginalNameSettingsActivity());
                     return;
                 }
+                if (position == cellGroup.rows.indexOf(folderGroupsManageRow)) {
+                    presentFragment(new tw.nekomimi.nekogram.folder.FolderGroupsActivity());
+                    return;
+                }
                 if (position == cellGroup.rows.indexOf(hiddenChatsSettingsRow)) {
                     if (HiddenChatsHelper.hasPinForAccount(UserConfig.selectedAccount) && !HiddenChatsHelper.isUnlocked(UserConfig.selectedAccount)) {
                         HiddenChatsHelper.requestUnlock(getParentActivity(), LocaleController.getString(R.string.HiddenChatsEnterPassword), () ->
@@ -674,6 +681,14 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
             } else if (key.equals(NaConfig.INSTANCE.getTabStyleStroke().getKey())) {
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
+            } else if (key.equals(NaConfig.INSTANCE.getFolderGroups().getKey())) {
+                // show or hide "Manage folder groups", and rebuild the folder tabs of every account
+                updateRows();
+                for (int a : SharedConfig.activeAccounts) {
+                    if (UserConfig.getInstance(a).isClientActivated()) {
+                        NotificationCenter.getInstance(a).postNotificationName(NotificationCenter.dialogFiltersUpdated);
+                    }
+                }
             } else if (key.equals(NekoConfig.hideAllTab.getKey())) {
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
             } else if (key.equals(NekoConfig.tabsTitleType.getKey())) {
@@ -846,6 +861,8 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                             textCell.setTextAndValue(LocaleController.getString(R.string.DoNotTranslate), "", divider);
                         } else if (position == cellGroup.rows.indexOf(contactOriginalNameSettingsRow)) {
                             textCell.setTextAndValue(LocaleController.getString(R.string.ContactOriginalNameSettings), "", divider);
+                        } else if (position == cellGroup.rows.indexOf(folderGroupsManageRow)) {
+                            textCell.setTextAndValue(LocaleController.getString(R.string.FolderGroupsManage), "", divider);
                         } else if (position == cellGroup.rows.indexOf(hiddenChatsSettingsRow)) {
                             textCell.setTextAndValue(LocaleController.getString(R.string.HiddenChatsSettings), "", divider);
                         }
@@ -904,6 +921,12 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
         boolean isDeepLOfficialProvider = NekoConfig.translationProvider.Int() == Translator.providerDeepLOfficial;
         boolean isDeepLFreeProvider = NekoConfig.translationProvider.Int() == Translator.providerDeepLFree;
         boolean isGoogleCloudProvider = NekoConfig.translationProvider.Int() == Translator.providerGoogle;
+
+        cellGroup.rows.remove(folderGroupsManageRow);
+        int folderGroupsIndex = cellGroup.rows.indexOf(folderGroupsRow);
+        if (folderGroupsIndex >= 0 && NaConfig.INSTANCE.getFolderGroups().Bool()) {
+            cellGroup.rows.add(folderGroupsIndex + 1, folderGroupsManageRow);
+        }
 
         cellGroup.rows.remove(llmSettingsRow);
         cellGroup.rows.remove(deepLxCustomApiRow);

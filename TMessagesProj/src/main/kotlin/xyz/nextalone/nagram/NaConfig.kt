@@ -427,6 +427,14 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // (entinyGram 77e51200 folder groups): group several chat folders under one tab, locally;
+    // off by default, and with no group made the folder tabs stay exactly as they are
+    val folderGroups =
+        addConfig(
+            "FolderGroups",
+            ConfigItem.configTypeBool,
+            false
+        )
     val customArtworkApi =
         addConfig(
             "CustomArtworkApi",

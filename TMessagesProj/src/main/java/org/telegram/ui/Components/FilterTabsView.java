@@ -127,6 +127,11 @@ public class FilterTabsView extends FrameLayout {
 
         boolean didSelectTab(TabView tabView, boolean selected);
 
+        // entinyGram folder groups (77e51200): the menu of one folder inside a group
+        default boolean showFolderMenu(TabView tabView, MessagesController.DialogFilter child) {
+            return false;
+        }
+
         boolean isTabMenuVisible();
 
         void onDeletePressed(int id);
@@ -1280,6 +1285,53 @@ public class FilterTabsView extends FrameLayout {
         addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, TABS_HEIGHT_DP, Gravity.TOP));
     }
 
+    // entinyGram folder groups (77e51200): the folders of a group as a second row of tabs under these ones
+    private int tabsHeightDp = TABS_HEIGHT_DP;
+    private FilterTabsView folderGroupChildTabs;
+    // the tab list the "All chats" toggle (hide All tab) rebuilds from; null (or returning null): the account's folders
+    public Utilities.Callback0Return<ArrayList<MessagesController.DialogFilter>> tabFiltersSource;
+
+    public void setTabsHeight(int heightDp) {
+        tabsHeightDp = heightDp;
+        listView.getLayoutParams().height = dp(heightDp);
+        requestLayout();
+    }
+
+    public FilterTabsViewDelegate getDelegate() {
+        return delegate;
+    }
+
+    private int folderGroupChildHeightDp() {
+        return folderGroupChildTabs == null ? 0 : tw.nekomimi.nekogram.folder.FolderGroupTabs.CHILD_HEIGHT;
+    }
+
+    /** the height under the tabs taken by the folder group row and the unread banner, px */
+    public float getExtraHeight() {
+        return dp(folderGroupChildHeightDp()) + getUnreadOnlyBannerHeight();
+    }
+
+    public FilterTabsView getFolderGroupChildTabs() {
+        return folderGroupChildTabs;
+    }
+
+    public void setFolderGroupChildTabs(FilterTabsView tabs) {
+        if (folderGroupChildTabs == tabs) return;
+        if (folderGroupChildTabs != null) removeView(folderGroupChildTabs);
+        folderGroupChildTabs = tabs;
+        if (tabs != null) {
+            AndroidUtilities.removeFromParent(tabs);
+            addView(tabs, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, folderGroupChildHeightDp(), Gravity.TOP, 0, tabsHeightDp, 0, 0));
+        }
+        if (unreadOnlyBanner != null) {
+            ((LayoutParams) unreadOnlyBanner.getLayoutParams()).topMargin = dp(tabsHeightDp + folderGroupChildHeightDp());
+        }
+        requestLayout();
+        invalidate();
+        if (onUnreadOnlyBannerHeightChanged != null) {
+            onUnreadOnlyBannerHeightChanged.run();
+        }
+    }
+
     // "Show All Chats" banner under the tabs, in the same glass pill, while a tab shows only unread chats
     public static final int TABS_HEIGHT_DP = 36;
     public static final int UNREAD_ONLY_BANNER_HEIGHT_DP = 48;
@@ -1354,7 +1406,7 @@ public class FilterTabsView extends FrameLayout {
         unreadOnlyBannerVisible = visible;
         if (visible && unreadOnlyBanner == null) {
             unreadOnlyBanner = new UnreadOnlyBanner(getContext());
-            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP, 0, TABS_HEIGHT_DP, 0, 0));
+            addView(unreadOnlyBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, UNREAD_ONLY_BANNER_HEIGHT_DP, Gravity.TOP, 0, tabsHeightDp + folderGroupChildHeightDp(), 0, 0));
         }
         if (unreadOnlyBannerAnimator != null) {
             unreadOnlyBannerAnimator.cancel();
@@ -1793,6 +1845,8 @@ public class FilterTabsView extends FrameLayout {
     }
 
     private final Path clipPath = new Path();
+    // false for a row of tabs drawn inside another FilterTabsView (folder groups): the outer one clips
+    public boolean clipToPill = true;
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
@@ -1805,7 +1859,9 @@ public class FilterTabsView extends FrameLayout {
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
-        canvas.clipPath(clipPath);
+        if (clipToPill) {
+            canvas.clipPath(clipPath);
+        }
         super.dispatchDraw(canvas);
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
             final int wasAlpha = Theme.dividerPaint.getAlpha();
@@ -1818,6 +1874,9 @@ public class FilterTabsView extends FrameLayout {
     }
 
     public void updateColors() {
+        if (folderGroupChildTabs != null) {
+            folderGroupChildTabs.updateColors();
+        }
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
@@ -1869,7 +1928,7 @@ public class FilterTabsView extends FrameLayout {
                 updateTabsWidths();
             }
         }
-        final int height = getPaddingTop() + dp(TABS_HEIGHT_DP) + getPaddingBottom() + (int) getUnreadOnlyBannerHeight();
+        final int height = getPaddingTop() + dp(tabsHeightDp) + getPaddingBottom() + (int) getExtraHeight();
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 
@@ -2362,7 +2421,10 @@ public class FilterTabsView extends FrameLayout {
         if (show == showAllChatsTab)
             return;
         showAllChatsTab = show;
-        ArrayList<MessagesController.DialogFilter> filters = AccountInstance.getInstance(UserConfig.selectedAccount).getMessagesController().dialogFilters;
+        ArrayList<MessagesController.DialogFilter> filters = tabFiltersSource != null ? tabFiltersSource.run() : null;
+        if (filters == null) {
+            filters = AccountInstance.getInstance(UserConfig.selectedAccount).getMessagesController().dialogFilters;
+        }
         removeTabs();
         for (int a = 0, N = filters.size(); a < N; a++) {
             MessagesController.DialogFilter dialogFilter = filters.get(a);

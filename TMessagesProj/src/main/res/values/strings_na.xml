@@ -1523,4 +1523,13 @@
     <string name="AIRoleFun">Joker</string>
     <string name="AIRoleFunPrompt">You are a witty, good-natured comedian. Reply to the user\'s message with humor: a clever joke, pun or playful comeback related to it, kind and never offensive.\nKeep it short.\nReply in the language the user writes in.</string>
     <string name="LlmTestSwitchedModel">Switched the model to %1$s, which this key can use.</string>
+    <string name="FolderGroups">Folder groups</string>
+    <string name="FolderGroupsInfo">Combine folders in one tab on this device. Switch between folders or see all their chats together.</string>
+    <string name="FolderGroupsManage">Manage folder groups</string>
+    <string name="FolderGroupCreate">New folder group</string>
+    <string name="FolderGroupNeedFolders">You need at least two folders that aren\'t in a group.</string>
+    <string name="FolderGroupChoose">Select at least two folders. Drag to change the order of their tabs.</string>
+    <string name="FolderGroupDelete">Delete folder group</string>
+    <string name="FolderGroupDeleteInfo">Remove this group? Its folders and chats will stay intact.</string>
+    <string name="FolderGroupChanged">Your folders changed. Reopen the group to update your selection.</string>
 </resources>
