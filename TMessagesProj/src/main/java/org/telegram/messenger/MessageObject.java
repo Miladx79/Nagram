@@ -13631,6 +13631,15 @@ public class MessageObject {
         return mediaExists;
     }
 
+    // Nagram: forget the quality uris (they keep file:// once cached) so a deleted download is re-checked
+    public void resetVideoQualities() {
+        videoQualitiesCached = null;
+        videoQualities = null;
+        highestQuality = null;
+        thumbQuality = null;
+        cachedQuality = null;
+    }
+
     public void updateQualitiesCached(boolean useFileDatabaseQueue) {
         if (videoQualities == null) {
             cachedQuality = null;
