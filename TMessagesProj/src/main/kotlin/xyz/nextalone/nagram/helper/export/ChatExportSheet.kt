@@ -22,6 +22,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
@@ -69,13 +71,30 @@ internal class ChatExportSheet(
     private lateinit var limitCard: View
     private lateinit var limitValue: TextView
     private lateinit var limitSlider: LimitSlider
+    private lateinit var actionsBar: LinearLayout
+    private var navBarExtra = 0
 
     init {
         setApplyBottomPadding(false)
         setApplyTopPadding(false)
         fixNavigationBar(sheetColor)
 
-        val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val root = object : LinearLayout(context) {
+            // never taller than the screen: stop below the status bar, the list scrolls inside
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                var heightSpec = heightMeasureSpec
+                if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                    val max = MeasureSpec.getSize(heightMeasureSpec) - AndroidUtilities.statusBarHeight - dp(32f)
+                    if (max > 0) heightSpec = MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST)
+                }
+                super.onMeasure(widthMeasureSpec, heightSpec)
+            }
+
+            override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+                super.onLayout(changed, l, t, r, b)
+                keepActionsAboveNavBar(this)
+            }
+        }.apply { orientation = LinearLayout.VERTICAL }
 
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -496,12 +515,30 @@ internal class ChatExportSheet(
         return header
     }
 
+    // BottomSheet normally lifts the sheet above the navigation bar; if it did not
+    // (insets missing / edge-to-edge), pad the buttons up by the part that is covered.
+    private fun keepActionsAboveNavBar(root: View) {
+        val sheet = root.parent as? View ?: return
+        val window = sheet.parent as? View ?: return
+        if (window.height <= 0 || root.height <= 0) return
+        val nav = ViewCompat.getRootWindowInsets(root)
+            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        val gap = window.height - (sheet.top + root.bottom)
+        val extra = (nav - gap).coerceAtLeast(0)
+        if (extra == navBarExtra) return
+        navBarExtra = extra
+        root.post {
+            actionsBar.setPadding(dp(16f), dp(12f), dp(16f), dp(ACTIONS_BOTTOM_DP) + navBarExtra)
+        }
+    }
+
     private fun buildActions(context: Context): View {
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f), dp(12f), dp(16f), dp(12f))
+            setPadding(dp(16f), dp(12f), dp(16f), dp(ACTIONS_BOTTOM_DP))
             setBackgroundColor(sheetColor)
         }
+        actionsBar = bar
         bar.addView(View(context).apply {
             setBackgroundColor(Theme.getColor(Theme.key_divider))
         }, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0f, -12f, 0f, 12f))
@@ -735,6 +772,8 @@ internal class ChatExportSheet(
 
 private val COUNT_PRESETS = intArrayOf(1_000, 5_000, 20_000, 50_000, 100_000)
 private const val MAX_COUNT = 10_000_000
+
+private const val ACTIONS_BOTTOM_DP = 16f
 
 // log scale: progress 0..1 -> 1..1024 MB
 private fun mbForProgress(p: Float): Int =
