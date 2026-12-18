@@ -13,7 +13,9 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -27,6 +29,7 @@ import androidx.core.view.WindowInsetsCompat
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.R
+import org.telegram.ui.ActionBar.ActionBar
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BottomSheet
 import org.telegram.ui.ActionBar.Theme
@@ -40,6 +43,8 @@ import org.telegram.ui.Components.SeekBar
 internal class ChatExportSheet(
     context: Context,
     chatTitle: String,
+    /** The screen's header bar (back, avatar, title, ⋮); the sheet never rises above its bottom. */
+    private val headerAnchor: View?,
     private val onExport: (ExportOptions) -> Unit,
 ) : BottomSheet(context, false) {
 
@@ -72,6 +77,8 @@ internal class ChatExportSheet(
     private lateinit var limitValue: TextView
     private lateinit var limitSlider: LimitSlider
     private lateinit var actionsBar: LinearLayout
+    private lateinit var dragHandle: View
+    private lateinit var scroll: ScrollView
     private var navBarExtra = 0
 
     init {
@@ -79,26 +86,18 @@ internal class ChatExportSheet(
         setApplyTopPadding(false)
         fixNavigationBar(sheetColor)
 
-        val root = object : LinearLayout(context) {
-            // never taller than the screen: stop below the status bar, the list scrolls inside
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                var heightSpec = heightMeasureSpec
-                if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-                    val max = MeasureSpec.getSize(heightMeasureSpec) - AndroidUtilities.statusBarHeight - dp(32f)
-                    if (max > 0) heightSpec = MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST)
-                }
-                super.onMeasure(widthMeasureSpec, heightSpec)
-            }
+        val root = DragRoot(context)
 
-            override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-                super.onLayout(changed, l, t, r, b)
-                keepActionsAboveNavBar(this)
-            }
-        }.apply { orientation = LinearLayout.VERTICAL }
+        dragHandle = FrameLayout(context).apply {
+            addView(View(context).apply {
+                background = rounded(getThemedColor(Theme.key_sheet_scrollUp), 2f)
+            }, LayoutHelper.createFrame(36, 4f, Gravity.CENTER_HORIZONTAL or Gravity.TOP, 0f, 8f, 0f, 0f))
+        }
+        root.addView(dragHandle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, HANDLE_AREA_DP))
 
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16f), dp(16f), dp(16f), dp(8f))
+            setPadding(dp(16f), dp(4f), dp(16f), dp(8f))
         }
         content.addView(buildHeader(context, chatTitle), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
 
@@ -185,7 +184,7 @@ internal class ChatExportSheet(
             infoParams(),
         )
 
-        val scroll = ScrollView(context).apply {
+        scroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(content)
@@ -623,6 +622,168 @@ internal class ChatExportSheet(
 
     private fun dp(value: Float) = AndroidUtilities.dp(value)
 
+    /**
+     * Top limit for the sheet, in the coordinates of the BottomSheet container: the bottom of the
+     * screen's header bar (status bar + ActionBar), never less.
+     */
+    private fun headerLimit(): Int {
+        val loc = IntArray(2)
+        container.getLocationOnScreen(loc)
+        val containerTop = loc[1]
+        var bottom = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight()
+        val anchor = headerAnchor
+        if (anchor != null && anchor.isAttachedToWindow && anchor.visibility == View.VISIBLE && anchor.height > 0) {
+            anchor.getLocationOnScreen(loc)
+            val anchorBottom = loc[1] + anchor.height
+            // a header taller than 40% of the screen is not a plain bar: keep the standard limit
+            if (anchorBottom - containerTop < container.height * 0.4f) bottom = maxOf(bottom, anchorBottom)
+        }
+        return (bottom - containerTop).coerceAtLeast(0)
+    }
+
+    /**
+     * Root of the sheet: caps its height so the sheet stays below the header bar, and lets the
+     * user drag the sheet down to close it (from the handle, or from the content while the list
+     * is scrolled to the top). The decision rules live in [SheetDrag].
+     */
+    private inner class DragRoot(context: Context) : LinearLayout(context) {
+        private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        private var tracker: VelocityTracker? = null
+        private var candidate = false
+        private var dragging = false
+        private var downRawX = 0f
+        private var downRawY = 0f
+        private var baseRawY = 0f
+        private var baseTranslation = 0f
+        private var springBack: ValueAnimator? = null
+
+        init {
+            orientation = VERTICAL
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            var heightSpec = heightMeasureSpec
+            if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                // root bottom = available height - parent bottom padding, so for root top >= limit:
+                // height <= spec + parent top padding + own top margin - limit
+                val sheet = parent as? View
+                val topMargin = (layoutParams as? MarginLayoutParams)?.topMargin ?: 0
+                val max = MeasureSpec.getSize(heightMeasureSpec) + (sheet?.paddingTop ?: 0) + topMargin - headerLimit()
+                if (max > 0) heightSpec = MeasureSpec.makeMeasureSpec(
+                    minOf(max, MeasureSpec.getSize(heightMeasureSpec)), MeasureSpec.AT_MOST,
+                )
+            }
+            super.onMeasure(widthMeasureSpec, heightSpec)
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            keepActionsAboveNavBar(this)
+        }
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean =
+            track(ev) || super.onInterceptTouchEvent(ev)
+
+        override fun onTouchEvent(ev: MotionEvent): Boolean =
+            track(ev) || (ev.actionMasked == MotionEvent.ACTION_DOWN && candidate)
+
+        private fun canStartAt(y: Float): Boolean {
+            if (isDismissed) return false
+            // still opening: leave the sheet's own animation alone
+            if (springBack == null && containerView.translationY != 0f) return false
+            if (y < dragHandle.bottom) return true
+            return y >= scroll.top && y < scroll.bottom && !scroll.canScrollVertically(-1)
+        }
+
+        private fun addMovement(ev: MotionEvent) {
+            val t = tracker ?: VelocityTracker.obtain().also { tracker = it }
+            // raw coordinates: the view itself moves while it is dragged
+            val copy = MotionEvent.obtain(ev)
+            copy.setLocation(ev.rawX, ev.rawY)
+            t.addMovement(copy)
+            copy.recycle()
+        }
+
+        /** Returns true while this view owns the gesture. */
+        private fun track(ev: MotionEvent): Boolean {
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragging = false
+                    candidate = canStartAt(ev.y)
+                    downRawX = ev.rawX
+                    downRawY = ev.rawY
+                    tracker?.clear()
+                    if (candidate) addMovement(ev)
+                    return false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (dragging) {
+                        addMovement(ev)
+                        moveTo(baseTranslation + ev.rawY - baseRawY)
+                        return true
+                    }
+                    if (!candidate) return false
+                    addMovement(ev)
+                    val dx = ev.rawX - downRawX
+                    val dy = ev.rawY - downRawY
+                    if (SheetDrag.isDragStart(dx, dy, touchSlop.toFloat())) {
+                        dragging = true
+                        springBack?.cancel()
+                        springBack = null
+                        baseTranslation = containerView.translationY
+                        baseRawY = ev.rawY
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                        return true
+                    }
+                    if (SheetDrag.isOtherGesture(dx, dy, touchSlop.toFloat())) candidate = false
+                    return false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val wasDragging = dragging
+                    if (wasDragging) {
+                        addMovement(ev)
+                        val t = tracker
+                        t?.computeCurrentVelocity(1000)
+                        val velocityY = if (ev.actionMasked == MotionEvent.ACTION_UP) t?.yVelocity ?: 0f else 0f
+                        release(velocityY)
+                    }
+                    dragging = false
+                    candidate = false
+                    tracker?.recycle()
+                    tracker = null
+                    return wasDragging
+                }
+            }
+            return dragging
+        }
+
+        private fun moveTo(translation: Float) {
+            containerView.translationY = translation.coerceAtLeast(0f)
+            container.invalidate()
+        }
+
+        private fun release(velocityY: Float) {
+            val translation = containerView.translationY
+            val density = AndroidUtilities.density
+            if (SheetDrag.shouldDismiss(translation, containerView.height.toFloat(), velocityY, density)) {
+                dismiss()
+                return
+            }
+            if (translation <= 0f) return
+            springBack = ValueAnimator.ofFloat(translation, 0f).apply {
+                duration = SheetDrag.springBackDuration(translation, density)
+                interpolator = CubicBezierInterpolator.EASE_OUT_QUINT
+                addUpdateListener { moveTo(it.animatedValue as Float) }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (springBack === animation) springBack = null
+                    }
+                })
+                start()
+            }
+        }
+    }
+
     private inner class MediaHeader(context: Context, private val onMaster: () -> Unit) :
         TextCheckCell2(context, resourcesProvider) {
         private var locked = false
@@ -774,6 +935,7 @@ private val COUNT_PRESETS = intArrayOf(1_000, 5_000, 20_000, 50_000, 100_000)
 private const val MAX_COUNT = 10_000_000
 
 private const val ACTIONS_BOTTOM_DP = 16f
+private const val HANDLE_AREA_DP = 20
 
 // log scale: progress 0..1 -> 1..1024 MB
 private fun mbForProgress(p: Float): Int =
