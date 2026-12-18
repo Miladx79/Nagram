@@ -1164,7 +1164,7 @@
     <string name="OpenByUserId">Open by ID in messages</string>
     <string name="OpenByUserIdInfo">Show a direct profile shortcut when tapping numbers in chats.</string>
     <string name="ShowMediaSize">Show media size</string>
-    <string name="ShowMediaSizeDesc">File size on photos and next to the duration of voice messages</string>
+    <string name="ShowMediaSizeDesc">File size on photos, videos and GIFs and next to the duration of voice messages</string>
     <string name="SendAsSinglePhoto">Send as one photo</string>
     <string name="SendAsSinglePhotoAlbum">Album layout</string>
     <string name="SendAsSinglePhotoVertical">Vertical</string>
@@ -1523,4 +1523,6 @@
     <string name="AIRoleFun">Joker</string>
     <string name="AIRoleFunPrompt">You are a witty, good-natured comedian. Reply to the user\'s message with humor: a clever joke, pun or playful comeback related to it, kind and never offensive.\nKeep it short.\nReply in the language the user writes in.</string>
     <string name="LlmTestSwitchedModel">Switched the model to %1$s, which this key can use.</string>
+    <string name="CleanMediaMetadata">Remove media metadata before sending</string>
+    <string name="CleanMediaMetadataDesc">Remove location, camera and date tags from JPEG, PNG, WebP, HEIC, MP4 and MOV files you send, including when sent as files. A cleaned copy is sent; the original stays unchanged, and is sent as-is if cleaning fails.</string>
 </resources>
