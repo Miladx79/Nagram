@@ -8004,7 +8004,8 @@ public class MessageObject {
             captionTranslated = false;
         }
         if (!isMediaEmpty() && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) && !TextUtils.isEmpty(text)) {
-            caption = Emoji.replaceEmoji(text, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
+            // na: Zalgo filter also for captions; fill keeps the entity offsets
+            caption = Emoji.replaceEmoji(xyz.nextalone.nagram.helper.ZalgoFilter.display(text), Theme.chat_msgTextPaint.getFontMetricsInt(), false);
             caption = replaceAnimatedEmoji(caption, entities, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
 
             boolean hasEntities;

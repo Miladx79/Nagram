@@ -63,7 +63,7 @@ public class MentionCell extends LinearLayout {
             @Override
             public void setText(CharSequence text, BufferType type) {
                 text = Emoji.replaceEmoji(text, getPaint().getFontMetricsInt(), false);
-                super.setText(text, type);
+                super.setText(xyz.nextalone.nagram.helper.ZalgoFilter.display(text), type);
             }
         };
         ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
@@ -258,7 +258,7 @@ public class MentionCell extends LinearLayout {
             nameTextView.setText(command);
         }
 
-        usernameTextView.setText(Emoji.replaceEmoji(help, usernameTextView.getPaint().getFontMetricsInt(), false));
+        usernameTextView.setText(Emoji.replaceEmoji(xyz.nextalone.nagram.helper.ZalgoFilter.display(help), usernameTextView.getPaint().getFontMetricsInt(), false));
     }
 
     public void setIsDarkTheme(boolean isDarkTheme) {

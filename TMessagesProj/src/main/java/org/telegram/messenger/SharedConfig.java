@@ -1620,7 +1620,8 @@ public class SharedConfig {
 
     public static void saveProxyList() {
         List<ProxyInfo> infoToSerialize = new ArrayList<>(proxyList);
-        Collections.sort(infoToSerialize, (o1, o2) -> {
+        // na: "Date added" order of the proxy list tools keeps the list as it is (newest first)
+        if (!xyz.nextalone.nagram.helper.ProxyListToolsHelper.sortByDate()) Collections.sort(infoToSerialize, (o1, o2) -> {
             long bias1 = SharedConfig.currentProxy == o1 ? -200000 : 0;
             if (!o1.available) {
                 bias1 += 100000;

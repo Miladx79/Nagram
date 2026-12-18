@@ -139,7 +139,7 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
             @Override
             public void setText(CharSequence text, BufferType type) {
                 text = Emoji.replaceEmoji(text, getPaint().getFontMetricsInt(), false);
-                super.setText(text, type);
+                super.setText(xyz.nextalone.nagram.helper.ZalgoFilter.display(text), type);
             }
         };
         NotificationCenter.listenEmojiLoading(nameTextView);

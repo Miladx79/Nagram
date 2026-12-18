@@ -651,7 +651,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         if (nameWidth < 0) {
             nameWidth = 0;
         }
-        CharSequence nameStringFinal = TextUtils.ellipsize(nameString, currentNamePaint, nameWidth - dp(12), TextUtils.TruncateAt.END);
+        CharSequence nameStringFinal = TextUtils.ellipsize(xyz.nextalone.nagram.helper.ZalgoFilter.display(nameString), currentNamePaint, nameWidth - dp(12), TextUtils.TruncateAt.END);
         if (nameStringFinal != null) {
             nameStringFinal = Emoji.replaceEmoji(nameStringFinal, currentNamePaint.getFontMetricsInt(), false);
         }
@@ -736,7 +736,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         }
 
         if (!TextUtils.isEmpty(statusString)) {
-            CharSequence statusStringFinal = TextUtils.ellipsize(statusString, currentStatusPaint, statusWidth - dp(12), TextUtils.TruncateAt.END);
+            CharSequence statusStringFinal = TextUtils.ellipsize(xyz.nextalone.nagram.helper.ZalgoFilter.display(statusString), currentStatusPaint, statusWidth - dp(12), TextUtils.TruncateAt.END);
             statusLayout = new StaticLayout(statusStringFinal, currentStatusPaint, statusWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
             nameTop = dp(9);
             nameLockTop -= dp(10);
