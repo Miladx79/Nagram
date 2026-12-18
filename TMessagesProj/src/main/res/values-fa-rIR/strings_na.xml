@@ -1158,7 +1158,7 @@
     <string name="OpenByUserId">باز کردن با شناسه در پیام‌ها</string>
     <string name="OpenByUserIdInfo">هنگام ضربه روی اعداد در گفتگوها، میان‌بر مستقیم به نمایه نشان داده شود.</string>
     <string name="ShowMediaSize">نمایش اندازه رسانه</string>
-    <string name="ShowMediaSizeDesc">حجم فایل روی عکس‌ها و کنار مدت پیام‌های صوتی</string>
+    <string name="ShowMediaSizeDesc">حجم فایل روی عکس‌ها، ویدیوها و گیف‌ها و کنار مدت پیام‌های صوتی</string>
     <string name="SendAsSinglePhoto">ارسال به‌صورت یک عکس</string>
     <string name="SendAsSinglePhotoAlbum">چیدمان آلبوم</string>
     <string name="SendAsSinglePhotoVertical">عمودی</string>
@@ -1517,4 +1517,6 @@
     <string name="AIRoleFun">شوخ‌طبع</string>
     <string name="AIRoleFunPrompt">تو یک کمدین بذله‌گو و خوش‌قلب هستی. به پیام کاربر با شوخ‌طبعی پاسخ بده: یک لطیفه، بازی با کلمات یا جواب بامزهٔ مرتبط، مهربان و هرگز توهین‌آمیز.\nکوتاه بنویس.\nبه همان زبانی پاسخ بده که کاربر می‌نویسد.</string>
     <string name="LlmTestSwitchedModel">مدل به %1$s تغییر کرد که با این کلید قابل استفاده است.</string>
+    <string name="CleanMediaMetadata">حذف فراداده پیش از ارسال</string>
+    <string name="CleanMediaMetadataDesc">مکان، اطلاعات دوربین و تاریخ از عکس‌ها و ویدیوهای JPEG، PNG، WebP، HEIC، MP4 و MOV (حتی هنگام ارسال به‌صورت فایل) حذف می‌شوند. یک نسخهٔ پاک‌شده ارسال می‌شود و فایل اصلی تغییر نمی‌کند؛ اگر پاک‌سازی ممکن نباشد، همان فایل اصلی ارسال می‌شود.</string>
 </resources>

@@ -24031,6 +24031,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return currentMessagesGroup;
     }
 
+    // Nagram: read by MediaSizeHelper to fade its badge while the stock size/duration box is shown
+    public float getAnimatingDrawVideoImageButtonProgress() {
+        return animatingDrawVideoImageButtonProgress;
+    }
+
     public MessageObject.GroupedMessagePosition getCurrentPosition() {
         return currentPosition;
     }

@@ -3164,7 +3164,14 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
-    // file size badge on photos and size next to the duration of voice messages (from entinyGram)
+    // entinyGram FE198 (2e260092): remove location, camera and date tags from outgoing media copies
+    val cleanMediaMetadata =
+        addConfig(
+            "CleanMediaMetadata",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // file size badge on photos, videos, GIFs and size next to the duration of voice messages (from entinyGram)
     val showMediaSize =
         addConfig(
             "ShowMediaSize",

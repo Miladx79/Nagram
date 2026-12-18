@@ -9634,7 +9634,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 extension = null;
             }
         }
-        final File f = new File(path);
+        File f = new File(path);
         if (!f.exists() || f.length() == 0) {
             return ERROR_TYPE_UNSUPPORTED;
         }
@@ -9646,6 +9646,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         boolean isEncrypted = DialogObject.isEncryptedDialog(dialogId);
 
         String name = f.getName();
+        if (NaConfig.INSTANCE.getCleanMediaMetadata().Bool()) {
+            // na: send a temporary copy without location/camera/date tags; the original is sent on any failure
+            final String cleanPath = xyz.nextalone.nagram.helper.MediaSendHelper.cleanUpload(path);
+            if (cleanPath != null && !cleanPath.equals(path)) {
+                path = cleanPath;
+                originalPath = cleanPath;
+                f = new File(cleanPath);
+            }
+        }
         String ext = "";
         if (extension != null) {
             ext = extension;
@@ -11112,7 +11121,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
         }
         final long forcedPollGroupId = pollSendParams != null ? pollSendParams.groupId : 0;
-        final boolean forceDisableCheckSentMedia = forcedPollGroupId != 0;
+        final boolean inu_cleanMetadata = NaConfig.INSTANCE.getCleanMediaMetadata().Bool();
+        final boolean forceDisableCheckSentMedia = forcedPollGroupId != 0 || inu_cleanMetadata;
         final boolean groupMediaFinal = groupMedia;
         mediaSendQueue.postRunnable(() -> {
             long beginTime = System.currentTimeMillis();
@@ -11662,6 +11672,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                     document.flags |= 1;
                                 }
                             }
+                            if (inu_cleanMetadata && !TextUtils.isEmpty(info.coverPath)) {
+                                info.coverPath = xyz.nextalone.nagram.helper.MediaSendHelper.cleanUpload(info.coverPath);
+                            }
                             if (cover == null) {
                                 cover = ImageLoader.fileToSize(info.coverPath, false);
                             }
@@ -11686,6 +11699,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 File cacheFile = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), fileName);
                                 SharedConfig.saveConfig();
                                 path = cacheFile.getAbsolutePath();
+                            } else if (inu_cleanMetadata) {
+                                final String cleanPath = xyz.nextalone.nagram.helper.MediaSendHelper.cleanUpload(path);
+                                if (cleanPath != null && !cleanPath.equals(path)) {
+                                    path = cleanPath;
+                                    originalPath = cleanPath;
+                                }
                             }
                             final TLRPC.TL_document videoFinal = document;
                             final String parentFinal = parentObject;
@@ -12339,8 +12358,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             String thumbKey = null;
 
             if (videoEditedInfo != null || videoPath.endsWith("mp4") || isRound) {
+                final boolean inu_cleanMetadata = NaConfig.INSTANCE.getCleanMediaMetadata().Bool();
                 String path = videoPath;
-                String originalPath = videoPath;
+                if (inu_cleanMetadata && (videoEditedInfo == null || !videoEditedInfo.needConvert())) {
+                    final String cleanPath = xyz.nextalone.nagram.helper.MediaSendHelper.cleanUpload(path);
+                    if (cleanPath != null) {
+                        path = cleanPath;
+                    }
+                }
+                String originalPath = path;
                 File temp = new File(originalPath);
                 long startTime = 0;
 
@@ -12362,7 +12388,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
                 TLRPC.TL_document document = null;
                 String parentObject = null;
-                if (!isEncrypted && ttl == 0 && (videoEditedInfo == null || videoEditedInfo.filterState == null && videoEditedInfo.paintPath == null && videoEditedInfo.mediaEntities == null && videoEditedInfo.cropState == null)) {
+                if (!inu_cleanMetadata && !isEncrypted && ttl == 0 && (videoEditedInfo == null || videoEditedInfo.filterState == null && videoEditedInfo.paintPath == null && videoEditedInfo.mediaEntities == null && videoEditedInfo.cropState == null)) {
                     Object[] sentData = accountInstance.getMessagesStorage().getSentFile(originalPath, !isEncrypted ? MessagesStorage.SENT_FILE_TYPE_VIDEO : MessagesStorage.SENT_FILE_TYPE_VIDEO_ENCRYPTED);
                     if (sentData != null && sentData[0] instanceof TLRPC.TL_document) {
                         document = (TLRPC.TL_document) sentData[0];
@@ -12499,7 +12525,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
                 TLRPC.PhotoSize cover = null;
                 if (cover == null) {
-                    cover = ImageLoader.fileToSize(coverPath, false);
+                    cover = ImageLoader.fileToSize(inu_cleanMetadata && !TextUtils.isEmpty(coverPath)
+                            ? xyz.nextalone.nagram.helper.MediaSendHelper.cleanUpload(coverPath) : coverPath, false);
                 }
                 if (cover == null && coverPhoto != null) {
                     cover = new ImageLoader.PhotoSizeFromPhoto(coverPhoto);
