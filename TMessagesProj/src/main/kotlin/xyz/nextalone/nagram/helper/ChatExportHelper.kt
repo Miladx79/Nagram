@@ -48,7 +48,7 @@ object ChatExportHelper {
             return
         }
         val title = ExportPeers.dialogTitle(controller, dialogId)
-        ChatExportSheet(context, title) { options ->
+        ChatExportSheet(context, title, fragment.getActionBar()) { options ->
             ChatExportManager.start(fragment, currentAccount, dialogId, title, options)
         }.show()
     }
