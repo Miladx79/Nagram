@@ -124,6 +124,7 @@ import tw.nekomimi.nekogram.ui.PinnedStickerHelper;
 import com.radolyn.ayugram.proprietary.AyuHistoryHook;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.ExternalStickerCacheHelper;
+import xyz.nextalone.nagram.helper.UnlimitedRecentsHelper;
 
 @SuppressWarnings("unchecked")
 public class MediaDataController extends BaseController {
@@ -922,7 +923,8 @@ public class MediaDataController extends BaseController {
         if (type == TYPE_PREMIUM_STICKERS) {
             return new ArrayList<>(recentStickers[type]);
         }
-        ArrayList<TLRPC.Document> result = new ArrayList<>(arrayList.subList(0, Math.min(arrayList.size(), NekoConfig.maxRecentStickerCount.Int())));
+        int shownCount = type == TYPE_IMAGE && NaConfig.INSTANCE.getUnlimitedRecentStickers().Bool() ? UnlimitedRecentsHelper.LOCAL_LIMIT : NekoConfig.maxRecentStickerCount.Int();
+        ArrayList<TLRPC.Document> result = new ArrayList<>(arrayList.subList(0, Math.min(arrayList.size(), shownCount)));
         if (firstEmpty && !result.isEmpty() && !StickersAlert.DISABLE_STICKER_EDITOR) {
             result.add(0, new TLRPC.TL_documentEmpty());
         }
@@ -1026,7 +1028,7 @@ public class MediaDataController extends BaseController {
                     }
                 });
             }
-            maxCount = getMessagesController().maxRecentStickersCount;
+            maxCount = isUnlimitedRecents(type, false) ? UnlimitedRecentsHelper.LOCAL_LIMIT : getMessagesController().maxRecentStickersCount;
         }
         if (recentStickers[type].size() > maxCount || remove) {
             TLRPC.Document old = remove ? document : recentStickers[type].remove(recentStickers[type].size() - 1);
@@ -1121,7 +1123,11 @@ public class MediaDataController extends BaseController {
         if (!found) {
             recentGifs.add(0, document);
         }
-        if ((recentGifs.size() > getMessagesController().config.savedGifsLimitDefault.get() && !UserConfig.getInstance(currentAccount).isPremium()) || recentGifs.size() > getMessagesController().config.savedGifsLimitPremium.get()) {
+        final boolean unlimitedGifs = isUnlimitedRecents(0, true);
+        final boolean overLimit = unlimitedGifs
+                ? recentGifs.size() > UnlimitedRecentsHelper.LOCAL_LIMIT
+                : (recentGifs.size() > getMessagesController().config.savedGifsLimitDefault.get() && !UserConfig.getInstance(currentAccount).isPremium()) || recentGifs.size() > getMessagesController().config.savedGifsLimitPremium.get();
+        if (overLimit) {
             TLRPC.Document old = recentGifs.remove(recentGifs.size() - 1);
             getMessagesStorage().getStorageQueue().postRunnable(() -> {
                 try {
@@ -1130,7 +1136,7 @@ public class MediaDataController extends BaseController {
                     FileLog.e(e);
                 }
             });
-            if (showReplaceBulletin) {
+            if (showReplaceBulletin && !unlimitedGifs) {
                 AndroidUtilities.runOnUIThread(() -> {
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_STICKER, document, StickerSetBulletinLayout.TYPE_REPLACED_TO_FAVORITES_GIFS);
                 });
@@ -2090,14 +2096,26 @@ public class MediaDataController extends BaseController {
         return result;
     }
 
+    private boolean isUnlimitedRecents(int type, boolean gif) {
+        if (gif) {
+            return NaConfig.INSTANCE.getUnlimitedSavedGifs().Bool();
+        }
+        return type == TYPE_IMAGE && NaConfig.INSTANCE.getUnlimitedRecentStickers().Bool();
+    }
+
     protected void processLoadedRecentDocuments(int type, ArrayList<TLRPC.Document> documents, boolean gif, int date, boolean replace) {
+        // Nagram: unlimited recents keep the local items the server list dropped (server sync itself is untouched)
+        final boolean keepLocalExtras = replace && documents != null && isUnlimitedRecents(type, gif);
         if (documents != null) {
             getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                ArrayList<TLRPC.Document> toSave = documents;
                 try {
                     SQLiteDatabase database = getMessagesStorage().getDatabase();
                     int maxCount;
                     if (gif) {
-                        maxCount = getMessagesController().maxRecentGifsCount;
+                        maxCount = isUnlimitedRecents(type, true) ? UnlimitedRecentsHelper.LOCAL_LIMIT : getMessagesController().maxRecentGifsCount;
+                    } else if (isUnlimitedRecents(type, false)) {
+                        maxCount = UnlimitedRecentsHelper.LOCAL_LIMIT;
                     } else {
                         if (type == TYPE_GREETINGS || type == TYPE_PREMIUM_STICKERS) {
                             maxCount = 200;
@@ -2107,10 +2125,6 @@ public class MediaDataController extends BaseController {
                             maxCount = getMessagesController().maxRecentStickersCount;
                         }
                     }
-                    database.beginTransaction();
-
-                    SQLitePreparedStatement state = database.executeFast("REPLACE INTO web_recent_v3 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                    int count = documents.size();
                     int cacheType;
                     if (gif) {
                         cacheType = 2;
@@ -2127,6 +2141,28 @@ public class MediaDataController extends BaseController {
                     } else {
                         cacheType = 5;
                     }
+                    if (keepLocalExtras) {
+                        ArrayList<TLRPC.Document> local = new ArrayList<>();
+                        SQLiteCursor cursor = database.queryFinalized("SELECT document FROM web_recent_v3 WHERE type = " + cacheType + " ORDER BY date DESC");
+                        while (cursor.next()) {
+                            if (!cursor.isNull(0)) {
+                                NativeByteBuffer data = cursor.byteBufferValue(0);
+                                if (data != null) {
+                                    TLRPC.Document document = TLRPC.Document.TLdeserialize(data, data.readInt32(false), false);
+                                    if (document != null) {
+                                        local.add(document);
+                                    }
+                                    data.reuse();
+                                }
+                            }
+                        }
+                        cursor.dispose();
+                        toSave = UnlimitedRecentsHelper.mergeKeepLocal(documents, local, d -> d.id, UnlimitedRecentsHelper.LOCAL_LIMIT);
+                    }
+                    database.beginTransaction();
+
+                    SQLitePreparedStatement state = database.executeFast("REPLACE INTO web_recent_v3 VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                    int count = toSave.size();
                     if (replace) {
                         database.executeFast("DELETE FROM web_recent_v3 WHERE type = " + cacheType).stepThis().dispose();
                     }
@@ -2134,7 +2170,7 @@ public class MediaDataController extends BaseController {
                         if (a == maxCount) {
                             break;
                         }
-                        TLRPC.Document document = documents.get(a);
+                        TLRPC.Document document = toSave.get(a);
                         state.requery();
                         state.bindString(1, "" + document.id);
                         state.bindInteger(2, cacheType);
@@ -2163,6 +2199,17 @@ public class MediaDataController extends BaseController {
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
+                if (keepLocalExtras) {
+                    final ArrayList<TLRPC.Document> merged = toSave;
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (gif) {
+                            recentGifs = merged;
+                        } else {
+                            recentStickers[type] = merged;
+                        }
+                        getNotificationCenter().postNotificationName(NotificationCenter.recentDocumentsDidLoad, gif, type);
+                    });
+                }
             });
         }
         if (date == 0) {
@@ -2190,7 +2237,7 @@ public class MediaDataController extends BaseController {
                     }
 
                 }
-                if (documents != null) {
+                if (documents != null && !keepLocalExtras) {
                     if (gif) {
                         recentGifs = documents;
                     } else {

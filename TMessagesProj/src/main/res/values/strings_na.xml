@@ -302,6 +302,13 @@
     <string name="NavigationAnimationSpring">Navigation spring animation</string>
     <string name="UseSystemPhotoPicker">System photo picker compatibility</string>
     <string name="UseSystemPhotoPickerDesc">On Android 13 and later, use the system photo picker for gallery attachments without requesting full photo and video access.</string>
+    <string name="UnlimitedRecentStickers">Unlimited recent stickers</string>
+    <string name="UnlimitedRecentStickersDesc">Keep recent stickers locally beyond the server limit and show all of them (up to 1000). Extra stickers stay on this device only.</string>
+    <string name="UnlimitedSavedGifs">Unlimited saved GIFs</string>
+    <string name="UnlimitedSavedGifsDesc">Keep saved GIFs locally beyond the server limit (up to 1000). Extra GIFs stay on this device only.</string>
+    <string name="QrScanFromGallery">Scan QR codes from gallery</string>
+    <string name="QrScanFromGalleryDesc">Show a gallery button in every QR scan screen (link desktop device, proxy, contacts and more) to read a QR code from a saved image.</string>
+    <string name="QrNotFoundInImage">No valid QR code found in this image</string>
     <string name="TabStyle">Tab Style</string>
     <string name="TabStylePure">Pure</string>
     <string name="TabStylePills">Pills</string>

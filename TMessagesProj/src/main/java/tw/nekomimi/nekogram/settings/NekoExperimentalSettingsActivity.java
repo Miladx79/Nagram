@@ -117,6 +117,9 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell bluetoothCallControlsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBluetoothCallControls(), LocaleController.getString(R.string.BluetoothCallControlsDesc)));
     private final AbstractConfigCell navigationAnimationSpringRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNavigationAnimationSpring()));
     private final AbstractConfigCell useSystemPhotoPickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemPhotoPicker(), LocaleController.getString(R.string.UseSystemPhotoPickerDesc)));
+    private final AbstractConfigCell unlimitedRecentStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedRecentStickers(), LocaleController.getString(R.string.UnlimitedRecentStickersDesc)));
+    private final AbstractConfigCell unlimitedSavedGifsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedSavedGifs(), LocaleController.getString(R.string.UnlimitedSavedGifsDesc)));
+    private final AbstractConfigCell qrScanFromGalleryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getQrScanFromGallery(), LocaleController.getString(R.string.QrScanFromGalleryDesc)));
     private final AbstractConfigCell divider0 = cellGroup.appendCell(new ConfigCellDivider());
 
     

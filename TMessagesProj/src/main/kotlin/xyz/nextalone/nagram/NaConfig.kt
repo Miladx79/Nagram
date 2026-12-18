@@ -1393,6 +1393,24 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val unlimitedRecentStickers =
+        addConfig(
+            "UnlimitedRecentStickers",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val unlimitedSavedGifs =
+        addConfig(
+            "UnlimitedSavedGifs",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val qrScanFromGallery =
+        addConfig(
+            "QrScanFromGallery",
+            ConfigItem.configTypeBool,
+            false
+        )
     var tabStyle =
         addConfig(
             "TabStyle",

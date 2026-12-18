@@ -47,6 +47,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
@@ -69,6 +70,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MrzRecognizer;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
@@ -86,6 +88,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.AnimationProperties;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkPath;
@@ -95,6 +98,8 @@ import org.telegram.ui.Components.URLSpanNoUnderline;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+
+import xyz.nextalone.nagram.NaConfig;
 
 public class CameraScanActivity extends BaseFragment {
 
@@ -152,6 +157,24 @@ public class CameraScanActivity extends BaseFragment {
 
     private boolean needGalleryButton;
     private boolean any;
+
+    // Nagram: "Scan QR codes from gallery" (NaConfig.qrScanFromGallery)
+    private static final int GALLERY_REQUEST_CODE = 31003;
+    private boolean useGalleryScan;
+    private volatile boolean galleryQrFound;
+    private final NotificationCenter.NotificationCenterDelegate galleryResultObserver = new NotificationCenter.NotificationCenterDelegate() {
+        @Override
+        public void didReceivedNotification(int id, int account, Object... args) {
+            if (args.length < 3 || !(args[0] instanceof Integer) || (int) args[0] != GALLERY_REQUEST_CODE) {
+                return;
+            }
+            NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.onActivityResultReceived);
+            Intent data = args[2] instanceof Intent ? (Intent) args[2] : null;
+            if (args[1] instanceof Integer && (int) args[1] == Activity.RESULT_OK && data != null && data.getData() != null) {
+                scanGalleryImage(null, data.getData());
+            }
+        }
+    };
 
     private int currentType;
 
@@ -353,6 +376,7 @@ public class CameraScanActivity extends BaseFragment {
             portraitRequest.release();
             portraitRequest = null;
         }
+        NotificationCenter.getGlobalInstance().removeObserver(galleryResultObserver, NotificationCenter.onActivityResultReceived);
         /*if (visionQrReader != null) {
             visionQrReader.release();
         }*/
@@ -456,7 +480,7 @@ public class CameraScanActivity extends BaseFragment {
                     recognizedMrzView.layout(0, getMeasuredHeight() - recognizedMrzView.getMeasuredHeight(), getMeasuredWidth(), getMeasuredHeight());
 
                     int x;
-                    if (needGalleryButton) {
+                    if (galleryButton != null) {
                         x = width / 2 + dp(35);
                     } else {
                         x = width / 2 - flashButton.getMeasuredWidth() / 2;
@@ -750,7 +774,8 @@ public class CameraScanActivity extends BaseFragment {
             }
             viewGroup.addView(recognizedMrzView);
 
-            if (needGalleryButton) {
+            useGalleryScan = isQr() && NaConfig.INSTANCE.getQrScanFromGallery().Bool();
+            if (needGalleryButton || useGalleryScan) {
                 galleryButton = new ImageView(context);
                 galleryButton.setScaleType(ImageView.ScaleType.CENTER);
                 galleryButton.setImageResource(R.drawable.qr_gallery);
@@ -778,6 +803,13 @@ public class CameraScanActivity extends BaseFragment {
                     fragment.setDelegate(new PhotoAlbumPickerActivity.PhotoAlbumPickerActivityDelegate() {
                         @Override
                         public void didSelectPhotos(ArrayList<SendMessagesHelper.SendingMediaInfo> photos, boolean notify, int scheduleDate) {
+                            if (useGalleryScan) {
+                                if (photos != null && !photos.isEmpty() && photos.get(0) != null && (photos.get(0).path != null || photos.get(0).uri != null)) {
+                                    SendMessagesHelper.SendingMediaInfo info = photos.get(0);
+                                    scanGalleryImage(info.path, info.path == null ? info.uri : null);
+                                }
+                                return;
+                            }
                             try {
                                 if (!photos.isEmpty()) {
                                     SendMessagesHelper.SendingMediaInfo info = photos.get(0);
@@ -803,6 +835,12 @@ public class CameraScanActivity extends BaseFragment {
                             try {
                                 Intent photoPickerIntent = new Intent(Intent.ACTION_PICK);
                                 photoPickerIntent.setType("image/*");
+                                if (useGalleryScan) {
+                                    // the sheet's fragment never gets onActivityResultFragment, so listen globally
+                                    NotificationCenter.getGlobalInstance().addObserver(galleryResultObserver, NotificationCenter.onActivityResultReceived);
+                                    getParentActivity().startActivityForResult(photoPickerIntent, GALLERY_REQUEST_CODE);
+                                    return;
+                                }
                                 getParentActivity().startActivityForResult(photoPickerIntent, 11);
                             } catch (Exception e) {
                                 FileLog.e(e);
@@ -1131,8 +1169,59 @@ public class CameraScanActivity extends BaseFragment {
 
     private float averageProcessTime = 0;
     private long processTimesCount = 0;
+
+    private void scanGalleryImage(String path, Uri uri) {
+        Utilities.globalQueue.postRunnable(() -> {
+            QrResult res = null;
+            try {
+                Point screenSize = AndroidUtilities.getRealScreenSize();
+                Bitmap bitmap = ImageLoader.loadBitmap(path, uri, screenSize.x, screenSize.y, true);
+                if (bitmap != null) {
+                    res = tryReadQr(null, null, 0, 0, 0, bitmap);
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            final String text = res != null ? res.text : null;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (isFinishing() || recognized || galleryQrFound) {
+                    return;
+                }
+                if (TextUtils.isEmpty(text)) {
+                    String message = LocaleController.getString(currentType == TYPE_QR_LOGIN ? R.string.AuthAnotherClientNotFound : R.string.QrNotFoundInImage);
+                    if (getLayoutContainer() != null) {
+                        BulletinFactory.of(this).createErrorBulletin(message).show();
+                    } else if (getParentActivity() != null) {
+                        Toast.makeText(getParentActivity(), message, Toast.LENGTH_SHORT).show();
+                    }
+                    return;
+                }
+                if (currentType != TYPE_QR_WEB_BOT) {
+                    // web bot scanners stay open and keep scanning, like after a camera hit
+                    galleryQrFound = true;
+                }
+                final boolean[] done = new boolean[1];
+                Runnable onFound = () -> {
+                    if (done[0]) {
+                        return;
+                    }
+                    done[0] = true;
+                    if (delegate != null) {
+                        delegate.didFindQr(text);
+                    }
+                    if (currentType != TYPE_QR_WEB_BOT) {
+                        finishFragment();
+                    }
+                };
+                if (delegate == null || !delegate.processQr(text, () -> AndroidUtilities.runOnUIThread(onFound))) {
+                    onFound.run();
+                }
+            });
+        });
+    }
+
     public void processShot(Bitmap bitmap) {
-        if (cameraView == null) {
+        if (cameraView == null || galleryQrFound) {
             return;
         }
         final long from = SystemClock.elapsedRealtime();
@@ -1317,7 +1406,7 @@ public class CameraScanActivity extends BaseFragment {
         return out;
     }
 
-    private QrResult tryReadQr(byte[] data, Size size, int x, int y, int side, Bitmap bitmap) {
+    private synchronized QrResult tryReadQr(byte[] data, Size size, int x, int y, int side, Bitmap bitmap) {
         try {
             String text;
             RectF bounds = new RectF();
