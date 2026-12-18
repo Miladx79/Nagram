@@ -28,6 +28,16 @@ public final class ForwardShareSheetHelper {
      * only be forwarded as copies), messages kept after deletion, paid media, scheduled messages, secret chats, invoices.
      */
     public static boolean canUse(int account, Collection<MessageObject> messages) {
+        return canUse(account, messages, false);
+    }
+
+    /**
+     * r13: {@code asCopies} = the caller already checked that the stock forward would send these messages as copies
+     * (Ayu Forward / Forward protected messages as copies, ChatActivity.canCopyForwardSelected). Then protected chats and
+     * messages and messages kept after deletion may use the share sheet too: it sends through the same
+     * SendMessagesHelper.sendMessage, which copies them (NoQuoteForwardHelper) exactly like the "Forward to..." screen.
+     */
+    public static boolean canUse(int account, Collection<MessageObject> messages, boolean asCopies) {
         if (!isEnabled() || messages == null || messages.isEmpty()) {
             return false;
         }
@@ -36,12 +46,12 @@ public final class ForwardShareSheetHelper {
             if (messageObject == null || messageObject.messageOwner == null) {
                 return false;
             }
-            if (messageObject.scheduled || messageObject.messageOwner.noforwards || messageObject.isAyuDeleted()
+            if (messageObject.scheduled || !asCopies && (messageObject.messageOwner.noforwards || messageObject.isAyuDeleted())
                     || messageObject.hasRevealedExtendedMedia() || messageObject.isInvoice()) {
                 return false;
             }
             final long dialogId = messageObject.getDialogId();
-            if (DialogObject.isEncryptedDialog(dialogId) || controller.isPeerNoForwards(dialogId)) {
+            if (DialogObject.isEncryptedDialog(dialogId) || !asCopies && controller.isPeerNoForwards(dialogId)) {
                 return false;
             }
         }
