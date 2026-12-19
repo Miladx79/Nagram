@@ -1543,4 +1543,10 @@
     <string name="FolderGroupDelete">حذف گروه پوشه‌ها</string>
     <string name="FolderGroupDeleteInfo">این گروه حذف شود؟ پوشه‌ها و گفتگوهای آن باقی می‌مانند.</string>
     <string name="FolderGroupChanged">فهرست پوشه‌ها تغییر کرده است. برای به‌روزرسانی انتخابتان، گروه را دوباره باز کنید.</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">صدای محلی (فقط روی این دستگاه)</string>
+    <string name="VoipLocalVolumeHint">صدا و بی‌صدا فقط روی این دستگاه اعمال می‌شود</string>
+    <string name="VoipAdminVolumeHint">تغییرات ممکن است روی سایر اعضا اثر بگذارد</string>
+    <string name="VoipSyncedVolumeHint">تغییرات به تلگرام ارسال می‌شود</string>
+    <string name="VoipResetVolume">بازنشانی صدا</string>
 </resources>

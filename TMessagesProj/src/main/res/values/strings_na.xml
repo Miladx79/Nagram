@@ -1549,4 +1549,10 @@
     <string name="FolderGroupDelete">Delete folder group</string>
     <string name="FolderGroupDeleteInfo">Remove this group? Its folders and chats will stay intact.</string>
     <string name="FolderGroupChanged">Your folders changed. Reopen the group to update your selection.</string>
+    <!-- Per-call volume controls and the scope of changes to other participants. -->
+    <string name="VoipLocalVolume">Local volume only</string>
+    <string name="VoipLocalVolumeHint">Volume and mute apply only here</string>
+    <string name="VoipAdminVolumeHint">Changes may affect other members</string>
+    <string name="VoipSyncedVolumeHint">Changes are sent to Telegram</string>
+    <string name="VoipResetVolume">Reset volume</string>
 </resources>
