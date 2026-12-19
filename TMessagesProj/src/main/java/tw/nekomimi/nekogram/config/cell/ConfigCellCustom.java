@@ -25,8 +25,6 @@ public class ConfigCellCustom extends AbstractConfigCell implements WithKey {
     public static final int CUSTOM_ITEM_HomeLayoutPreview = 986;
     public static final int CUSTOM_ITEM_HomeBottomBarChips = 985;
     public static final int CUSTOM_ITEM_HomeBottomBarWidth = 984;
-    public static final int CUSTOM_ITEM_RecentChatsStyle = 983;
-    public static final int CUSTOM_ITEM_RecentChatsLimit = 982;
 
     public final int type;
     public boolean enabled;

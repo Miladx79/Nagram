@@ -51,9 +51,6 @@ import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.TopicsFragment;
 import org.telegram.utils.glass.source.GlassSourceCrossfade;
 
-import xyz.nextalone.nagram.NaConfig;
-
-import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -62,9 +59,6 @@ public class BackButtonMenuRecent {
 
     private static final int MAX_RECENT_DIALOGS = 25;
     private static final int MAX_DISK_RECENT_DIALOGS = 1000;
-    /** History limit choices of the recent chats picker (entinyGram); the last one is the old fixed size. */
-    public static final int[] HISTORY_LIMITS = {25, 100, 500, MAX_DISK_RECENT_DIALOGS};
-    private static final ArrayList<Runnable> changeListeners = new ArrayList<>();
 
     private static final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekorecentdialogs", Context.MODE_PRIVATE);
     private static final SparseArray<LinkedList<Long>> recentDialogs = new SparseArray<>();
@@ -239,21 +233,6 @@ public class BackButtonMenuRecent {
     }
 
     public static ActionBarPopupWindow show(int currentAccount, BaseFragment fragment, View backButton) {
-        return show(currentAccount, fragment, backButton, false);
-    }
-
-    /**
-     * The recent chats popup under the header of the screen (entinyGram's popup style of the Recent chats menu entry),
-     * opened from the main screen's menu where there is no back button to grow out of.
-     */
-    public static ActionBarPopupWindow showUnderActionBar(BaseFragment fragment) {
-        if (fragment == null || fragment.getActionBar() == null) {
-            return null;
-        }
-        return show(fragment.getCurrentAccount(), fragment, fragment.getActionBar(), true);
-    }
-
-    private static ActionBarPopupWindow show(int currentAccount, BaseFragment fragment, View backButton, boolean underAnchor) {
         if (fragment == null) {
             return null;
         }
@@ -299,7 +278,7 @@ public class BackButtonMenuRecent {
             popupX += location[0];
         }
         int popupY = backButton.getBottom() - backgroundPaddings.top - AndroidUtilities.dp(8);
-        scrimPopupWindow.showAtLocation(fragmentView, Gravity.LEFT | (underAnchor ? Gravity.TOP : Gravity.BOTTOM), popupX, popupY);
+        scrimPopupWindow.showAtLocation(fragmentView, Gravity.LEFT | Gravity.BOTTOM, popupX, popupY);
         scrimPopupWindow.dimBehind();
         return scrimPopupWindow;
     }
@@ -468,7 +447,6 @@ public class BackButtonMenuRecent {
                 }
                 data.cleanup();
             }
-            trimToLimit(recentDialog);
             recentDialogs.put(currentAccount, recentDialog);
         }
         return recentDialog;
@@ -483,74 +461,18 @@ public class BackButtonMenuRecent {
             }
         }
 
-        final int limit = getHistoryLimit();
-        while (!recentDialog.isEmpty() && recentDialog.size() >= limit) {
+        if (recentDialog.size() >= MAX_DISK_RECENT_DIALOGS) {
             recentDialog.removeLast();
         }
         recentDialog.addFirst(dialogId);
         LinkedList<Long> finalRecentDialog = new LinkedList<>(recentDialog);
         Utilities.globalQueue.postRunnable(() -> saveRecentDialogs(currentAccount, finalRecentDialog));
-        notifyRecentChanged();
-    }
-
-    /** How many chats the history keeps: the picker's choice, never more than the old fixed size. */
-    public static int getHistoryLimit() {
-        int limit = NaConfig.INSTANCE.getRecentChatsLimit().Int();
-        if (limit <= 0 || limit > MAX_DISK_RECENT_DIALOGS) {
-            return MAX_DISK_RECENT_DIALOGS;
-        }
-        return limit;
-    }
-
-    private static boolean trimToLimit(LinkedList<Long> recentDialog) {
-        final int limit = getHistoryLimit();
-        boolean trimmed = false;
-        while (recentDialog.size() > limit) {
-            recentDialog.removeLast();
-            trimmed = true;
-        }
-        return trimmed;
-    }
-
-    /** Picker: a smaller history limit drops the oldest chats of every loaded account right away. */
-    public static void setHistoryLimit(int limit) {
-        NaConfig.INSTANCE.getRecentChatsLimit().setConfigInt(limit);
-        for (int i = 0; i < recentDialogs.size(); i++) {
-            final int account = recentDialogs.keyAt(i);
-            final LinkedList<Long> recentDialog = recentDialogs.valueAt(i);
-            if (recentDialog != null && trimToLimit(recentDialog)) {
-                final LinkedList<Long> copy = new LinkedList<>(recentDialog);
-                Utilities.globalQueue.postRunnable(() -> saveRecentDialogs(account, copy));
-            }
-        }
-        notifyRecentChanged();
-    }
-
-    /** Listeners (UI thread) for the side panel and the strip of the main screen. */
-    public static void addChangeListener(Runnable listener) {
-        if (!changeListeners.contains(listener)) {
-            changeListeners.add(listener);
-        }
-    }
-
-    public static void removeChangeListener(Runnable listener) {
-        changeListeners.remove(listener);
-    }
-
-    /** Tells the side panel and the strip (UI thread) that the history or the chosen look changed. */
-    public static void notifyRecentChanged() {
-        AndroidUtilities.runOnUIThread(() -> {
-            for (Runnable listener : new ArrayList<>(changeListeners)) {
-                listener.run();
-            }
-        });
     }
 
     public static void deleteFromRecentDialogs(int currentAccount, long dialogId) {
         LinkedList<Long> recentDialog = getRecentDialogs(currentAccount);
         recentDialog.remove(dialogId);
         Utilities.globalQueue.postRunnable(() -> saveRecentDialogs(currentAccount, recentDialog));
-        notifyRecentChanged();
     }
 
     public static void saveRecentDialogs(int currentAccount, LinkedList<Long> recentDialog) {
@@ -567,6 +489,5 @@ public class BackButtonMenuRecent {
     public static void clearRecentDialogs(int currentAccount) {
         getRecentDialogs(currentAccount).clear();
         preferences.edit().putString("recents_" + currentAccount, "").apply();
-        notifyRecentChanged();
     }
 }

@@ -1543,11 +1543,4 @@
     <string name="FolderGroupDelete">حذف گروه پوشه‌ها</string>
     <string name="FolderGroupDeleteInfo">این گروه حذف شود؟ پوشه‌ها و گفتگوهای آن باقی می‌مانند.</string>
     <string name="FolderGroupChanged">فهرست پوشه‌ها تغییر کرده است. برای به‌روزرسانی انتخابتان، گروه را دوباره باز کنید.</string>
-    <string name="RecentChatsStyle">نمای فهرست</string>
-    <string name="RecentChatsStylePopup">پنجره بازشو</string>
-    <string name="RecentChatsStyleSidebar">پنل کناری</string>
-    <string name="RecentChatsStylePage">صفحه کامل</string>
-    <string name="RecentChatsStyleStrip">زیر پوشه‌ها</string>
-    <string name="RecentChatsLimit">حد تاریخچه</string>
-    <string name="RecentChatsStyleInfo">آنچه «گفتگوهای اخیر» در منوی ⋮ فهرست گفتگوها باز می‌کند. پنجره بازشو گفتگوهای اخیر را فهرست می‌کند. پنل کناری و نوار زیر پوشه‌ها با ضربه روی گفتگوهای اخیر در منو ظاهر می‌شوند و با ضربه بعدی بسته می‌شوند. صفحه کامل کل تاریخچه را نشان می‌دهد.</string>
 </resources>

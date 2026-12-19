@@ -1549,11 +1549,4 @@
     <string name="FolderGroupDelete">Delete folder group</string>
     <string name="FolderGroupDeleteInfo">Remove this group? Its folders and chats will stay intact.</string>
     <string name="FolderGroupChanged">Your folders changed. Reopen the group to update your selection.</string>
-    <string name="RecentChatsStyle">List style</string>
-    <string name="RecentChatsStylePopup">Popup</string>
-    <string name="RecentChatsStyleSidebar">Side panel</string>
-    <string name="RecentChatsStylePage">Full page</string>
-    <string name="RecentChatsStyleStrip">Under folders</string>
-    <string name="RecentChatsLimit">History limit</string>
-    <string name="RecentChatsStyleInfo">What Recent chats in the ⋮ menu of the chat list opens. Popup lists recent chats. Side panel and the strip under folders appear when you tap Recent chats in the menu and close on the next tap. Full page shows the whole history.</string>
 </resources>
