@@ -8286,6 +8286,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     .addIf(!self, R.drawable.msg_discussion, getString(R.string.SendMessage), () -> {
                         presentFragment(ChatActivity.of(user.id));
                     })
+                    // entinyGram e4e5cc0f: open the group searched by this member (Chat settings > Menu and buttons, off by default)
+                    .addIf(NaConfig.INSTANCE.getMemberMessagesMenu().Bool() && currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat) && !ChatObject.isForum(currentChat), R.drawable.msg_search, getString(R.string.MemberMessagesMenuItem), () -> {
+                        ChatActivity target = ChatActivity.of(-currentChat.id);
+                        target.searchUserOnOpen = user;
+                        presentFragment(target);
+                    })
                     .addGapIf(!self && (canEditAdmin || canEditTag || canRestrict || allowKick))
                     .addIf(canEditTag, !isAdmin && TextUtils.isEmpty(rank) ? R.drawable.menu_tag_plus : R.drawable.menu_tag_edit, getString(isAdmin ? R.string.EditAdminTag : TextUtils.isEmpty(rank) ? R.string.AddMemberTag : R.string.EditMemberTag), () -> {
                         TagEditCell.showSheet(getContext(), currentAccount, getDialogId(), user, rank, isAdmin, isOwner, resourcesProvider);

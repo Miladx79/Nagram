@@ -3305,6 +3305,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram e4e5cc0f: "View messages" in the group member list menu
+    val memberMessagesMenu =
+        addConfig(
+            "MemberMessagesMenu",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

@@ -31077,6 +31077,11 @@ public class ChatActivity extends BaseFragment implements
         if (isOpen) {
             checkShowBlur(false);
             openAnimationEnded = true;
+            if (searchUserOnOpen != null) {
+                TLRPC.User memberSearchUser = searchUserOnOpen;
+                searchUserOnOpen = null;
+                openSearchWithUser(memberSearchUser);
+            }
             getNotificationCenter().onAnimationFinish(transitionAnimationIndex);
             NotificationCenter.getGlobalInstance().onAnimationFinish(transitionAnimationGlobalIndex);
 //            if (Build.VERSION.SDK_INT >= 21) {
@@ -39783,6 +39788,8 @@ public class ChatActivity extends BaseFragment implements
     }
 
     boolean preventReopenSearchWithText = false;
+    // set by the group member list menu ("View messages"): search this member's messages once the chat has opened
+    public TLRPC.User searchUserOnOpen;
     private void openSearchWithUser(TLRPC.User user) {
         boolean delay = false;
         if (savedMessagesHint != null && savedMessagesHint.shown()) {

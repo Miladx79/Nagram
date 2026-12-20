@@ -1561,4 +1561,7 @@
     <string name="GhostReadFeedback">بازخورد خواندن دستی</string>
     <string name="GhostReadFeedbackInfo">«خواندن پیام» و «علامت‌گذاری به‌عنوان خوانده‌شده» منتظر پاسخ تلگرام می‌مانند: اگر خوانده شد یک لرزش کوتاه، و اگر نشد یک پیام خطا.</string>
     <string name="GhostReadFailed">علامت خواندن فرستاده نشد. دوباره امتحان کنید.</string>
+    <string name="MemberMessagesMenu">دیدن پیام‌های عضو از فهرست اعضا</string>
+    <string name="MemberMessagesMenuDesc">گزینهٔ «پیام‌های این عضو» را به منوی هر عضو در فهرست اعضای گروه اضافه می‌کند تا گروه با جست‌وجوی پیام‌های همان عضو باز شود.</string>
+    <string name="MemberMessagesMenuItem">پیام‌های این عضو</string>
 </resources>

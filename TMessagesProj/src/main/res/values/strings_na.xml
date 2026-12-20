@@ -1567,4 +1567,7 @@
     <string name="GhostReadFeedback">Read feedback</string>
     <string name="GhostReadFeedbackInfo">\"Read message\" and \"Mark as read\" wait for Telegram\'s answer: a short vibration when the read went through, a message when it failed.</string>
     <string name="GhostReadFailed">Could not send the read receipt. Try again.</string>
+    <string name="MemberMessagesMenu">View member messages from the member list</string>
+    <string name="MemberMessagesMenuDesc">Adds \"View messages\" to a member\'s menu in the group member list; it opens the group searching that member\'s messages.</string>
+    <string name="MemberMessagesMenuItem">View messages</string>
 </resources>
