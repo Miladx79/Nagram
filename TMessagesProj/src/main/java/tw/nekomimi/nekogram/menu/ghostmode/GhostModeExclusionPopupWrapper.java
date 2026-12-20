@@ -104,8 +104,12 @@ public class GhostModeExclusionPopupWrapper {
                 addGap(resourcesProvider);
                 ActionBarMenuSubItem markRead = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_markread, getString(R.string.GhostMarkChatAsRead), false, resourcesProvider);
                 markRead.setOnClickListener(view -> {
-                    AyuGhostExtras.markDialogAsRead(account, dialogId);
-                    BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check, getString(R.string.GhostMarkChatAsReadDone)).show();
+                    if (AyuGhostExtras.readFeedbackEnabled()) {
+                        AyuGhostExtras.markDialogAsRead(account, dialogId, 0, readOk -> AyuGhostExtras.showReadFeedback(fragment, readOk, getString(R.string.GhostMarkChatAsReadDone)));
+                    } else {
+                        AyuGhostExtras.markDialogAsRead(account, dialogId);
+                        BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check, getString(R.string.GhostMarkChatAsReadDone)).show();
+                    }
                     if (swipeBackLayout != null) {
                         swipeBackLayout.closeForeground();
                     }

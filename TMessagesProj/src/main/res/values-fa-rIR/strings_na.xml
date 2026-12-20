@@ -1558,4 +1558,7 @@
     <string name="ConfirmBotCommandTitle">این دستور ربات فرستاده شود؟</string>
     <string name="DisableCallDebugUpload">نفرستادن گزارش اشکال تماس</string>
     <string name="DisableCallDebugUploadDesc">پس از تماس، گزارش اشکال تماس و فایل لاگ آن حتی اگر سرور تلگرام بخواهد فرستاده نمی‌شود.</string>
+    <string name="GhostReadFeedback">بازخورد خواندن دستی</string>
+    <string name="GhostReadFeedbackInfo">«خواندن پیام» و «علامت‌گذاری به‌عنوان خوانده‌شده» منتظر پاسخ تلگرام می‌مانند: اگر خوانده شد یک لرزش کوتاه، و اگر نشد یک پیام خطا.</string>
+    <string name="GhostReadFailed">علامت خواندن فرستاده نشد. دوباره امتحان کنید.</string>
 </resources>

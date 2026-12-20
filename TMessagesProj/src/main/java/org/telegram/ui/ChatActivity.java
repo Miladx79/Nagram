@@ -37485,8 +37485,13 @@ public class ChatActivity extends BaseFragment implements
                 break;
             }
             case AyuConstants.OPTION_READ_MESSAGE: {
-                AyuGhostUtils.markReadOnServer(selectedObject, false);
-                BotWebViewVibrationEffect.SELECTION_CHANGE.vibrate();
+                if (com.radolyn.ayugram.utils.AyuGhostExtras.readFeedbackEnabled()) {
+                    // entinyGram #159: haptic only once the server took the read, an error bulletin when it did not
+                    AyuGhostUtils.markReadOnServer(selectedObject, false, readOk -> com.radolyn.ayugram.utils.AyuGhostExtras.showReadFeedback(ChatActivity.this, readOk, null));
+                } else {
+                    AyuGhostUtils.markReadOnServer(selectedObject, false);
+                    BotWebViewVibrationEffect.SELECTION_CHANGE.vibrate();
+                }
                 break;
             }
             case AyuConstants.OPTION_TTL_SAVE: {

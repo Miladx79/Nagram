@@ -1564,4 +1564,7 @@
     <string name="ConfirmBotCommandTitle">Send this bot command?</string>
     <string name="DisableCallDebugUpload">Don\'t send call debug logs</string>
     <string name="DisableCallDebugUploadDesc">After a call, don\'t send the call debug report or upload the call log file when Telegram\'s server asks for them.</string>
+    <string name="GhostReadFeedback">Read feedback</string>
+    <string name="GhostReadFeedbackInfo">\"Read message\" and \"Mark as read\" wait for Telegram\'s answer: a short vibration when the read went through, a message when it failed.</string>
+    <string name="GhostReadFailed">Could not send the read receipt. Try again.</string>
 </resources>

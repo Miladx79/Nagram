@@ -203,6 +203,7 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell ghostMarkReadLocallyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostMarkReadLocally(), getString(R.string.GhostMarkReadLocallyInfo)));
     private final AbstractConfigCell ghostHideSeenMentionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostHideSeenMentions(), getString(R.string.GhostHideSeenMentionsInfo)));
     private final AbstractConfigCell ghostStoryAlertRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostStoryAlert(), getString(R.string.GhostStoryAlertInfo)));
+    private final AbstractConfigCell ghostReadFeedbackRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostReadFeedback(), getString(R.string.GhostReadFeedbackInfo)));
     private final AbstractConfigCell ghostReadDividerRow = cellGroup.appendCell(new ConfigCellDivider());
     // per-chat overrides (read / typing / live), also in the chat and profile menus
     private final AbstractConfigCell ghostOverridesRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "GhostOverrides", getString(R.string.GhostOverrides), R.drawable.msg_customize, false, () -> presentFragment(new GhostChatOverridesActivity())));

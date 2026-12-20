@@ -1,5 +1,6 @@
 package com.radolyn.ayugram.utils;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
@@ -89,10 +90,22 @@ public class AyuGhostUtils {
     }
 
     public static void markReadOnServer(MessageObject message, boolean internal) {
+        markReadOnServer(message, internal, null);
+    }
+
+    /**
+     * @param done optional, called on the UI thread with true once the server accepted the read, false when
+     *             no request could be built or the server returned an error (Ghost mode > "Read feedback").
+     */
+    public static void markReadOnServer(MessageObject message, boolean internal, Utilities.Callback<Boolean> done) {
         int messageId = message.getId();
         long dialogId = message.getDialogId();
         TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
         TLRPC.InputPeer inputPeer = getMessagesController().getInputPeer(message.messageOwner.peer_id);
+        if (done != null && encryptedChat == null && (inputPeer == null || inputPeer instanceof TLRPC.TL_inputPeerEmpty)) {
+            AndroidUtilities.runOnUIThread(() -> done.run(false));
+            return;
+        }
         boolean readMessageContents = message.isVoice() || message.isRoundVideo();
         TLObject req;
         if (inputPeer instanceof TLRPC.TL_inputPeerChannel) {
@@ -127,6 +140,10 @@ public class AyuGhostUtils {
 
         AyuState.setAllowReadPacket(true, 1);
         getConnectionsManager().sendRequest(req, (response, error) -> {
+            if (done != null) {
+                final boolean ok = error == null;
+                AndroidUtilities.runOnUIThread(() -> done.run(ok));
+            }
             if (error == null) {
                 if (response instanceof TLRPC.TL_messages_affectedMessages res) {
                     getMessagesController().processNewDifferenceParams(-1, res.pts, -1, res.pts_count);

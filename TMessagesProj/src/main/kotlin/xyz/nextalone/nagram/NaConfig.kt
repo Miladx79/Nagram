@@ -3297,6 +3297,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #159 (b183a45e): manual read waits for the server; haptic on success, error bulletin on failure
+    val ghostReadFeedback =
+        addConfig(
+            "GhostReadFeedback",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

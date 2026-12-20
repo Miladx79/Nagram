@@ -352,7 +352,18 @@ public final class AyuGhostExtras {
     }
 
     public static void markDialogAsRead(int account, long dialogId, int maxId) {
-        if (dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) return;
+        markDialogAsRead(account, dialogId, maxId, null);
+    }
+
+    /**
+     * @param done optional, called on the UI thread: true once the server accepted the read, false when no
+     *             request could be built or the server returned an error (entinyGram #159).
+     */
+    public static void markDialogAsRead(int account, long dialogId, int maxId, Utilities.Callback<Boolean> done) {
+        if (dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) {
+            if (done != null) AndroidUtilities.runOnUIThread(() -> done.run(false));
+            return;
+        }
         MessagesController controller = MessagesController.getInstance(account);
         int topMessage;
         if (maxId > 0) {
@@ -368,14 +379,20 @@ public final class AyuGhostExtras {
         TLObject req;
         if (chat != null && ChatObject.isChannel(chat)) {
             TLRPC.InputChannel inputChannel = controller.getInputChannel(-dialogId);
-            if (inputChannel == null) return;
+            if (inputChannel == null) {
+                if (done != null) AndroidUtilities.runOnUIThread(() -> done.run(false));
+                return;
+            }
             TLRPC.TL_channels_readHistory r = new TLRPC.TL_channels_readHistory();
             r.channel = inputChannel;
             r.max_id = effectiveMaxId;
             req = r;
         } else {
             TLRPC.InputPeer inputPeer = controller.getInputPeer(dialogId);
-            if (inputPeer == null) return;
+            if (inputPeer == null || inputPeer instanceof TLRPC.TL_inputPeerEmpty) {
+                if (done != null) AndroidUtilities.runOnUIThread(() -> done.run(false));
+                return;
+            }
             TLRPC.TL_messages_readHistory r = new TLRPC.TL_messages_readHistory();
             r.peer = inputPeer;
             r.max_id = effectiveMaxId;
@@ -384,6 +401,10 @@ public final class AyuGhostExtras {
 
         AyuState.allowRead(req);
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
+            if (done != null) {
+                final boolean ok = error == null;
+                AndroidUtilities.runOnUIThread(() -> done.run(ok));
+            }
             if (error != null) return;
             if (response instanceof TLRPC.TL_messages_affectedMessages) {
                 TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
@@ -401,6 +422,36 @@ public final class AyuGhostExtras {
                 }
             });
         });
+    }
+
+    // ------------------------------------------------------------------ manual read feedback (Ghost mode > "Read feedback")
+
+    /** True when manual "Read message" / "Mark as read" should wait for the server and report the result. */
+    public static boolean readFeedbackEnabled() {
+        return xyz.nextalone.nagram.NaConfig.INSTANCE.getGhostReadFeedback().Bool();
+    }
+
+    /**
+     * Success: a small haptic tick (plus {@code successText} as a bulletin when given).
+     * Failure: "Could not send the read receipt" (bulletin on the fragment, or a toast when it is gone).
+     */
+    public static void showReadFeedback(BaseFragment fragment, boolean ok, String successText) {
+        if (ok) {
+            org.telegram.messenger.BotWebViewVibrationEffect.IMPACT_MEDIUM.vibrate();
+            if (successText != null && fragment != null && fragment.getParentActivity() != null && !fragment.isFinished) {
+                BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check, successText).show();
+            }
+            return;
+        }
+        String text = LocaleController.getString(R.string.GhostReadFailed);
+        if (fragment != null && fragment.getParentActivity() != null && !fragment.isFinished) {
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, text).show();
+        } else {
+            try {
+                android.widget.Toast.makeText(org.telegram.messenger.ApplicationLoader.applicationContext, text, android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Exception ignore) {
+            }
+        }
     }
 
     // ------------------------------------------------------------------ per-chat overrides dialog
@@ -455,8 +506,12 @@ public final class AyuGhostExtras {
         builder.setItems(rows.toArray(new CharSequence[0]), (dialog, which) -> {
             int row = ids.get(which);
             if (row == ROW_MARK_READ) {
-                markDialogAsRead(account, dialogId);
-                BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.GhostMarkChatAsReadDone)).show();
+                if (readFeedbackEnabled()) {
+                    markDialogAsRead(account, dialogId, 0, readOk -> showReadFeedback(fragment, readOk, LocaleController.getString(R.string.GhostMarkChatAsReadDone)));
+                } else {
+                    markDialogAsRead(account, dialogId);
+                    BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.GhostMarkChatAsReadDone)).show();
+                }
             } else {
                 pickOverrideState(fragment, account, dialogId, row, onChanged);
             }
