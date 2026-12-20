@@ -1612,4 +1612,6 @@
     <string name="StreamerHidePhoneInTitlesDesc">Chats with people not in your contacts show their name instead of their phone number in the title.</string>
     <string name="StreamerHideNotificationContent">Streamer mode: hide notification content</string>
     <string name="StreamerHideNotificationContentDesc">Notifications show only \"You have a new message\", without sender, text, photo or buttons, and popup notifications are not shown.</string>
+    <string name="SaveContactPhotos">Keep previous contact photos</string>
+    <string name="SaveContactPhotosDesc">With Save user info on, when someone changes their profile photo, the previous photo (if it was loaded) is kept on this device and shown in Contact changes. Up to 10 per person; tap a photo to enlarge.</string>
 </resources>

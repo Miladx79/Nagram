@@ -3369,6 +3369,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #224: keep contacts' previous profile photos in the contact changes log
+    val saveContactPhotos =
+        addConfig(
+            "SaveContactPhotos",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

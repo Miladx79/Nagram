@@ -108,6 +108,7 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell saveReadDateInfoRow = cellGroup.appendCell(new ConfigCellCustom("SaveReadDateInfo", CellGroup.ITEM_TYPE_TEXT, false));
     // FE005: contact change log (profile ⋮ > Contact changes)
     private final AbstractConfigCell saveUserInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveUserInfo(), getString(R.string.SaveUserInfoDesc)));
+    private final AbstractConfigCell saveContactPhotosRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveContactPhotos(), getString(R.string.SaveContactPhotosDesc)));
     private final AbstractConfigCell enableSaveDeletedMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveDeletedMessages()));
     private final AbstractConfigCell enableSaveEditsHistoryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveEditsHistory()));
     private final AbstractConfigCell saveExclusionsRow = cellGroup.appendCell(new ConfigCellCustom("AyuSaveExclusions", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.AyuSaveExclusions));

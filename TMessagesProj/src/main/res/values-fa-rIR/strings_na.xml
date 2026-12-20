@@ -1606,4 +1606,6 @@
     <string name="StreamerHidePhoneInTitlesDesc">در چت با افرادی که مخاطب شما نیستند، به جای شماره، نامشان در عنوان نشان داده می‌شود.</string>
     <string name="StreamerHideNotificationContent">حالت استریمر: پنهان کردن متن اعلان‌ها</string>
     <string name="StreamerHideNotificationContentDesc">اعلان‌ها فقط «پیام جدید دارید» را نشان می‌دهند، بدون فرستنده، متن، عکس یا دکمه، و اعلان پنجره‌ای نشان داده نمی‌شود.</string>
+    <string name="SaveContactPhotos">نگه داشتن عکس‌های قبلی پروفایل مخاطبان</string>
+    <string name="SaveContactPhotosDesc">وقتی «ذخیرهٔ اطلاعات کاربر» روشن است و کسی عکس پروفایلش را عوض می‌کند، عکس قبلی (اگر بارگیری شده بود) روی همین دستگاه نگه داشته می‌شود و در «تغییرات مخاطب» نشان داده می‌شود. حداکثر ۱۰ عکس برای هر نفر؛ برای بزرگ‌نمایی روی عکس بزنید.</string>
 </resources>
