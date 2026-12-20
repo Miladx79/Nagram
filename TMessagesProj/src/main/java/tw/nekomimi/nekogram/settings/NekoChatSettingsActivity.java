@@ -130,6 +130,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell showSmallGifRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowSmallGIF()));
     private final AbstractConfigCell hdrImagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHdrImages(), LocaleController.getString(R.string.HdrImagesDesc)));
     private final AbstractConfigCell inAppPdfViewerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getInAppPdfViewer(), LocaleController.getString(R.string.InAppPdfViewerDesc)));
+    private final AbstractConfigCell playVideoFilesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPlayVideoFiles(), LocaleController.getString(R.string.PlayVideoFilesDesc)));
     private final AbstractConfigCell cleanMediaMetadataRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCleanMediaMetadata(), LocaleController.getString(R.string.CleanMediaMetadataDesc)));
     private final AbstractConfigCell alwaysSendVideosInHDRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAlwaysSendVideosInHD()));
     // video sending / playback options

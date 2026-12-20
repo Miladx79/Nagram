@@ -46377,6 +46377,9 @@ public class ChatActivity extends BaseFragment implements
                     presentFragment(fragment);
                 }
             } else if (message.type == MessageObject.TYPE_FILE || message.type == MessageObject.TYPE_TEXT) {
+                if (tw.nekomimi.nekogram.helpers.VideoFileHelper.play(ChatActivity.this, message)) {
+                    return;
+                }
                 File locFile = null;
                 if (message.messageOwner.attachPath != null && message.messageOwner.attachPath.length() != 0) {
                     File f = new File(message.messageOwner.attachPath);

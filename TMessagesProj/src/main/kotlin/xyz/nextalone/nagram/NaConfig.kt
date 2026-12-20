@@ -3313,6 +3313,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #180 (a408f499): open videos sent as files (mp4/m4v/mov/mkv/webm/3gp) in the built-in player, streaming
+    val playVideoFiles =
+        addConfig(
+            "PlayVideoFiles",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

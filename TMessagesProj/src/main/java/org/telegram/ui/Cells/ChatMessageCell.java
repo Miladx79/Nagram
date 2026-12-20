@@ -5647,7 +5647,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         } else if (currentMessageObject.type == MessageObject.TYPE_GEO || currentMessageObject.type == MessageObject.TYPE_POLL || currentMessageObject.type == MessageObject.TYPE_STORY || currentMessageObject.type == MessageObject.TYPE_STORY_MENTION) {
             delegate.didPressImage(this, lastTouchX, lastTouchY, false);
         } else if (documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT) {
-            if (buttonState == -1) {
+            // entinyGram #180: a video sent as a file opens in the built-in player before it is downloaded (Play video files in the app)
+            if (buttonState == -1 || (buttonState == 0 || buttonState == 1) && tw.nekomimi.nekogram.helpers.VideoFileHelper.canPlay(currentMessageObject)) {
                 delegate.didPressImage(this, lastTouchX, lastTouchY, false);
             }
         } else if (currentMessageObject.sponsoredMedia != null) {

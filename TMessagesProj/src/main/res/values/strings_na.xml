@@ -1570,4 +1570,6 @@
     <string name="MemberMessagesMenu">View member messages from the member list</string>
     <string name="MemberMessagesMenuDesc">Adds \"View messages\" to a member\'s menu in the group member list; it opens the group searching that member\'s messages.</string>
     <string name="MemberMessagesMenuItem">View messages</string>
+    <string name="PlayVideoFiles">Play video files in the app</string>
+    <string name="PlayVideoFilesDesc">Videos sent as files (MP4, M4V, MOV, MKV, WebM, 3GP) open in the built-in player and start playing while they download.</string>
 </resources>

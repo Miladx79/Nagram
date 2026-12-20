@@ -1564,4 +1564,6 @@
     <string name="MemberMessagesMenu">دیدن پیام‌های عضو از فهرست اعضا</string>
     <string name="MemberMessagesMenuDesc">گزینهٔ «پیام‌های این عضو» را به منوی هر عضو در فهرست اعضای گروه اضافه می‌کند تا گروه با جست‌وجوی پیام‌های همان عضو باز شود.</string>
     <string name="MemberMessagesMenuItem">پیام‌های این عضو</string>
+    <string name="PlayVideoFiles">پخش فایل‌های ویدیویی در خود برنامه</string>
+    <string name="PlayVideoFilesDesc">ویدیوهایی که به‌صورت فایل فرستاده شده‌اند (MP4، M4V، MOV، MKV، WebM، 3GP) در پخش‌کنندهٔ داخلی باز می‌شوند و هم‌زمان با دانلود پخش می‌شوند.</string>
 </resources>
