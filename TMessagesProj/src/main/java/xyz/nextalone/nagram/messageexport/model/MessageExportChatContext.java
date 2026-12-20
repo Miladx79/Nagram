@@ -155,7 +155,9 @@ public final class MessageExportChatContext {
         boolean single = message.getGroupId() == 0;
         boolean singleFile = message.type == MessageObject.TYPE_FILE && single;
         if (message.forceAvatar && (plainText || singleFile)) {
-            return AndroidUtilities.dp(52);
+            // Nagram: lay these out like an avatar message in a group chat (the card margins only);
+            // a full 52dp left the avatar-shifted bubble wider than the card and cut its right side
+            return AndroidUtilities.dp(CARD_MARGIN) * 2;
         }
         if (message.getDialogId() >= 0 && message.messageOwner.paid_message_stars > 0 || message.messageOwner.suggested_post != null) {
             return 0;
