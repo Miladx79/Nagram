@@ -226,6 +226,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell shareAlertForwardTogglesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShareAlertForwardToggles(), LocaleController.getString(R.string.ShareAlertForwardTogglesNotice)));
     private final AbstractConfigCell shareAlertForwardTextEditRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShareAlertForwardTextEdit(), LocaleController.getString(R.string.ShareAlertForwardTextEditNotice)));
     private final AbstractConfigCell forwardFindReplaceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForwardFindReplace(), LocaleController.getString(R.string.ForwardFindReplaceDesc)));
+    private final AbstractConfigCell richForwardCopyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRichForwardCopy(), LocaleController.getString(R.string.RichForwardCopyDesc)));
     private final AbstractConfigCell selectionProcessTextRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSelectionProcessText(), LocaleController.getString(R.string.SelectionProcessTextDesc)));
     private final AbstractConfigCell dividerMenuAndButtons = cellGroup.appendCell(new ConfigCellDivider());
 

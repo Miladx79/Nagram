@@ -2294,6 +2294,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
+        // entinyGram #183: rich posts ignore drop_author, copy them (asks first on accounts that can't send rich blocks)
+        if (tw.nekomimi.nekogram.helpers.RichCopyHelper.interceptForward(currentAccount, messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams)) {
+            return 0;
+        }
         if (!DialogObject.isEncryptedDialog(peer) && (NoQuoteForwardHelper.isCopyProtectedEnabled() && NoQuoteForwardHelper.containsProtected(currentAccount, messages)
                 || NoQuoteForwardHelper.isAyuForwardEnabled() && NoQuoteForwardHelper.containsAyuDeleted(messages))) {
             // Forward protected messages as copies: the server would reject the forward (CHAT_FORWARDS_RESTRICTED)
@@ -2401,6 +2405,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         params.quick_reply_shortcut_id = msgObj.getQuickReplyId();
                         sendMessage(params);
                     }
+                    continue;
+                }
+                if (tw.nekomimi.nekogram.helpers.RichCopyHelper.forwardRich(currentAccount, msgObj, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams)) {
                     continue;
                 }
                 boolean mediaIsSticker = (msgObj.isSticker() || msgObj.isAnimatedSticker() || msgObj.isGif() || msgObj.isGame());
@@ -10018,7 +10025,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         accountInstance.getSendMessagesHelper().editRichMessage(editingMessageObject, rich, users, fragment, false);
     }
 
-    private static TL_iv.TL_inputRichMessage richMessageToInputRichMessage(TL_iv.RichMessage rich, ArrayList<TLRPC.InputUser> users) {
+    public static TL_iv.TL_inputRichMessage richMessageToInputRichMessage(TL_iv.RichMessage rich, ArrayList<TLRPC.InputUser> users) {
         TL_iv.TL_inputRichMessage out = new TL_iv.TL_inputRichMessage();
         if (rich == null) {
             return out;

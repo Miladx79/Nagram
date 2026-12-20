@@ -391,7 +391,7 @@ public class MessagePreviewParams {
             ArrayList<String> hiddenSendersName = new ArrayList<>();
             for (int i = 0; i < forwardMessages.size(); ++i) {
                 MessageObject messageObject = forwardMessages.get(i);
-                if (!TextUtils.isEmpty(messageObject.caption)) {
+                if (!TextUtils.isEmpty(messageObject.caption) || tw.nekomimi.nekogram.helpers.RichCopyHelper.hasRichMedia(messageObject)) {
                     hasCaption = true;
                 }
                 if (!isSecret) {

@@ -1038,6 +1038,8 @@ public class MessagePreviewView extends FrameLayout {
                     captionButton = null;
                 }
 
+                tw.nekomimi.nekogram.helpers.RichCopyHelper.addEditItem(context, menu, chatActivity, messagePreviewParams, MessagePreviewView.this, resourcesProvider);
+
                 ActionBarMenuSubItem changeRecipientView = new ActionBarMenuSubItem(context, true, false, resourcesProvider);
                 changeRecipientView.setOnClickListener(view -> selectAnotherChat(true));
                 changeRecipientView.setTextAndIcon(LocaleController.getString(R.string.ChangeRecipient), R.drawable.msg_forward_replace);

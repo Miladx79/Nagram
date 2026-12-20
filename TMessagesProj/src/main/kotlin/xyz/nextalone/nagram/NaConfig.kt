@@ -3385,6 +3385,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #183: hide sender / hide caption / edit for rich posts on forward (sent as copies)
+    val richForwardCopy =
+        addConfig(
+            "RichForwardCopy",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

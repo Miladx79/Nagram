@@ -1614,4 +1614,6 @@
     <string name="ForwardReplaceWith">جایگزین با</string>
     <string name="ForwardReplaceAndSend">جایگزینی و ارسال</string>
     <string name="ForwardFindNotFound">این متن در پیام‌های انتخابی نیست</string>
+    <string name="RichForwardCopy">پنهان کردن فرستنده و ویرایش پست‌های rich هنگام فوروارد</string>
+    <string name="RichForwardCopyDesc">پست‌های rich (پست‌های قالب‌بندی‌شدهٔ جدید) در سرور تلگرام «پنهان کردن نام فرستنده» را نادیده می‌گیرند. با روشن کردن این گزینه، این پست‌ها به صورت کپی فرستاده می‌شوند تا پنهان کردن فرستنده و پنهان کردن کپشن کار کند، و برای یک پست rich در منوی پیش‌نمایش فوروارد گزینهٔ «ویرایش» اضافه می‌شود. حساب‌هایی که نمی‌توانند پست rich بفرستند، پیش از ارسال به صورت متن ساده پرسیده می‌شوند.</string>
 </resources>
