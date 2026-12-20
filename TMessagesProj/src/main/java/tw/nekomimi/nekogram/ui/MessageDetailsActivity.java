@@ -857,6 +857,17 @@ public class MessageDetailsActivity extends BaseFragment implements Notification
             if (messageObject.messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup) {
                 items.add(new MessageDetailItem("Reply Markup", "Inline", true, ActionType.NONE));
             }
+
+            // entinyGram #172 / 35bc540d: link targets, bot button data, qualities, avatar DC, file metadata (More message details)
+            if (tw.nekomimi.nekogram.helpers.MessageInsightsHelper.enabled()) {
+                try {
+                    for (tw.nekomimi.nekogram.helpers.MessageInsightsHelper.Row row : tw.nekomimi.nekogram.helpers.MessageInsightsHelper.build(currentAccount, messageObject)) {
+                        items.add(new MessageDetailItem(row.title, row.value, true, ActionType.NONE));
+                    }
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            }
             
             items.add(new MessageDetailItem());
         }

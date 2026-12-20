@@ -3337,6 +3337,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #172/88cdd105/35bc540d: extra rows in message details (link targets, bot button data, qualities, avatar DC, file metadata...)
+    val messageDetailsExtended =
+        addConfig(
+            "MessageDetailsExtended",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

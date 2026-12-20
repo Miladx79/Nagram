@@ -219,6 +219,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell groupedMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGroupedMessageMenu(), LocaleController.getString(R.string.GroupedMessageMenuNotice)));
     private final AbstractConfigCell memberMessagesMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMemberMessagesMenu(), LocaleController.getString(R.string.MemberMessagesMenuDesc)));
     private final AbstractConfigCell sharedMediaSelectRangeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSharedMediaSelectRange(), LocaleController.getString(R.string.SharedMediaSelectRangeDesc)));
+    private final AbstractConfigCell messageDetailsExtendedRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageDetailsExtended(), LocaleController.getString(R.string.MessageDetailsExtendedDesc)));
     private final AbstractConfigCell forwardViaShareSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForwardViaShareSheet(), LocaleController.getString(R.string.ForwardViaShareSheetNotice)));
     private final AbstractConfigCell forwardWithShareSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForwardWithShareSheet()));
     private final AbstractConfigCell shareAlertFolderTabsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShareAlertFolderTabs(), LocaleController.getString(R.string.ShareAlertFolderTabsNotice)));
