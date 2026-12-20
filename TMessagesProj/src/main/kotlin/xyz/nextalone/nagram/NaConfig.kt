@@ -3321,6 +3321,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #200 (4979e2bb): ask for the file name before sending files (and photos sent as files)
+    val renameDocumentsBeforeSending =
+        addConfig(
+            "RenameDocumentsBeforeSending",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

@@ -9599,6 +9599,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     private final static int ERROR_TYPE_FILE_TOO_LARGE = 2;
 
     private static int prepareSendingDocumentInternal(AccountInstance accountInstance, String path, String originalPath, Uri uri, String mime, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem, ChatActivity.ReplyQuote quote, final ArrayList<TLRPC.MessageEntity> entities, final MessageObject editingMessageObject, long[] groupId, boolean isGroupFinal, CharSequence caption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, Integer[] docType, boolean forceDocument, SendMessageChatArguments sendMessageChatArguments, long effectId, boolean invertMedia, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, PollSendParams pollSendParams, int pollIndex) {
+        return prepareSendingDocumentInternal(accountInstance, path, originalPath, uri, mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, entities, editingMessageObject, groupId, isGroupFinal, caption, notify, scheduleDate, scheduleRepeatPeriod, docType, forceDocument, sendMessageChatArguments, effectId, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollIndex, null);
+    }
+
+    // uploadName: name chosen in "Rename files before sending" (entinyGram #200); null keeps the file's own name
+    private static int prepareSendingDocumentInternal(AccountInstance accountInstance, String path, String originalPath, Uri uri, String mime, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem, ChatActivity.ReplyQuote quote, final ArrayList<TLRPC.MessageEntity> entities, final MessageObject editingMessageObject, long[] groupId, boolean isGroupFinal, CharSequence caption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, Integer[] docType, boolean forceDocument, SendMessageChatArguments sendMessageChatArguments, long effectId, boolean invertMedia, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, PollSendParams pollSendParams, int pollIndex, String uploadName) {
         final long forcedPollGroupId = pollSendParams != null ? pollSendParams.groupId : 0;
 
         if ((path == null || path.length() == 0) && uri == null) {
@@ -9728,7 +9733,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 attributeAudio.voice = true;
             }
         }
-        boolean sendNew = false;
+        boolean sendNew = uploadName != null;
         if (originalPath != null) {
             if (originalPath.endsWith("attheme")) {
                 sendNew = true;
@@ -9762,7 +9767,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             document.id = 0;
             document.date = accountInstance.getConnectionsManager().getCurrentTime();
             TLRPC.TL_documentAttributeFilename fileName = new TLRPC.TL_documentAttributeFilename();
-            fileName.file_name = name;
+            fileName.file_name = uploadName != null ? uploadName : name;
             document.file_reference = new byte[0];
             document.attributes.add(fileName);
             document.size = f.length();
@@ -9806,7 +9811,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 try {
                     Bitmap bitmap = ImageLoader.loadBitmap(f.getAbsolutePath(), null, 90, 90, true);
                     if (bitmap != null) {
-                        fileName.file_name = "animation.gif";
+                        if (uploadName == null) fileName.file_name = "animation.gif";
                         document.attributes.add(new TLRPC.TL_documentAttributeAnimated());
                         TLRPC.PhotoSize thumb = ImageLoader.scaleAndSaveImage(bitmap, 90, 90, 55, isEncrypted);
                         if (thumb != null) {
@@ -9864,7 +9869,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         final String pathFinal = path;
         final String parentFinal = parentObject;
         final HashMap<String, String> params = new HashMap<>();
-        if (originalPath != null) {
+        if (originalPath != null && uploadName == null) {
             params.put("originalPath", originalPath);
         }
         if (forceDocument && attributeAudio == null) {
@@ -10312,7 +10317,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (paths == null && originalPaths == null && uris == null || paths != null && originalPaths != null && paths.size() != originalPaths.size()) {
             return;
         }
-        Utilities.globalQueue.postRunnable(() -> {
+        tw.nekomimi.nekogram.helpers.DocumentRenameHelper.prepare(paths, uris, null, inputContent == null && pollSendParams == null, renamedNames -> Utilities.globalQueue.postRunnable(() -> {
             int error = 0;
             long[] groupId = new long[1];
             int mediaCount = 0;
@@ -10334,7 +10339,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     mediaCount++;
                     long prevGroupId = groupId[0];
                     final boolean isGroupFinal = !forcedPollDoNotSendFinal && (pollSendParams == null && mediaCount == 10 || a == count - 1);
-                    error = prepareSendingDocumentInternal(accountInstance, paths.get(a), originalPaths.get(a), null, mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, a == 0 ? captionEntities : null, editingMessageObject, groupId, isGroupFinal, captionFinal, notify, scheduleDate, scheduleRepeatPeriod, docType, inputContent == null, sendMessageChatArguments, first ? effectId : 0, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollSendIndexes!= null ? pollSendIndexes.get(a) : -1);
+                    error = prepareSendingDocumentInternal(accountInstance, paths.get(a), originalPaths.get(a), null, mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, a == 0 ? captionEntities : null, editingMessageObject, groupId, isGroupFinal, captionFinal, notify, scheduleDate, scheduleRepeatPeriod, docType, inputContent == null, sendMessageChatArguments, first ? effectId : 0, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollSendIndexes!= null ? pollSendIndexes.get(a) : -1, renamedNames.get(paths.get(a)));
                     first = false;
                     if (prevGroupId != groupId[0] || groupId[0] == -1) {
                         mediaCount = 1;
@@ -10364,7 +10369,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     mediaCount++;
                     long prevGroupId = groupId[0];
                     final boolean isGroupFinal = !forcedPollDoNotSendFinal && (pollSendParams == null && mediaCount == 10 || a == count - 1);
-                    error = prepareSendingDocumentInternal(accountInstance, null, null, uris.get(a), mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, captionEntitiesFinal, editingMessageObject, groupId, isGroupFinal, captionFinal, notify, scheduleDate, scheduleRepeatPeriod, docType, inputContent == null, sendMessageChatArguments, first ? effectId : 0, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollSendUriIndexes != null ? pollSendUriIndexes.get(a) : -1);
+                    error = prepareSendingDocumentInternal(accountInstance, null, null, uris.get(a), mime, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, captionEntitiesFinal, editingMessageObject, groupId, isGroupFinal, captionFinal, notify, scheduleDate, scheduleRepeatPeriod, docType, inputContent == null, sendMessageChatArguments, first ? effectId : 0, invertMedia, payStars, monoForumPeerId, suggestionParams, pollSendParams, pollSendUriIndexes != null ? pollSendUriIndexes.get(a) : -1, uris.get(a) == null ? null : renamedNames.get(uris.get(a).toString()));
                     first = false;
                     if (prevGroupId != groupId[0] || groupId[0] == -1) {
                         mediaCount = 1;
@@ -10381,7 +10386,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 inputContent.releasePermission();
             }
             handleError(error, accountInstance);
-        });
+        }));
     }
 
     private static void handleError(int error, AccountInstance accountInstance) {
@@ -11124,7 +11129,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         final boolean inu_cleanMetadata = NaConfig.INSTANCE.getCleanMediaMetadata().Bool();
         final boolean forceDisableCheckSentMedia = forcedPollGroupId != 0 || inu_cleanMetadata;
         final boolean groupMediaFinal = groupMedia;
-        mediaSendQueue.postRunnable(() -> {
+        tw.nekomimi.nekogram.helpers.DocumentRenameHelper.prepare(null, null, media, forceDocument && inputContent == null && pollSendParams == null, renamedNames -> mediaSendQueue.postRunnable(() -> {
             long beginTime = System.currentTimeMillis();
             HashMap<SendingMediaInfo, MediaSendPrepareWorker> workers;
             int count = media.size();
@@ -12011,14 +12016,18 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         mediaCount = 0;
                     }
                     mediaCount++;
-                    int error = prepareSendingDocumentInternal(accountInstance, sendAsDocuments.get(a), sendAsDocumentsOriginal.get(a), sendAsDocumentsUri.get(a), extension, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, sendAsDocumentsEntities.get(a), editingMessageObject, groupId2, mediaCount == 10 || a == documentsCount - 1, sendAsDocumentsCaptions.get(a), notify, scheduleDate, 0, null, forceDocument, sendMessageChatArguments, effectId, invertMedia, payStars, monoForumPeerId, suggestionParams, null, -1);
+                    String renameKey = sendAsDocumentsOriginal.get(a);
+                    if (TextUtils.isEmpty(renameKey) && sendAsDocumentsUri.get(a) != null) {
+                        renameKey = sendAsDocumentsUri.get(a).toString();
+                    }
+                    int error = prepareSendingDocumentInternal(accountInstance, sendAsDocuments.get(a), sendAsDocumentsOriginal.get(a), sendAsDocumentsUri.get(a), extension, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, sendAsDocumentsEntities.get(a), editingMessageObject, groupId2, mediaCount == 10 || a == documentsCount - 1, sendAsDocumentsCaptions.get(a), notify, scheduleDate, 0, null, forceDocument, sendMessageChatArguments, effectId, invertMedia, payStars, monoForumPeerId, suggestionParams, null, -1, renameKey == null ? null : renamedNames.get(renameKey));
                     handleError(error, accountInstance);
                 }
             }
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("total send time = " + (System.currentTimeMillis() - beginTime));
             }
-        });
+        }));
     }
 
 

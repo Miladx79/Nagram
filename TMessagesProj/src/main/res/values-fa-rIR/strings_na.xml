@@ -1566,4 +1566,7 @@
     <string name="MemberMessagesMenuItem">پیام‌های این عضو</string>
     <string name="PlayVideoFiles">پخش فایل‌های ویدیویی در خود برنامه</string>
     <string name="PlayVideoFilesDesc">ویدیوهایی که به‌صورت فایل فرستاده شده‌اند (MP4، M4V، MOV، MKV، WebM، 3GP) در پخش‌کنندهٔ داخلی باز می‌شوند و هم‌زمان با دانلود پخش می‌شوند.</string>
+    <string name="RenameDocumentsBeforeSending">تغییر نام فایل پیش از ارسال</string>
+    <string name="RenameDocumentsBeforeSendingDesc">هنگام ارسال فایل (از جمله عکسی که به‌صورت فایل فرستاده می‌شود) نامی که گیرنده می‌بیند پرسیده می‌شود. فایل روی گوشی تغییر نمی‌کند.</string>
+    <string name="RenameDocumentsTitle">نام فایل</string>
 </resources>

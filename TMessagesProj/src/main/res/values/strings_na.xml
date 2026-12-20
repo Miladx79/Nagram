@@ -1572,4 +1572,7 @@
     <string name="MemberMessagesMenuItem">View messages</string>
     <string name="PlayVideoFiles">Play video files in the app</string>
     <string name="PlayVideoFilesDesc">Videos sent as files (MP4, M4V, MOV, MKV, WebM, 3GP) open in the built-in player and start playing while they download.</string>
+    <string name="RenameDocumentsBeforeSending">Rename files before sending</string>
+    <string name="RenameDocumentsBeforeSendingDesc">When sending files (including photos sent as files), ask for the name the recipient sees. The file on your phone is not changed.</string>
+    <string name="RenameDocumentsTitle">File name</string>
 </resources>
