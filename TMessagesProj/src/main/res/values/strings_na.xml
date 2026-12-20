@@ -1562,4 +1562,6 @@
     <string name="ConfirmBotCommands">Confirm before sending bot commands</string>
     <string name="ConfirmBotCommandsDesc">Tapping a /command in a message or the bot menu asks before sending it.</string>
     <string name="ConfirmBotCommandTitle">Send this bot command?</string>
+    <string name="DisableCallDebugUpload">Don\'t send call debug logs</string>
+    <string name="DisableCallDebugUploadDesc">After a call, don\'t send the call debug report or upload the call log file when Telegram\'s server asks for them.</string>
 </resources>

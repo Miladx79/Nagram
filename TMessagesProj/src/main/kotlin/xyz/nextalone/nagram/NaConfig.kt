@@ -3289,6 +3289,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #156 (d2addc57): skip phone.saveCallDebug and the call log upload the server asks for after a call
+    val disableCallDebugUpload =
+        addConfig(
+            "DisableCallDebugUpload",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

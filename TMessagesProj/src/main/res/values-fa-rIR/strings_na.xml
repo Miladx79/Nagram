@@ -1556,4 +1556,6 @@
     <string name="ConfirmBotCommands">تأیید پیش از ارسال دستورهای ربات</string>
     <string name="ConfirmBotCommandsDesc">زدن روی یک /دستور در پیام یا منوی ربات، پیش از ارسال تأیید می‌گیرد.</string>
     <string name="ConfirmBotCommandTitle">این دستور ربات فرستاده شود؟</string>
+    <string name="DisableCallDebugUpload">نفرستادن گزارش اشکال تماس</string>
+    <string name="DisableCallDebugUploadDesc">پس از تماس، گزارش اشکال تماس و فایل لاگ آن حتی اگر سرور تلگرام بخواهد فرستاده نمی‌شود.</string>
 </resources>

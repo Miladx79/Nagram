@@ -52,6 +52,8 @@ public class VoIPDebugToSend {
     public void done(long callId, boolean need_debug) {
         final Data data = pending.remove(callId);
         if (data == null || !need_debug) return;
+        // entinyGram #156: N-Settings > General > Privacy > "Don't send call debug logs" (off by default)
+        if (xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableCallDebugUpload().Bool()) return;
 
         TL_phone.saveCallDebug req = new TL_phone.saveCallDebug();
         req.debug = new TLRPC.TL_dataJSON();
@@ -63,14 +65,14 @@ public class VoIPDebugToSend {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("Sent debug logs, response = " + response);
             }
-            if (response instanceof TLRPC.TL_boolFalse && !TextUtils.isEmpty(data.logPath)) {
+            if (response instanceof TLRPC.TL_boolFalse && !TextUtils.isEmpty(data.logPath) && !xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableCallDebugUpload().Bool()) {
                 final File gzippedLog = new File(data.logPath + ".gzip");
                 Utilities.searchQueue.postRunnable(() -> {
                     if (!AndroidUtilities.gzip(new File(data.logPath), gzippedLog))
                         return;
                     AndroidUtilities.runOnUIThread(() -> {
                         FileLoader.getInstance(currentAccount).uploadFile(gzippedLog.getAbsolutePath(), file -> {
-                            if (file == null) return;
+                            if (file == null || xyz.nextalone.nagram.NaConfig.INSTANCE.getDisableCallDebugUpload().Bool()) return;
 
                             final TL_phone.saveCallLog req2 = new TL_phone.saveCallLog();
                             req2.peer = req.peer;
