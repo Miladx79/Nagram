@@ -288,6 +288,9 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
     private final AbstractConfigCell keepDraftsLocalRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepDraftsLocal(), LocaleController.getString(R.string.KeepDraftsLocalDesc)));
     private final AbstractConfigCell disableFeedTelemetryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableFeedTelemetry(), LocaleController.getString(R.string.DisableFeedTelemetryDesc)));
     private final AbstractConfigCell disableCallDebugUploadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableCallDebugUpload(), LocaleController.getString(R.string.DisableCallDebugUploadDesc)));
+    private final AbstractConfigCell streamerHideOtherPhonesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHideOtherPhones(), LocaleController.getString(R.string.StreamerHideOtherPhonesDesc)));
+    private final AbstractConfigCell streamerHidePhoneInTitlesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHidePhoneInTitles(), LocaleController.getString(R.string.StreamerHidePhoneInTitlesDesc)));
+    private final AbstractConfigCell streamerHideNotificationContentRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHideNotificationContent(), LocaleController.getString(R.string.StreamerHideNotificationContentDesc)));
     // OctoGram biometric lock for single sections
     private final AbstractConfigCell biometricOpenArchiveRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenArchive(), LocaleController.getString(R.string.BiometricLockDesc)));
     private final AbstractConfigCell biometricOpenSecretChatsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenSecretChats()));

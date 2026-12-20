@@ -5269,6 +5269,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (user == null || StrUtil.isBlank(user.phone)) {
                     return;
                 }
+                if (!user.self && NaConfig.INSTANCE.getStreamerHideOtherPhones().Bool()) {
+                    return;
+                }
                 String number = PhoneFormat.getInstance().format("+" + user.phone);
                 ItemOptions o = ItemOptions.makeOptions(this, view);
                 o.setScrimViewBackground(listView.getClipBackground(view));
@@ -8572,6 +8575,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             final TLRPC.User user = getMessagesController().getUser(userId);
             if (user == null || user.phone == null || user.phone.length() == 0 || getParentActivity() == null) {
+                return false;
+            }
+            // streamer mode (entinyGram 805e3f03): no copy / call menu for another user's hidden number
+            if (position == phoneRow && !user.self && NaConfig.INSTANCE.getStreamerHideOtherPhones().Bool()) {
                 return false;
             }
 
@@ -15155,6 +15162,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                         if (NekoConfig.hidePhone.Bool() && (myProfile || (user != null && user.self))) {
                             text = LocaleController.getString(R.string.PhoneHidden);
+                        }
+                        if (!myProfile && user != null && !user.self && NaConfig.INSTANCE.getStreamerHideOtherPhones().Bool()) {
+                            // streamer mode (entinyGram 805e3f03)
+                            text = LocaleController.getString(R.string.PhoneHidden);
+                            phoneNumber = null;
                         }
                         isFragmentPhoneNumber = phoneNumber != null && phoneNumber.matches("888\\d{8}");
                         detailCell.setTextAndValue(text, LocaleController.getString(isFragmentPhoneNumber ? R.string.AnonymousNumber : R.string.PhoneMobile), false);

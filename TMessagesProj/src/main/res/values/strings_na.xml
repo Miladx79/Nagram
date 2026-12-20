@@ -1606,4 +1606,10 @@
     <string name="MsgInsAvatarDc">Avatar data center</string>
     <string name="MessageDetailsExtended">More message details</string>
     <string name="MessageDetailsExtendedDesc">Message details also show real link targets, bot button data, other video qualities, the sender\'s avatar data center, restrictions, fact checks, view-once state, live location details and the metadata of the downloaded file.</string>
+    <string name="StreamerHideOtherPhones">Streamer mode: hide others\' phone numbers</string>
+    <string name="StreamerHideOtherPhonesDesc">Other users\' phone numbers are shown as Unknown in profiles, chat titles and names, so they don\'t appear in screen recordings.</string>
+    <string name="StreamerHidePhoneInTitles">Streamer mode: no phone number in chat titles</string>
+    <string name="StreamerHidePhoneInTitlesDesc">Chats with people not in your contacts show their name instead of their phone number in the title.</string>
+    <string name="StreamerHideNotificationContent">Streamer mode: hide notification content</string>
+    <string name="StreamerHideNotificationContentDesc">Notifications show only \"You have a new message\", without sender, text, photo or buttons, and popup notifications are not shown.</string>
 </resources>

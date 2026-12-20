@@ -3345,6 +3345,30 @@ object NaConfig {
             false
         )
 
+    // Streamer mode: hide other users' phone numbers (entinyGram 805e3f03)
+    val streamerHideOtherPhones =
+        addConfig(
+            "StreamerHideOtherPhones",
+            ConfigItem.configTypeBool,
+            false
+        )
+
+    // Streamer mode: no phone number in chat titles (entinyGram 805e3f03)
+    val streamerHidePhoneInTitles =
+        addConfig(
+            "StreamerHidePhoneInTitles",
+            ConfigItem.configTypeBool,
+            false
+        )
+
+    // Streamer mode: hide notification content (entinyGram 805e3f03)
+    val streamerHideNotificationContent =
+        addConfig(
+            "StreamerHideNotificationContent",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

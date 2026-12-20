@@ -84,6 +84,10 @@ public class UserObject {
             return LocaleController.getString(R.string.HiddenName);
         }
         String name = AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(ContactsController.formatName(user.first_name, user.last_name)));
+        // streamer mode (entinyGram 805e3f03): no phone number in place of an empty name
+        if (name.length() == 0 && !TextUtils.isEmpty(user.phone) && !user.self && xyz.nextalone.nagram.NaConfig.INSTANCE.getStreamerHideOtherPhones().Bool()) {
+            return LocaleController.getString(R.string.PhoneHidden);
+        }
         return name.length() != 0 || TextUtils.isEmpty(user.phone) ? name : PhoneFormat.getInstance().format("+" + user.phone);
     }
 

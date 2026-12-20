@@ -1600,4 +1600,10 @@
     <string name="MsgInsAvatarDc">مرکز دادهٔ عکس نمایه</string>
     <string name="MessageDetailsExtended">جزئیات بیشتر پیام</string>
     <string name="MessageDetailsExtendedDesc">صفحهٔ جزئیات پیام، مقصد واقعی لینک‌ها، دادهٔ دکمه‌های ربات، کیفیت‌های دیگر ویدیو، مرکز دادهٔ عکس نمایهٔ فرستنده، محدودیت‌ها، راستی‌آزمایی، وضعیت یک‌بار دیدن، جزئیات موقعیت زنده و فرادادهٔ فایل دانلودشده را هم نشان می‌دهد.</string>
+    <string name="StreamerHideOtherPhones">حالت استریمر: پنهان کردن شمارهٔ دیگران</string>
+    <string name="StreamerHideOtherPhonesDesc">شمارهٔ تلفن دیگران در پروفایل، عنوان چت و نام‌ها «نامشخص» نشان داده می‌شود تا در ضبط صفحه دیده نشود.</string>
+    <string name="StreamerHidePhoneInTitles">حالت استریمر: نمایش ندادن شماره در عنوان چت</string>
+    <string name="StreamerHidePhoneInTitlesDesc">در چت با افرادی که مخاطب شما نیستند، به جای شماره، نامشان در عنوان نشان داده می‌شود.</string>
+    <string name="StreamerHideNotificationContent">حالت استریمر: پنهان کردن متن اعلان‌ها</string>
+    <string name="StreamerHideNotificationContentDesc">اعلان‌ها فقط «پیام جدید دارید» را نشان می‌دهند، بدون فرستنده، متن، عکس یا دکمه، و اعلان پنجره‌ای نشان داده نمی‌شود.</string>
 </resources>
