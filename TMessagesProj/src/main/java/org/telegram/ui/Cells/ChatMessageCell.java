@@ -9441,6 +9441,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
                     if (NaConfig.INSTANCE.getShowSmallGIF().Bool() && messageObject.type == MessageObject.TYPE_GIF) {
                         w = h = AndroidUtilities.dp(120);
+                    } else if (messageObject.type == MessageObject.TYPE_GIF) {
+                        final int gifSize = Math.max(50, Math.min(100, NaConfig.INSTANCE.getGifSize().Int()));
+                        if (gifSize != 100) {
+                            w = w * gifSize / 100;
+                            h = h * gifSize / 100;
+                        }
                     }
 
                     if (messageObject.type == MessageObject.TYPE_VIDEO) {

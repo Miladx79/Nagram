@@ -22,6 +22,7 @@ public class ConfigCellCustom extends AbstractConfigCell implements WithKey {
     public static final int CUSTOM_ITEM_AttachmentSizeLimit = 979;
     public static final int CUSTOM_ITEM_DeletedMessagesAppearanceCard = 978;
     public static final int CUSTOM_ITEM_DeletedMessagesColorPicker = 977;
+    public static final int CUSTOM_ITEM_GifSize = 976;
     public static final int CUSTOM_ITEM_HomeLayoutPreview = 986;
     public static final int CUSTOM_ITEM_HomeBottomBarChips = 985;
     public static final int CUSTOM_ITEM_HomeBottomBarWidth = 984;

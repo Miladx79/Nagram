@@ -744,6 +744,7 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val gifSize = addConfig("GifSize", ConfigItem.configTypeInt, 100)
     val disableClickCommandToSend =
         addConfig(
             "DisableClickCommandToSend",

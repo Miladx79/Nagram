@@ -66,6 +66,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.settings.cell.DoubleTapCell;
 import tw.nekomimi.nekogram.settings.cell.InputAnimationStrengthSeekBar;
+import tw.nekomimi.nekogram.settings.cell.GifSizeSeekBar;
 import tw.nekomimi.nekogram.settings.cell.StickerShapeCell;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
 import xyz.nextalone.nagram.NaConfig;
@@ -128,6 +129,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell openByUserIdRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getOpenByUserId(), LocaleController.getString(R.string.OpenByUserIdInfo)));
     private final AbstractConfigCell takeGIFasVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.takeGIFasVideo, LocaleController.getString(R.string.TakeGIFasVideoDesc)));
     private final AbstractConfigCell showSmallGifRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowSmallGIF()));
+    private final AbstractConfigCell gifSizeRow = cellGroup.appendCell(new ConfigCellCustom("GifSize", ConfigCellCustom.CUSTOM_ITEM_GifSize, true, R.string.GifSize));
     private final AbstractConfigCell hdrImagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHdrImages(), LocaleController.getString(R.string.HdrImagesDesc)));
     private final AbstractConfigCell inAppPdfViewerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getInAppPdfViewer(), LocaleController.getString(R.string.InAppPdfViewerDesc)));
     private final AbstractConfigCell playVideoFilesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPlayVideoFiles(), LocaleController.getString(R.string.PlayVideoFilesDesc)));
@@ -855,6 +857,9 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                     break;
                 case ConfigCellCustom.CUSTOM_ITEM_InputAnimationStrength:
                     view = new InputAnimationStrengthSeekBar(mContext);
+                    break;
+                case ConfigCellCustom.CUSTOM_ITEM_GifSize:
+                    view = new GifSizeSeekBar(mContext);
                     break;
             }
             if (view != null) {

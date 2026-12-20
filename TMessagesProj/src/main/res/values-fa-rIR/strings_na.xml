@@ -192,6 +192,7 @@
     <string name="TipsInfo">کانال نکات قابلیت‌های ما را دنبال می‌کنید؟</string>
     <string name="TipsChannel">کانال نکات قابلیت‌ها</string>
     <string name="ShowSmallGIF">نمایش گیف کوچک</string>
+    <string name="GifSize">اندازهٔ گیف</string>
     <string name="DisableClickCommandToSend">غیرفعال کردن ارسال دستور با ضربه روی متن آن</string>
     <string name="DisableClickCommandToSendHint">برای جلوگیری از لمس ناخواسته</string>
     <string name="DisableDialogsFloatingButton">غیرفعال کردن دکمهٔ شناور فهرست گفتگوها</string>
