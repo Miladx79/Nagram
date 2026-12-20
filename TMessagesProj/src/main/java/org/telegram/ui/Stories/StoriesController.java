@@ -89,6 +89,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
+import tw.nekomimi.nekogram.NekoConfig;
 import xyz.nextalone.nagram.NaConfig;
 
 public class StoriesController {
@@ -470,7 +471,7 @@ public class StoriesController {
 
         for (int i = 0; i < storiesResponse.peer_stories.size(); i++) {
             long dialogId = DialogObject.getPeerDialogId(storiesResponse.peer_stories.get(i).peer);
-            if (isHiddenProxySponsor(dialogId)) {
+            if (isHiddenFromStoriesBar(dialogId)) {
                 storiesResponse.peer_stories.remove(i);
                 i--;
                 allStoriesMap.remove(dialogId);
@@ -555,6 +556,21 @@ public class StoriesController {
         return MessagesController.getInstance(currentAccount).isHiddenProxySponsor(dialogId);
     }
 
+    // Stories bar only. The bar is for contacts and joined channels/groups, so with "Hide proxy
+    // sponsor channel" on, a channel/group the user has left (or never joined) can only be there as
+    // the proxy sponsor, even when the remembered sponsor id is stale (other proxy, promo not
+    // re-checked yet). Joined ones (left == false) and min/unknown chats are never hidden.
+    private boolean isHiddenFromStoriesBar(long dialogId) {
+        if (isHiddenProxySponsor(dialogId)) {
+            return true;
+        }
+        if (dialogId >= 0 || !NekoConfig.hideProxySponsorChannel.Bool() && !NekoConfig.disableAds.Bool()) {
+            return false;
+        }
+        TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+        return chat != null && !chat.min && chat.left && !chat.creator;
+    }
+
     private void removeFromStoriesLists(long dialogId) {
         for (int k = 0; k < 2; k++) {
             ArrayList<TL_stories.PeerStories> storiesList = k == 0 ? hiddenListStories : dialogListStories;
@@ -575,7 +591,7 @@ public class StoriesController {
             ArrayList<TL_stories.PeerStories> storiesList = k == 0 ? hiddenListStories : dialogListStories;
             for (int j = 0; j < storiesList.size(); j++) {
                 long dialogId = DialogObject.getPeerDialogId(storiesList.get(j).peer);
-                if (isHiddenProxySponsor(dialogId)) {
+                if (isHiddenFromStoriesBar(dialogId)) {
                     storiesList.remove(j);
                     j--;
                     allStoriesMap.remove(dialogId);
@@ -1115,7 +1131,7 @@ public class StoriesController {
                 return;
             }
         }
-        if (isHiddenProxySponsor(dialogId)) {
+        if (isHiddenFromStoriesBar(dialogId)) {
             FileLog.d("StoriesController can't apply story of hidden proxy sponsor");
             return;
         }
