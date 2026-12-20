@@ -1555,4 +1555,8 @@
     <string name="VoipAdminVolumeHint">Changes may affect other members</string>
     <string name="VoipSyncedVolumeHint">Changes are sent to Telegram</string>
     <string name="VoipResetVolume">Reset volume</string>
+    <string name="WarnLinkMismatch">Warn about misleading links</string>
+    <string name="WarnLinkMismatchDesc">Before opening a link whose visible text shows a different address than its real destination, show both and ask.</string>
+    <string name="LinkMismatchTitle">Check the link destination</string>
+    <string name="LinkMismatchMessage">Link text: %1$s\nReal destination: %2$s\n\n%3$s</string>
 </resources>

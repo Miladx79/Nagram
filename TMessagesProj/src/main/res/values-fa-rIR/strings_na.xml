@@ -1549,4 +1549,8 @@
     <string name="VoipAdminVolumeHint">تغییرات ممکن است روی سایر اعضا اثر بگذارد</string>
     <string name="VoipSyncedVolumeHint">تغییرات به تلگرام ارسال می‌شود</string>
     <string name="VoipResetVolume">بازنشانی صدا</string>
+    <string name="WarnLinkMismatch">هشدار لینک‌های فریبنده</string>
+    <string name="WarnLinkMismatchDesc">اگر متن یک لینک آدرسی متفاوت با مقصد واقعی آن نشان دهد، پیش از باز شدن هر دو نمایش داده و تأیید گرفته می‌شود.</string>
+    <string name="LinkMismatchTitle">مقصد واقعی لینک را بررسی کنید</string>
+    <string name="LinkMismatchMessage">متن لینک: %1$s\nمقصد واقعی: %2$s\n\n%3$s</string>
 </resources>

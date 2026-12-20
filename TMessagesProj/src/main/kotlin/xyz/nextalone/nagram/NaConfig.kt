@@ -3273,6 +3273,14 @@ object NaConfig {
             true
         )
 
+    // entinyGram #213 (7bec0add): warn before opening a link whose text names another destination
+    val warnLinkMismatch =
+        addConfig(
+            "WarnLinkMismatch",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

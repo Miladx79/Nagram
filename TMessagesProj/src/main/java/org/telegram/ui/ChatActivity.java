@@ -41126,6 +41126,14 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void didPressMessageUrl(CharacterStyle url, boolean longPress, MessageObject messageObject, ChatMessageCell cell) {
+        // entinyGram link-mismatch warning (Chat settings > Warn about misleading links, off by default)
+        if (!longPress && url != null && tw.nekomimi.nekogram.helpers.LinkMismatchHelper.show(this, url, messageObject, () -> openMessageUrlInternal(url, false, messageObject, cell))) {
+            return;
+        }
+        openMessageUrlInternal(url, longPress, messageObject, cell);
+    }
+
+    private void openMessageUrlInternal(CharacterStyle url, boolean longPress, MessageObject messageObject, ChatMessageCell cell) {
         if (url == null || getParentActivity() == null) {
             return;
         }
