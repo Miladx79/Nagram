@@ -922,6 +922,11 @@ public final class MessageExportListView extends RecyclerListView {
         if (!(child instanceof ChatMessageCell cell)) {
             return super.drawChild(canvas, child, drawingTime);
         }
+        MessageObject message = cell.getMessageObject();
+        if (message != null && message.richLayout != null) {
+            // Nagram: a rich message's layout reads the app theme's colors unless given a provider; draw it with the picked theme
+            message.richLayout.setResourcesProvider(provider);
+        }
         boolean result = super.drawChild(canvas, child, drawingTime);
         Rect ownBounds = ownBackgroundBounds.get(cell);
         if (ownBounds != null && cell.currentBackgroundDrawable != null) {
