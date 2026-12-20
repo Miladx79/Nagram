@@ -2042,7 +2042,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         // shared-media-selection-menu
         inu_selectionMenu = xyz.nextalone.nagram.helper.SharedMediaSelectionHelper.create(
                 createActionModeItem(context, inu_selectionOverflow, R.drawable.ic_ab_other, getString(R.string.AccDescrMoreOptions)),
-                profileActivity, dialog_id, selectedFiles, this::inu_selectAllLoaded, () -> closeActionMode(false), this::inu_isSelectionMenuAvailable);
+                profileActivity, dialog_id, selectedFiles, this::inu_selectAllLoaded, () -> closeActionMode(false), this::inu_isSelectionMenuAvailable,
+                this::inu_selectRange, this::inu_canSelectRange);
 
         photoVideoAdapter = new SharedPhotoVideoAdapter(context) {
             @Override
@@ -6901,13 +6902,58 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return !isStoriesView() && type >= 0 && type <= TAB_GIF;
     }
 
+    // entinyGram #238: with exactly two items selected, everything loaded between them (Chat settings > Select a range in shared media)
+    private java.util.List<MessageObject> inu_selectionRange() {
+        if (!xyz.nextalone.nagram.NaConfig.INSTANCE.getSharedMediaSelectRange().Bool() || !isActionModeShowed || (searching && searchWas)
+                || selectedFiles[0].size() + selectedFiles[1].size() != 2) {
+            return null;
+        }
+        final int type = mediaPages[0].selectedType;
+        if (type < TAB_PHOTOVIDEO || type > TAB_GIF) {
+            return null;
+        }
+        SharedMediaData data = sharedMediaData[type];
+        if (data == null || data.isFrozen || data.loadingAfterFastScroll) {
+            return null;
+        }
+        int first = -1;
+        for (int i = 0; i < data.messages.size(); i++) {
+            MessageObject item = data.messages.get(i);
+            MessageObject selected = selectedFiles[item.getDialogId() == dialog_id ? 0 : 1].get(item.getId());
+            if (selected == null || selected.getDialogId() != item.getDialogId()) {
+                continue;
+            }
+            if (first >= 0) {
+                return i > first + 1 ? new ArrayList<>(data.messages.subList(first + 1, i)) : null;
+            }
+            first = i;
+        }
+        return null;
+    }
+
+    public boolean inu_canSelectRange() {
+        return inu_selectionRange() != null;
+    }
+
+    public void inu_selectRange() {
+        inu_selectLoaded(true);
+    }
+
     public void inu_selectAllLoaded() {
+        inu_selectLoaded(false);
+    }
+
+    private void inu_selectLoaded(boolean between) {
         final int type = mediaPages[0].selectedType;
         if (!isActionModeShowed || type < 0 || type > TAB_GIF || sharedMediaData[type] == null) {
             return;
         }
+        final java.util.List<MessageObject> items = between ? inu_selectionRange() : sharedMediaData[type].messages;
+        if (items == null) {
+            return;
+        }
         final boolean limited = !xyz.nextalone.nagram.NaConfig.INSTANCE.getNoMessageSelectionLimit().Bool();
-        for (MessageObject message : sharedMediaData[type].messages) {
+        for (MessageObject message : items) {
             if (limited && selectedFiles[0].size() + selectedFiles[1].size() >= 100) {
                 break;
             }

@@ -32,6 +32,7 @@ object SharedMediaSelectionHelper {
     const val ACTION_SEL_GALLERY = 1504
     const val ACTION_SEL_DOWNLOADS = 1508
     const val ACTION_SEL_SELECT_ALL = 1509
+    const val ACTION_SEL_SELECT_RANGE = 1510
 
     class SelectionMenu internal constructor(
         val overflow: ActionBarMenuItem,
@@ -41,6 +42,8 @@ object SharedMediaSelectionHelper {
         internal val selectAll: Runnable,
         internal val clearSelection: Runnable,
         internal val available: java.util.function.BooleanSupplier,
+        internal val selectRange: Runnable?,
+        internal val canSelectRange: java.util.function.BooleanSupplier?,
     )
 
     /**
@@ -56,13 +59,18 @@ object SharedMediaSelectionHelper {
         selectAll: Runnable,
         clearSelection: Runnable,
         available: java.util.function.BooleanSupplier,
+        selectRange: Runnable? = null,
+        canSelectRange: java.util.function.BooleanSupplier? = null,
     ): SelectionMenu {
-        val menu = SelectionMenu(overflow, fragment, dialogId, selected, selectAll, clearSelection, available)
+        val menu = SelectionMenu(overflow, fragment, dialogId, selected, selectAll, clearSelection, available, selectRange, canSelectRange)
         overflow.contentDescription = LocaleController.getString(R.string.AccDescrMoreOptions)
         overflow.addSubItem(ACTION_SEL_SAVE, R.drawable.msg_saved, LocaleController.getString(R.string.InuSaveToSavedMessages))
         overflow.addSubItem(ACTION_SEL_GALLERY, R.drawable.msg_gallery, LocaleController.getString(R.string.SaveToGallery))
         overflow.addSubItem(ACTION_SEL_DOWNLOADS, R.drawable.msg_download, LocaleController.getString(R.string.SaveToDownloads))
         overflow.addSubItem(ACTION_SEL_SELECT_ALL, R.drawable.msg_select, LocaleController.getString(R.string.SelectAll))
+        // entinyGram #238: select everything loaded between the two selected items
+        overflow.addSubItem(ACTION_SEL_SELECT_RANGE, R.drawable.ic_select_between, LocaleController.getString(R.string.SelectBetween))
+        overflow.setSubItemShown(ACTION_SEL_SELECT_RANGE, false)
         overflow.setDelegate { id -> handleClick(menu, id) }
         overflow.visibility = View.GONE
         return menu
@@ -70,7 +78,13 @@ object SharedMediaSelectionHelper {
 
     @JvmStatic
     fun toggle(menu: SelectionMenu?) {
-        menu?.overflow?.toggleSubMenu()
+        menu ?: return
+        updateRange(menu)
+        menu.overflow.toggleSubMenu()
+    }
+
+    private fun updateRange(menu: SelectionMenu) {
+        menu.overflow.setSubItemShown(ACTION_SEL_SELECT_RANGE, menu.selectRange != null && menu.canSelectRange?.asBoolean == true)
     }
 
     private fun handleClick(menu: SelectionMenu, id: Int) {
@@ -79,6 +93,7 @@ object SharedMediaSelectionHelper {
             ACTION_SEL_GALLERY -> saveSelectionToGallery(menu)
             ACTION_SEL_DOWNLOADS -> saveSelectionToDownloads(menu)
             ACTION_SEL_SELECT_ALL -> menu.selectAll.run()
+            ACTION_SEL_SELECT_RANGE -> menu.selectRange?.run()
         }
     }
 
@@ -129,6 +144,7 @@ object SharedMediaSelectionHelper {
         overflow.setSubItemShown(ACTION_SEL_SAVE, canSave)
         overflow.setSubItemShown(ACTION_SEL_GALLERY, hasMedia && savable)
         overflow.setSubItemShown(ACTION_SEL_DOWNLOADS, hasFiles && savable)
+        updateRange(menu)
         overflow.visibility = if (messages.none { it.isSendError }) View.VISIBLE else View.GONE
     }
 

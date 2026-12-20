@@ -3329,6 +3329,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #238 (71cb0f80): "Select between" in the shared media selection menu
+    val sharedMediaSelectRange =
+        addConfig(
+            "SharedMediaSelectRange",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

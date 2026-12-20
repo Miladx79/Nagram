@@ -1575,4 +1575,6 @@
     <string name="RenameDocumentsBeforeSending">Rename files before sending</string>
     <string name="RenameDocumentsBeforeSendingDesc">When sending files (including photos sent as files), ask for the name the recipient sees. The file on your phone is not changed.</string>
     <string name="RenameDocumentsTitle">File name</string>
+    <string name="SharedMediaSelectRange">Select a range in shared media</string>
+    <string name="SharedMediaSelectRangeDesc">With exactly two items selected in shared media, the ⋮ menu offers \"Select between\" to select everything loaded between them.</string>
 </resources>
