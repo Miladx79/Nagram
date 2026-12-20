@@ -1553,4 +1553,7 @@
     <string name="WarnLinkMismatchDesc">اگر متن یک لینک آدرسی متفاوت با مقصد واقعی آن نشان دهد، پیش از باز شدن هر دو نمایش داده و تأیید گرفته می‌شود.</string>
     <string name="LinkMismatchTitle">مقصد واقعی لینک را بررسی کنید</string>
     <string name="LinkMismatchMessage">متن لینک: %1$s\nمقصد واقعی: %2$s\n\n%3$s</string>
+    <string name="ConfirmBotCommands">تأیید پیش از ارسال دستورهای ربات</string>
+    <string name="ConfirmBotCommandsDesc">زدن روی یک /دستور در پیام یا منوی ربات، پیش از ارسال تأیید می‌گیرد.</string>
+    <string name="ConfirmBotCommandTitle">این دستور ربات فرستاده شود؟</string>
 </resources>

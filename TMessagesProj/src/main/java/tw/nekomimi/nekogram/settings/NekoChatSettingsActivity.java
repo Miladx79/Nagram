@@ -367,6 +367,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell askBeforeSendingGIFRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAskBeforeSendingGIF()));
     private final AbstractConfigCell skipOpenLinkConfirmRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.skipOpenLinkConfirm));
     private final AbstractConfigCell warnLinkMismatchRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getWarnLinkMismatch(), LocaleController.getString(R.string.WarnLinkMismatchDesc)));
+    private final AbstractConfigCell confirmBotCommandsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmBotCommands(), LocaleController.getString(R.string.ConfirmBotCommandsDesc)));
     private final AbstractConfigCell confirmAVRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.confirmAVMessage));
     private final AbstractConfigCell repeatConfirmRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.repeatConfirm));
     private final AbstractConfigCell dividerConfirms = cellGroup.appendCell(new ConfigCellDivider());

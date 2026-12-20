@@ -3281,6 +3281,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram 60f7fb60: ask before sending a tapped bot command (message links and bot menu)
+    val confirmBotCommands =
+        addConfig(
+            "ConfirmBotCommands",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

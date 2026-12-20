@@ -8523,6 +8523,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (TextUtils.isEmpty(command)) {
                         return;
                     }
+                    if (tw.nekomimi.nekogram.helpers.BotCommandConfirmHelper.intercept(parentFragment, command, () -> onItemClick(view, position))) {
+                        return;
+                    }
                     if (isInScheduleMode()) {
                         AlertsCreator.createScheduleDatePickerDialog(parentActivity, dialog_id, (notify, scheduleDate, scheduleRepeatPeriod) -> {
                             final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
@@ -15622,6 +15625,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         } else {
             // Na: DisableClickCommandToSend
             if (NaConfig.INSTANCE.getDisableClickCommandToSend().Bool()) {
+                return;
+            }
+            if (tw.nekomimi.nekogram.helpers.BotCommandConfirmHelper.intercept(parentFragment, command, () -> setCommand(messageObject, command, false, username))) {
                 return;
             }
 

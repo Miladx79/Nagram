@@ -1559,4 +1559,7 @@
     <string name="WarnLinkMismatchDesc">Before opening a link whose visible text shows a different address than its real destination, show both and ask.</string>
     <string name="LinkMismatchTitle">Check the link destination</string>
     <string name="LinkMismatchMessage">Link text: %1$s\nReal destination: %2$s\n\n%3$s</string>
+    <string name="ConfirmBotCommands">Confirm before sending bot commands</string>
+    <string name="ConfirmBotCommandsDesc">Tapping a /command in a message or the bot menu asks before sending it.</string>
+    <string name="ConfirmBotCommandTitle">Send this bot command?</string>
 </resources>
