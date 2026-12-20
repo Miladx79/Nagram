@@ -36579,7 +36579,9 @@ public class ChatActivity extends BaseFragment implements
             actionModeOtherItem.showSubItem(nkbtn_forward_noquote);
         actionMode.setItemVisibility(delete, View.VISIBLE);
         actionsButtonsLayout.bringToFront();
-        if (NekoConfig.showBottomActionsWhenSelecting.Bool()) {
+        // official: the Forward pill replaces the bottom bar when there is no input field (channel you can't post in, not joined, etc.)
+        final int bottomPriorityContainer = bottomViewsVisibilityController.getCurrentPriorityContainerId();
+        if (NekoConfig.showBottomActionsWhenSelecting.Bool() || bottomPriorityContainer == BOTTOM_OVERLAY_CHAT_CONTAINER || bottomPriorityContainer == BOTTOM_OVERLAY_TEXT_CONTAINER) {
             bottomViewsVisibilityController.setViewVisible(MESSAGE_ACTION_CONTAINER, true, true);
         } else {
             bottomViewsVisibilityController.setViewVisible(MESSAGE_ACTION_CONTAINER, false, true);
