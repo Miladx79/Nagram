@@ -168,6 +168,9 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         MessageObject editedMessage;
         String editedText;
         ArrayList<TLRPC.MessageEntity> editedEntities;
+        // find & replace across the copied messages (entinyGram #225)
+        String findText;
+        String replaceText;
         Runnable onDone;
     }
 
@@ -245,6 +248,11 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
      * instead of its own text or caption, and {@code onDone} runs after the last message was handed to the sender.
      */
     public void copyMessages(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, MessageObject editedMessage, CharSequence editedText, ArrayList<TLRPC.MessageEntity> editedEntities, Runnable onDone) {
+        copyMessages(messages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, editedMessage, editedText, editedEntities, null, null, onDone);
+    }
+
+    /** Same as above; every occurrence of {@code findText} in the copied texts and captions is replaced with {@code replaceText}. */
+    public void copyMessages(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, MessageObject editedMessage, CharSequence editedText, ArrayList<TLRPC.MessageEntity> editedEntities, String findText, String replaceText, Runnable onDone) {
         if (messages == null || messages.isEmpty() || peer == 0) {
             if (onDone != null) {
                 onDone.run();
@@ -264,6 +272,8 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         task.editedMessage = editedMessage;
         task.editedText = editedText != null ? editedText.toString() : null;
         task.editedEntities = editedEntities;
+        task.findText = TextUtils.isEmpty(findText) ? null : findText;
+        task.replaceText = replaceText != null ? replaceText : "";
         task.onDone = onDone;
 
         // split into units: single messages, or consecutive messages of the same album
@@ -423,6 +433,14 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         boolean edited = task.editedMessage != null && messageObject == task.editedMessage;
         String caption = edited ? (TextUtils.isEmpty(task.editedText) ? null : task.editedText) : hasMedia && task.hideCaption ? null : owner.message;
         ArrayList<TLRPC.MessageEntity> entities = TextUtils.isEmpty(caption) ? null : edited ? task.editedEntities : copyEntities(owner.entities);
+        if (!edited && task.findText != null && !TextUtils.isEmpty(caption) && caption.contains(task.findText)) {
+            ArrayList<TLRPC.MessageEntity> replacedEntities = entities != null ? new ArrayList<>() : null;
+            caption = replaceLiteral(caption, task.findText, task.replaceText, entities, replacedEntities);
+            entities = TextUtils.isEmpty(caption) ? null : replacedEntities;
+            if (TextUtils.isEmpty(caption)) {
+                caption = null;
+            }
+        }
         MessageObject reply = task.replyToTopMsg;
         // protected media must be uploaded as a new local file; skip if download failed
         if (needsLocalCopy(messageObject) && localMedia == null) {
@@ -464,6 +482,99 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         params.monoForumPeer = task.monoForumPeerId;
         params.suggestionParams = task.suggestionParams;
         return params;
+    }
+
+    /** Number of selected messages whose text or caption contains {@code find}. */
+    public static int countFindMatches(ArrayList<MessageObject> messages, String find) {
+        int count = 0;
+        if (messages == null || TextUtils.isEmpty(find)) {
+            return 0;
+        }
+        for (MessageObject messageObject : messages) {
+            if (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.message != null && messageObject.messageOwner.message.contains(find)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Replaces every literal {@code find} in {@code text}; entities (UTF-16 offsets) are moved to the new text,
+     * an entity over a replaced part keeps covering its replacement, entities that end up empty are dropped.
+     */
+    static String replaceLiteral(String text, String find, String replacement, ArrayList<TLRPC.MessageEntity> entities, ArrayList<TLRPC.MessageEntity> outEntities) {
+        ArrayList<Integer> matches = new ArrayList<>();
+        int from = 0;
+        while (true) {
+            int at = text.indexOf(find, from);
+            if (at < 0) {
+                break;
+            }
+            matches.add(at);
+            from = at + find.length();
+        }
+        if (matches.isEmpty()) {
+            if (outEntities != null && entities != null) {
+                outEntities.addAll(entities);
+            }
+            return text;
+        }
+        StringBuilder sb = new StringBuilder();
+        int last = 0;
+        for (int at : matches) {
+            sb.append(text, last, at).append(replacement);
+            last = at + find.length();
+        }
+        sb.append(text, last, text.length());
+        if (outEntities != null && entities != null) {
+            final int delta = replacement.length() - find.length();
+            for (TLRPC.MessageEntity entity : entities) {
+                int start = mapOffset(entity.offset, matches, find.length(), delta, false);
+                int end = mapOffset(entity.offset + entity.length, matches, find.length(), delta, true);
+                if (end <= start) {
+                    continue;
+                }
+                // copyEntities hands over the message's own entity objects (mentions are new): never move those
+                TLRPC.MessageEntity moved = entity instanceof TLRPC.TL_inputMessageEntityMentionName ? entity : cloneEntity(entity);
+                if (moved == null) {
+                    continue;
+                }
+                moved.offset = start;
+                moved.length = end - start;
+                outEntities.add(moved);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static TLRPC.MessageEntity cloneEntity(TLRPC.MessageEntity entity) {
+        try {
+            org.telegram.tgnet.SerializedData out = new org.telegram.tgnet.SerializedData(entity.getObjectSize());
+            entity.serializeToStream(out);
+            org.telegram.tgnet.SerializedData in = new org.telegram.tgnet.SerializedData(out.toByteArray());
+            out.cleanup();
+            TLRPC.MessageEntity copy = TLRPC.MessageEntity.TLdeserialize(in, in.readInt32(false), false);
+            in.cleanup();
+            return copy;
+        } catch (Exception e) {
+            org.telegram.messenger.FileLog.e(e);
+            return null;
+        }
+    }
+
+    private static int mapOffset(int pos, ArrayList<Integer> matches, int findLength, int delta, boolean isEnd) {
+        int shift = 0;
+        for (int at : matches) {
+            if (pos >= at + findLength) {
+                shift += delta;
+            } else if (pos > at) {
+                // inside a replaced part: snap to the start or the end of the replacement
+                return isEnd ? at + shift + findLength + delta : at + shift;
+            } else {
+                break;
+            }
+        }
+        return pos + shift;
     }
 
     private ArrayList<TLRPC.MessageEntity> copyEntities(ArrayList<TLRPC.MessageEntity> entities) {

@@ -1614,4 +1614,10 @@
     <string name="StreamerHideNotificationContentDesc">Notifications show only \"You have a new message\", without sender, text, photo or buttons, and popup notifications are not shown.</string>
     <string name="SaveContactPhotos">Keep previous contact photos</string>
     <string name="SaveContactPhotosDesc">With Save user info on, when someone changes their profile photo, the previous photo (if it was loaded) is kept on this device and shown in Contact changes. Up to 10 per person; tap a photo to enlarge.</string>
+    <string name="ForwardFindReplace">Find and replace before forwarding</string>
+    <string name="ForwardFindReplaceDesc">In the forward share sheet, long-press Send and choose Find and replace: the text is replaced in all selected messages and they are sent as copies (without the forward header).</string>
+    <string name="ForwardFindText">Find</string>
+    <string name="ForwardReplaceWith">Replace with</string>
+    <string name="ForwardReplaceAndSend">Replace and send</string>
+    <string name="ForwardFindNotFound">This text isn\'t in the selected messages</string>
 </resources>

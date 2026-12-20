@@ -3377,6 +3377,14 @@ object NaConfig {
             false
         )
 
+    // entinyGram #225: find & replace text in the messages before forwarding (share sheet send menu)
+    val forwardFindReplace =
+        addConfig(
+            "ForwardFindReplace",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     private fun addConfig(
         k: String,
         t: Int,

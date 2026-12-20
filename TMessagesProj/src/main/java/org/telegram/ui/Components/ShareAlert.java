@@ -2836,6 +2836,109 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             dismiss();
         });
     }
+    /** Find & replace before forwarding (entinyGram #225): the messages go out as copies with the text replaced. */
+    private void showForwardFindReplace(boolean withSound) {
+        final Context context = getContext();
+        if (context == null || sendingMessageObjects == null) {
+            return;
+        }
+        LinearLayout fields = new LinearLayout(context);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(dp(24), 0, dp(24), 0);
+        final EditTextBoldCursor find = new EditTextBoldCursor(context);
+        final EditTextBoldCursor replace = new EditTextBoldCursor(context);
+        for (EditTextBoldCursor field : new EditTextBoldCursor[] { find, replace }) {
+            field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            field.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+            field.setHintTextColor(getThemedColor(Theme.key_dialogTextHint));
+            field.setCursorColor(getThemedColor(Theme.key_dialogTextBlack));
+            field.setLineColors(getThemedColor(Theme.key_dialogInputField), getThemedColor(Theme.key_dialogInputFieldActivated), getThemedColor(Theme.key_text_RedBold));
+            field.setBackground(null);
+            field.setPadding(0, dp(8), 0, dp(8));
+            fields.addView(field, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+        }
+        find.setHint(LocaleController.getString(R.string.ForwardFindText));
+        replace.setHint(LocaleController.getString(R.string.ForwardReplaceWith));
+        new AlertDialog.Builder(context, resourcesProvider)
+                .setTitle(LocaleController.getString(R.string.ForwardFindReplace))
+                .setView(fields)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setPositiveButton(LocaleController.getString(R.string.ForwardReplaceAndSend), (d, w) -> {
+                    String needle = find.getText().toString();
+                    if (needle.isEmpty() || NoQuoteForwardHelper.countFindMatches(sendingMessageObjects, needle) == 0) {
+                        Toast.makeText(context, LocaleController.getString(R.string.ForwardFindNotFound), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    for (int a = 0; a < selectedDialogs.size(); a++) {
+                        if (AlertsCreator.checkSlowMode(getContext(), currentAccount, selectedDialogs.keyAt(a), frameLayout2.getTag() != null && commentTextView.length() > 0)) {
+                            return;
+                        }
+                    }
+                    sendForwardReplacedAsCopy(withSound, needle, replace.getText().toString());
+                })
+                .show();
+    }
+
+    private void sendForwardReplacedAsCopy(boolean withSound, String findText, String replaceText) {
+        CharSequence[] comment = new CharSequence[] { frameLayout2.getTag() != null ? commentTextView.getText() : null };
+        final boolean hasComment = comment[0] != null && comment[0].length() > 0;
+        final ArrayList<TLRPC.MessageEntity> commentEntities = hasComment ? MediaDataController.getInstance(currentAccount).getEntities(comment, true) : null;
+        final boolean hideCaption = NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() && NaConfig.INSTANCE.getForwardHideCaption().Bool();
+        final ArrayList<MessageObject> messages = sendingMessageObjects;
+
+        int messagesCount = 0;
+        ArrayList<Long> paidDialogIds = new ArrayList<>();
+        for (int a = 0; a < selectedDialogs.size(); a++) {
+            final long did = selectedDialogs.keyAt(a);
+            long thisPrice = MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(did);
+            if (thisPrice <= 0) {
+                thisPrice = DialogObject.getMessagesStarsPrice(MessagesController.getInstance(currentAccount).isUserContactBlocked(did));
+            }
+            if (thisPrice > 0) {
+                messagesCount += messages.size() + (hasComment ? 1 : 0);
+                if (!paidDialogIds.contains(did)) {
+                    paidDialogIds.add(did);
+                }
+            }
+        }
+
+        AlertsCreator.ensurePaidMessagesMultiConfirmation(currentAccount, paidDialogIds, messagesCount, prices -> {
+            boolean hadPaid = false;
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                long key = selectedDialogs.keyAt(a);
+                boolean isMonoForum = MessagesController.getInstance(currentAccount).isMonoForum(key);
+                final Long price = prices == null ? (Long) 0L : prices.get(key);
+                if (price != null && price > 0) hadPaid = true;
+                TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
+                long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
+                MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
+                if (replyTopMsg != null) {
+                    replyTopMsg.isTopicMainMessage = true;
+                }
+                SendMessagesHelper.SendMessageParams commentParams = null;
+                if (hasComment) {
+                    commentParams = SendMessagesHelper.SendMessageParams.of(comment[0].toString(), key, replyTopMsg, replyTopMsg, null, true, commentEntities, null, null, withSound, 0, 0, null, false);
+                    commentParams.payStars = price == null ? 0 : price;
+                    commentParams.monoForumPeer = monoForumPeerId;
+                }
+                final boolean commentAfter = NekoConfig.sendCommentAfterForward.Bool();
+                if (commentParams != null && !commentAfter) {
+                    SendMessagesHelper.getInstance(currentAccount).sendMessage(commentParams);
+                }
+                final SendMessagesHelper.SendMessageParams finalCommentParams = commentParams;
+                NoQuoteForwardHelper.getInstance(currentAccount).copyMessages(messages, key, hideCaption, withSound, 0, 0, replyTopMsg, price == null ? 0 : price, monoForumPeerId, null,
+                        null, null, null, findText, replaceText,
+                        finalCommentParams != null && commentAfter ? () -> SendMessagesHelper.getInstance(currentAccount).sendMessage(finalCommentParams) : null);
+            }
+            if (!selectedDialogs.isEmpty()) {
+                onSend(selectedDialogs, messages.size(), selectedDialogs.size() == 1 ? selectedDialogTopics.get(selectedDialogs.valueAt(0)) : null, !hadPaid);
+            }
+            if (delegate != null) {
+                delegate.didShare();
+            }
+            dismiss();
+        });
+    }
     private ActionBarPopupWindow sendPopupWindow;
     private boolean onSendLongClick(View view) {
         if (parentActivity == null) {
@@ -2956,6 +3059,22 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
             sendInternal(true);
         });
+        if (sendingMessageObjects != null && !isForwardTextEditMode && NaConfig.INSTANCE.getForwardFindReplace().Bool()) {
+            ActionBarMenuSubItem findReplace = new ActionBarMenuSubItem(getContext(), true, true, resourcesProvider);
+            if (darkTheme) {
+                findReplace.setTextColor(getThemedColor(Theme.key_voipgroup_nameText));
+                findReplace.setIconColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
+            }
+            findReplace.setTextAndIcon(LocaleController.getString(R.string.ForwardFindReplace), R.drawable.msg_search);
+            findReplace.setMinimumWidth(dp(196));
+            sendPopupLayout2.addView(findReplace, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            findReplace.setOnClickListener(v -> {
+                if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                    sendPopupWindow.dismiss();
+                }
+                showForwardFindReplace(true);
+            });
+        }
         setupThemedRadialSelectors(sendPopupLayout2, Theme.key_dialogButtonSelector, resourcesProvider);
 
         layout.addView(sendPopupLayout2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
