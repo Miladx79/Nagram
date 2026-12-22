@@ -996,6 +996,9 @@
     <string name="ChatExportHtmlRange">محدودهٔ خروجی</string>
     <string name="SaveVoiceMessages">ذخیرهٔ ویس‌ها</string>
     <string name="SaveVoiceMessagesNotice">گزینهٔ «ذخیره در دانلودها» به منوی نگه‌داشتن ویس‌ها و پیام‌های ویدیویی اضافه می‌شود، و وقتی فقط ویس، پیام ویدیویی یا آهنگ انتخاب شده باشد، دکمهٔ دانلود در نوار انتخاب نمایش داده می‌شود. اگر لازم باشد اول فایل‌ها دانلود می‌شوند و بعد در پوشهٔ Downloads/Nagram کپی می‌شوند.</string>
+    <string name="SaveMusicToProfile">ذخیره در پروفایل</string>
+    <string name="RemoveMusicFromProfile">حذف از پروفایل</string>
+    <string name="SaveMusicToProfileMenu">ذخیرهٔ موسیقی در پروفایل</string>
     <string name="MessageShot">ذخیره به‌صورت تصویر</string>
     <string name="MessageShotDesc">تا ۱۰۰ پیام را انتخاب کن و از منوی ⋮ انتخاب، آن‌ها را به‌صورت تصویر به اشتراک بگذار: پیام‌ها، متن یا نام‌ها را پنهان کن، پوسته را عوض کن و بعد تصویر را به اشتراک بگذار، ذخیره یا کپی کن یا بفرست.</string>
     <string name="MessageExport">خروجی به‌صورت تصویر</string>

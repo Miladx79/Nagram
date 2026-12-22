@@ -229,6 +229,8 @@ public final class MenuOrderLayouts {
         l.add(e("copy_link", R.drawable.msg_link, R.string.CopyLink, ChatActivity.OPTION_COPY_LINK, ChatActivity.nkbtn_copy_link_in_pm));
         l.add(e("view_in_topic", R.drawable.msg_viewintopic, R.string.ViewInTopic, ChatActivity.OPTION_VIEW_IN_TOPIC));
         l.add(e("downloads", R.drawable.msg_download, R.string.SaveToDownloads, ChatActivity.OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC));
+        // Inugram d98a975: music only, right after "Save to Music"
+        l.add(e("save_music_profile", R.drawable.left_status_profile, R.string.SaveMusicToProfileMenu, c.getShowSaveMusicToProfile(), ChatActivity.nkbtn_save_music_profile));
         l.add(e("gifs", R.drawable.msg_gif, R.string.SaveToGIFs, ChatActivity.OPTION_ADD_TO_GIFS));
         l.add(e("del_download", R.drawable.msg_clear, R.string.DeleteDownloadedFile, NekoConfig.showDeleteDownloadedFile, ChatActivity.nkbtn_deldlcache));
         l.add(e("gallery", R.drawable.msg_gallery, R.string.SaveToGallery, ChatActivity.OPTION_SAVE_TO_GALLERY, ChatActivity.OPTION_SAVE_TO_GALLERY2, ChatActivity.nkbtn_stickerdl));

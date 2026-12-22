@@ -3070,6 +3070,14 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // Inugram d98a975: "Save to Profile" / "Remove from Profile" for music in the message long-press menu
+    // (stock only offers it inside the music player). Off by default: the item only appears when switched on.
+    val showSaveMusicToProfile =
+        addConfig(
+            "ShowSaveMusicToProfile",
+            ConfigItem.configTypeBool,
+            false
+        )
     // in "From:" chat search, also offer users found by a global search, not only chat members
     val searchFromGlobal =
         addConfig(

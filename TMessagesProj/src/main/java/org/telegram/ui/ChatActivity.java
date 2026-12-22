@@ -485,6 +485,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkheaderbtn_zibi = 2004;
     private final static int nkbtn_clearDeleted = 2100;
     public final static int nkbtn_save_voice = 2150;
+    public final static int nkbtn_save_music_profile = 2151;
     private final static int nkbtn_viewDeleted = 2101;
     private final static int nkbtn_hide_chat = 2105;
     private final static int nkheaderbtn_linked_chat = 2005;
@@ -49683,6 +49684,13 @@ public class ChatActivity extends BaseFragment implements
                 tw.nekomimi.nekogram.helpers.VoiceSaveHelper.save(this, selectedObject);
                 break;
             }
+            case nkbtn_save_music_profile: {
+                if (selectedObject == null) {
+                    return;
+                }
+                xyz.nextalone.nagram.helper.ProfileMusicHelper.toggle(this, currentAccount, selectedObject, chatMode != MODE_SCHEDULED && !isQuickRepliesOrWelcomeMessagesMode());
+                break;
+            }
             case nkbtn_view_in_chat: {
                 if (selectedObject == null)
                     return;
@@ -52645,6 +52653,9 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         }
+
+        // Inugram d98a975: "Save to Profile" for music, next to "Save to Music" (N-Settings > Chat > Message menu, default off)
+        xyz.nextalone.nagram.helper.ProfileMusicHelper.addMenuItem(currentAccount, selectedObject, items, options, icons, nkbtn_save_music_profile);
 
         if (getMessagesController().config.walletAvailable.get() &&
                 selectedObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer
