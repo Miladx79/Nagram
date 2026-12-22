@@ -1182,6 +1182,8 @@
     <string name="OpenByUserIdInfo">هنگام ضربه روی اعداد در گفتگوها، میان‌بر مستقیم به نمایه نشان داده شود.</string>
     <string name="ShowMediaSize">نمایش اندازه رسانه</string>
     <string name="ShowMediaSizeDesc">حجم فایل روی عکس‌ها، ویدیوها و گیف‌ها و کنار مدت پیام‌های صوتی</string>
+    <string name="ShowFullDocumentNames">نمایش کامل نام فایل</string>
+    <string name="ShowFullDocumentNamesDesc">نام‌های طولانی فایل در پیام‌های فایل در چند خط کامل نمایش داده می‌شوند و به دو خط با «…» بریده نمی‌شوند</string>
     <string name="SendAsSinglePhoto">ارسال به‌صورت یک عکس</string>
     <string name="SendAsSinglePhotoAlbum">چیدمان آلبوم</string>
     <string name="SendAsSinglePhotoVertical">عمودی</string>

@@ -2299,6 +2299,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // Nagram X Turbo 0b4bfdac (eager part only): download media of deleted messages right away
+    val enableSaveDeletedMediaEagerDownload =
+        addConfig(
+            "EnableSaveDeletedMediaEagerDownload",
+            ConfigItem.configTypeBool,
+            false
+        )
     val saveMediaInPrivateChats =
         addConfig(
             "SaveMediaInPrivateChats",
@@ -3236,6 +3243,13 @@ object NaConfig {
     val showMediaSize =
         addConfig(
             "ShowMediaSize",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // Nagram X Turbo 6199999e/bab2bea3: wrap long document names in bubbles instead of a 2-line middle ellipsis
+    val showFullDocumentNames =
+        addConfig(
+            "ShowFullDocumentNames",
             ConfigItem.configTypeBool,
             false
         )

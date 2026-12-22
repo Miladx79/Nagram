@@ -27,6 +27,8 @@
     <string name="ImportAyuDBAlert">The current message database will be replaced. The app will restart after the import.</string>
     <string name="MessageSavingSaveMedia">Save Media</string>
     <string name="MessageSavingSaveMediaHint">Click for More.</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">Download deleted media immediately</string>
+    <string name="EnableSaveDeletedMediaEagerDownloadHint">When a message with a photo or file is deleted and its media was never downloaded, download it right away to keep it. Uses data: only files within the Wi-Fi / mobile size limits of Save Media, nothing while roaming or when auto-download is off for the current network. Off: only media you already downloaded or open later is kept.</string>
     <string name="MessageSavingSaveMediaInPrivateChannels">… in Private Channels</string>
     <string name="MessageSavingSaveMediaInPrivateChats">… in Private Chats</string>
     <string name="MessageSavingSaveMediaInPrivateGroups">… in Private Groups</string>

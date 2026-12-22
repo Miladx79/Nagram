@@ -24,6 +24,8 @@
     <string name="ForceForwardStopped">فوروارد متوقف شد</string>
     <string name="MessageSavingSaveMedia">ذخیره رسانه‌ها</string>
     <string name="MessageSavingSaveMediaHint">برای گزینه‌های بیشتر ضربه بزنید.</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">دانلود فوری مدیای پیام‌های حذف‌شده</string>
+    <string name="EnableSaveDeletedMediaEagerDownloadHint">وقتی پیامی که عکس یا فایل دارد حذف شود و مدیای آن هنوز دانلود نشده باشد، همان لحظه دانلود و نگه داشته می‌شود. اینترنت مصرف می‌کند: فقط فایل‌هایی که در محدودیت حجم وای‌فای / داده همراه «ذخیره رسانه‌ها» جا می‌شوند؛ در رومینگ یا وقتی دانلود خودکار برای شبکهٔ فعلی خاموش است چیزی دانلود نمی‌شود. خاموش: فقط مدیایی که قبلاً دانلود کرده‌اید یا بعداً باز می‌کنید نگه داشته می‌شود.</string>
     <string name="MessageSavingSaveMediaInPrivateChannels">… در کانال‌های خصوصی</string>
     <string name="MessageSavingSaveMediaInPrivateChats">… در گفتگوهای خصوصی</string>
     <string name="MessageSavingSaveMediaInPrivateGroups">… در گروه‌های خصوصی</string>
