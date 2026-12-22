@@ -9,6 +9,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BaseController;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.ForwardResultCollector;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
@@ -172,6 +173,9 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         String findText;
         String replaceText;
         Runnable onDone;
+        // Nagram XF: saving to Saved Messages hears how many copies went out and why others did not
+        ForwardResultCollector resultCollector;
+        int handed;
     }
 
     public NoQuoteForwardHelper(int num) {
@@ -240,7 +244,12 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
      * Copy the given messages to {@code peer} as new messages. Must be called on the UI thread.
      */
     public void copyMessages(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
-        copyMessages(messages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, null, null, null, null);
+        copyMessages(messages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, (ForwardResultCollector) null);
+    }
+
+    /** Same as above; {@code resultCollector} (may be null) is answered once when the copy finished (Nagram XF). */
+    public void copyMessages(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, ForwardResultCollector resultCollector) {
+        copyMessages(messages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, null, null, null, null, null, null, resultCollector);
     }
 
     /**
@@ -253,7 +262,14 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
 
     /** Same as above; every occurrence of {@code findText} in the copied texts and captions is replaced with {@code replaceText}. */
     public void copyMessages(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, MessageObject editedMessage, CharSequence editedText, ArrayList<TLRPC.MessageEntity> editedEntities, String findText, String replaceText, Runnable onDone) {
+        copyMessages(messages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, editedMessage, editedText, editedEntities, findText, replaceText, onDone, null);
+    }
+
+    private void copyMessages(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, MessageObject editedMessage, CharSequence editedText, ArrayList<TLRPC.MessageEntity> editedEntities, String findText, String replaceText, Runnable onDone, ForwardResultCollector resultCollector) {
         if (messages == null || messages.isEmpty() || peer == 0) {
+            if (resultCollector != null) {
+                resultCollector.release();
+            }
             if (onDone != null) {
                 onDone.run();
             }
@@ -275,6 +291,7 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         task.findText = TextUtils.isEmpty(findText) ? null : findText;
         task.replaceText = replaceText != null ? replaceText : "";
         task.onDone = onDone;
+        task.resultCollector = resultCollector;
 
         // split into units: single messages, or consecutive messages of the same album
         ArrayList<ArrayList<MessageObject>> units = new ArrayList<>();
@@ -316,6 +333,13 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
     private void processUnit(CopyTask task, ArrayList<ArrayList<MessageObject>> units, int index) {
         if (index < units.size() && task.progress != null && task.progress.stopRequested) {
             AlertUtil.showToast(LocaleController.getString(R.string.ForceForwardStopped));
+            if (task.resultCollector != null) {
+                int notSent = task.skipped;
+                for (int a = index; a < units.size(); a++) {
+                    notSent += units.get(a).size();
+                }
+                task.resultCollector.done(task.handed, notSent, LocaleController.getString(R.string.ForceForwardStopped));
+            }
             finishProgress(task);
             if (task.onDone != null) {
                 task.onDone.run();
@@ -324,7 +348,10 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         }
         if (index >= units.size()) {
             finishProgress(task);
-            if (task.skipped > 0) {
+            if (task.resultCollector != null) {
+                // the caller shows the result (and the skipped count) itself
+                task.resultCollector.done(task.handed, task.skipped, task.skipped > 0 ? LocaleController.getString(R.string.SaveToSavedMessagesNotCopied) : null);
+            } else if (task.skipped > 0) {
                 AlertUtil.showToast(LocaleController.formatString(R.string.NoQuoteForwardCopySkipped, task.skipped));
             }
             if (task.onDone != null) {
@@ -424,6 +451,7 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         for (int a = 0; a < paramsList.size(); a++) {
             getSendMessagesHelper().sendMessage(paramsList.get(a));
         }
+        task.handed += paramsList.size();
     }
 
     private SendMessagesHelper.SendMessageParams createParams(CopyTask task, MessageObject messageObject, TLObject localMedia, File localFile) {
