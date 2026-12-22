@@ -1282,6 +1282,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private RoundVideoPlayingDrawable roundVideoPlayingDrawable;
 
     StaticLayout docTitleLayout;
+    private boolean docTitleFullName;
     int docTitleWidth;
     int docTitleOffsetX;
     boolean locationExpired;
@@ -8085,15 +8086,26 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                     totalHeight += dp(86 + 14);
                                     linkPreviewHeight += dp(86);
                                     photoImage.setImageCoords(0, totalHeight + namesOffset, dp(86), dp(86));
+                                    if (docTitleFullName) {
+                                        int extra = Math.max(0, dp(8) + getDocumentTitleBlockHeight() + dp(4) - dp(86));
+                                        totalHeight += extra;
+                                        linkPreviewHeight += extra;
+                                    }
                                 } else {
                                     mediaOffsetY = (linkPreviewAbove ? 0 : currentMessageObject.textHeight(transitionParams)) + dp(8) + linkPreviewHeight;
                                     photoImage.setImageCoords(0, totalHeight + namesOffset - dp(14), dp(56), dp(56));
                                     totalHeight += dp(50 + 14 + (linkPreviewAbove ? -4 : 0));
                                     linkPreviewHeight += dp(50);
+                                    int h = 0;
                                     if (docTitleLayout != null && docTitleLayout.getLineCount() > 1) {
-                                        int h = (docTitleLayout.getLineCount() - 1) * dp(16);
+                                        h = (docTitleLayout.getLineCount() - 1) * dp(16);
                                         totalHeight += h;
                                         linkPreviewHeight += h;
+                                    }
+                                    if (docTitleFullName) {
+                                        int extra = Math.max(0, dp(7) + getDocumentTitleBlockHeight() - (dp(50) + h));
+                                        totalHeight += extra;
+                                        linkPreviewHeight += extra;
                                     }
                                 }
                             }
@@ -8846,11 +8858,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         photoWidth = dp(86);
                         photoHeight = dp(86);
                         availableTimeWidth -= photoWidth;
+                        if (docTitleFullName) {
+                            int titleBlockHeight = getDocumentTitleBlockHeight();
+                            if (titleBlockHeight > 0) {
+                                additionHeight += Math.max(0, dp(8) + titleBlockHeight + (TextUtils.isEmpty(messageObject.caption) ? dp(18) : dp(4)) - dp(86));
+                            }
+                        }
                     } else {
                         photoWidth = dp(56);
                         photoHeight = dp(56);
                         if (docTitleLayout != null && docTitleLayout.getLineCount() > 1) {
                             photoHeight += (docTitleLayout.getLineCount() - 1) * dp(16);
+                        }
+                        if (docTitleFullName && docTitleLayout != null && docTitleLayout.getLineCount() > 2) {
+                            int contentBottom = dp(14) + getDocumentTitleBlockHeight();
+                            photoHeight = Math.max(photoHeight, contentBottom + (TextUtils.isEmpty(messageObject.caption) ? dp(16) : 0));
                         }
                         if (TextUtils.isEmpty(messageObject.caption) && infoLayout != null) {
                             int lineCount = infoLayout.getLineCount();
@@ -11497,7 +11519,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
+    private int getDocumentTitleBlockHeight() {
+        if (docTitleLayout == null || docTitleLayout.getLineCount() == 0) {
+            return 0;
+        }
+        int height = docTitleLayout.getLineBottom(docTitleLayout.getLineCount() - 1);
+        if (infoLayout != null && infoLayout.getLineCount() > 0) {
+            height += dp(5) + infoLayout.getLineBottom(infoLayout.getLineCount() - 1);
+        }
+        return height;
+    }
+
     int createDocumentLayout(int maxWidth, MessageObject messageObject) {
+        docTitleFullName = false;
         if (messageObject.sponsoredMedia != null) {
             documentAttach = messageObject.sponsoredMedia.document;
         } else if (messageObject.type == MessageObject.TYPE_TEXT) {
@@ -11607,7 +11641,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (name.length() == 0) {
                 name = getString("AttachDocument", R.string.AttachDocument);
             }
-            docTitleLayout = StaticLayoutEx.createStaticLayout(name, Theme.chat_docNamePaint, maxWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.MIDDLE, maxWidth, 2, false);
+            docTitleFullName = maxWidth > 0 && NaConfig.INSTANCE.getShowFullDocumentNames().Bool();
+            if (docTitleFullName) {
+                docTitleLayout = StaticLayoutEx.createStaticLayout(DocumentNameWrap.insertBreakOpportunities(name), Theme.chat_docNamePaint, maxWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, null, maxWidth, Integer.MAX_VALUE, false);
+            } else {
+                docTitleLayout = StaticLayoutEx.createStaticLayout(name, Theme.chat_docNamePaint, maxWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.MIDDLE, maxWidth, 2, false);
+            }
             docTitleOffsetX = Integer.MIN_VALUE;
             int width;
             if (docTitleLayout != null && docTitleLayout.getLineCount() > 0) {
@@ -13541,7 +13580,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
                 x = (int) (photoImage.getImageX() + photoImage.getImageWidth() + dp(10));
                 titleY = (int) (photoImage.getImageY() + dp(8));
-                subtitleY = (int) (photoImage.getImageY() + (docTitleLayout != null ? docTitleLayout.getLineBottom(docTitleLayout.getLineCount() - 1) + dp(13) : dp(8)));
+                if (docTitleFullName && docTitleLayout != null && docTitleLayout.getLineCount() > 0) {
+                    subtitleY = titleY + docTitleLayout.getLineBottom(docTitleLayout.getLineCount() - 1) + dp(5);
+                } else {
+                    subtitleY = (int) (photoImage.getImageY() + (docTitleLayout != null ? docTitleLayout.getLineBottom(docTitleLayout.getLineCount() - 1) + dp(13) : dp(8)));
+                }
                 if (!imageDrawn) {
                     if (currentMessageObject.isOutOwner()) {
                         radialProgress.setColorKeys(Theme.key_chat_outLoader, Theme.key_chat_outLoaderSelected, Theme.key_chat_outMediaIcon, Theme.key_chat_outMediaIconSelected);
@@ -13585,9 +13628,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 setDrawableBounds(menuDrawable, otherX = (int) buttonX + backgroundWidth - dp(currentMessageObject.type == MessageObject.TYPE_TEXT ? 58 : 48) - dp(hasLinkPreview ? 18 + 6 : 0), otherY = (int) buttonY - dp(2));
                 x = buttonX + dp(53);
                 titleY = (int) buttonY + dp(4);
-                subtitleY = (int) buttonY + dp(27);
-                if (docTitleLayout != null && docTitleLayout.getLineCount() > 1) {
-                    subtitleY += (docTitleLayout.getLineCount() - 1) * dp(16) + dp(2);
+                if (docTitleFullName && docTitleLayout != null && docTitleLayout.getLineCount() > 0) {
+                    subtitleY = titleY + docTitleLayout.getLineBottom(docTitleLayout.getLineCount() - 1) + dp(5);
+                } else {
+                    subtitleY = (int) buttonY + dp(27);
+                    if (docTitleLayout != null && docTitleLayout.getLineCount() > 1) {
+                        subtitleY += (docTitleLayout.getLineCount() - 1) * dp(16) + dp(2);
+                    }
                 }
                 if (currentMessageObject.isOutOwner()) {
                     radialProgress.setProgressColor(getThemedColor(isDrawSelectionBackground() || buttonPressed != 0 ? Theme.key_chat_outAudioSelectedProgress : Theme.key_chat_outAudioProgress));

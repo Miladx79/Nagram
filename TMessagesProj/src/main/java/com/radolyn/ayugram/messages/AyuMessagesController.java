@@ -278,6 +278,9 @@ public class AyuMessagesController {
         if (msg != null && msg.reactions != null) {
             processDeletedReactions(fakeMsgId, msg.reactions);
         }
+
+        // Nagram X Turbo: "Download deleted media immediately" (off by default, non-blocking)
+        AyuEagerMediaDownloader.onDeletedMessageSaved(prefs, deletedMessage);
     }
 
     private void processDeletedReactions(long fakeMessageId, TLRPC.TL_messageReactions reactions) {

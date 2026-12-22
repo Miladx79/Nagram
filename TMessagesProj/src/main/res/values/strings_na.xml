@@ -1181,6 +1181,8 @@
     <string name="OpenByUserIdInfo">Show a direct profile shortcut when tapping numbers in chats.</string>
     <string name="ShowMediaSize">Show media size</string>
     <string name="ShowMediaSizeDesc">File size on photos, videos and GIFs and next to the duration of voice messages</string>
+    <string name="ShowFullDocumentNames">Show full file names</string>
+    <string name="ShowFullDocumentNamesDesc">Long file names in file messages wrap over several lines instead of being cut to two lines with “…”</string>
     <string name="SendAsSinglePhoto">Send as one photo</string>
     <string name="SendAsSinglePhotoAlbum">Album layout</string>
     <string name="SendAsSinglePhotoVertical">Vertical</string>

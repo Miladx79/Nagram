@@ -143,6 +143,8 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell viewOnceShowNormalRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getViewOnceShowNormal()));
     private final AbstractConfigCell dividerAttachmentsSection = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell saveAttachmentsRow = cellGroup.appendCell(new ConfigCellCustom("SaveAttachmentsRow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.MessageSavingSaveMedia));
+    // Nagram X Turbo 0b4bfdac (eager part only): download media of deleted messages right away, within the size limits below
+    private final AbstractConfigCell saveDeletedMediaEagerDownloadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveDeletedMediaEagerDownload(), getString(R.string.EnableSaveDeletedMediaEagerDownloadHint)));
     private final AbstractConfigCell attachmentFolderRow = cellGroup.appendCell(new ConfigCellCustom("AttachmentFolderRow", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.AttachmentFolder));
     private final AbstractConfigCell dividerAttachmentLimit = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell attachmentLimitHeaderRow = cellGroup.appendCell(new ConfigCellCustom("AttachmentFolderSizeLimitHeader", CellGroup.ITEM_TYPE_HEADER, false));
