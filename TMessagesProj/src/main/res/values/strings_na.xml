@@ -1627,4 +1627,8 @@
     <string name="ConfirmStarsReaction">Confirm before sending Star reactions</string>
     <string name="ConfirmSendStarsReactionOne">Send 1 Star as a reaction?</string>
     <string name="ConfirmSendStarsReactionMany">Send %1$d Stars as a reaction?</string>
+    <string name="EditOwnTagMenu">Edit my tag from the group profile menu</string>
+    <string name="EditOwnTagMenuDesc">Adds \"Edit My Tag\" to the three-dot menu of a group\'s profile, so you can set or change your own member tag in that group at any time.</string>
+    <string name="SelectPinNotices">Select pin notices to delete</string>
+    <string name="SelectPinNoticesDesc">In supergroups where you can delete messages, \"pinned a message\" notices get a checkbox in selection mode so you can delete them together with other messages.</string>
 </resources>

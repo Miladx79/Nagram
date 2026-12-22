@@ -143,6 +143,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell viewerForceRotationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getViewerForceRotation(), LocaleController.getString(R.string.ViewerForceRotationDesc)));
     private final AbstractConfigCell showBottomActionsWhenSelectingRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.showBottomActionsWhenSelecting));
     private final AbstractConfigCell noMessageSelectionLimitRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNoMessageSelectionLimit(), LocaleController.getString(R.string.NoMessageSelectionLimitNotice)));
+    private final AbstractConfigCell selectPinNoticesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSelectPinNotices(), LocaleController.getString(R.string.SelectPinNoticesDesc)));
     private final AbstractConfigCell saveSelectedFilesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveSelectedFiles(), LocaleController.getString(R.string.SaveSelectedFilesDesc)));
     private final AbstractConfigCell editPendingMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEditPendingMessages(), LocaleController.getString(R.string.EditPendingMessagesNotice)));
     // export a whole chat (HTML with media / JSON) and save selected messages as a picture
@@ -220,6 +221,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     }).setLinkIcon(R.drawable.nk_text_tool));
     private final AbstractConfigCell groupedMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGroupedMessageMenu(), LocaleController.getString(R.string.GroupedMessageMenuNotice)));
     private final AbstractConfigCell memberMessagesMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMemberMessagesMenu(), LocaleController.getString(R.string.MemberMessagesMenuDesc)));
+    private final AbstractConfigCell editOwnTagMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEditOwnTagMenu(), LocaleController.getString(R.string.EditOwnTagMenuDesc)));
     private final AbstractConfigCell sharedMediaSelectRangeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSharedMediaSelectRange(), LocaleController.getString(R.string.SharedMediaSelectRangeDesc)));
     private final AbstractConfigCell messageDetailsExtendedRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageDetailsExtended(), LocaleController.getString(R.string.MessageDetailsExtendedDesc)));
     private final AbstractConfigCell forwardViaShareSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForwardViaShareSheet(), LocaleController.getString(R.string.ForwardViaShareSheetNotice)));

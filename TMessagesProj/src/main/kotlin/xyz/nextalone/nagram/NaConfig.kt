@@ -3326,6 +3326,22 @@ object NaConfig {
             false
         )
 
+    // NagramXF 6b134b76: "Edit My Tag" in the group profile three-dot menu
+    val editOwnTagMenu =
+        addConfig(
+            "EditOwnTagMenu",
+            ConfigItem.configTypeBool,
+            false
+        )
+
+    // NagramXF 9890212f: supergroup admins with delete rights can select "pinned a message" notices in selection mode
+    val selectPinNotices =
+        addConfig(
+            "SelectPinNotices",
+            ConfigItem.configTypeBool,
+            false
+        )
+
     // entinyGram #180 (a408f499): open videos sent as files (mp4/m4v/mov/mkv/webm/3gp) in the built-in player, streaming
     val playVideoFiles =
         addConfig(
