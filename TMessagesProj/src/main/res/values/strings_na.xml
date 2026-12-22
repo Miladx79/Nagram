@@ -995,6 +995,9 @@
     <string name="ChatExportHtmlRange">Exported range</string>
     <string name="SaveVoiceMessages">Save voice messages</string>
     <string name="SaveVoiceMessagesNotice">Adds \"Save to Downloads\" to the long-press menu of voice and video messages, and a download button to the selection bar when only voice, video or audio messages are selected. Files are downloaded first if needed and copied to Downloads/Nagram.</string>
+    <string name="SaveMusicToProfile">Save to Profile</string>
+    <string name="RemoveMusicFromProfile">Remove from Profile</string>
+    <string name="SaveMusicToProfileMenu">Save music to Profile</string>
     <string name="MessageShot">Save as picture</string>
     <string name="MessageShotDesc">Select up to 100 messages, then pick it in the selection ⋮ menu to share them as a picture: hide messages, text or names, switch the theme, then share, save, copy or send it.</string>
     <!-- exteraGram message export ("Share it beautifully"), strings copied from exteraGram values/extera.xml -->
