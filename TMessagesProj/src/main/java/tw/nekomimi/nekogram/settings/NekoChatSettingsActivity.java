@@ -363,6 +363,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
     private final AbstractConfigCell headerReaction = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("ReactionSettings", R.string.ReactionSettings)));
     private final AbstractConfigCell disableReactionsWhenSelectingRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableReactionsWhenSelecting));
+    private final AbstractConfigCell hideChannelStarsReactionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideChannelStarsReaction()));
     private final AbstractConfigCell pinnedReactionsRow = cellGroup.appendCell(new ConfigCellSelectBox("PinnedReactions", null, null, () -> {
         if (getParentActivity() == null) return;
         presentFragment(new tw.nekomimi.nekogram.ui.PinnedReactionsActivity());
@@ -379,6 +380,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell confirmBotCommandsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmBotCommands(), LocaleController.getString(R.string.ConfirmBotCommandsDesc)));
     private final AbstractConfigCell confirmAVRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.confirmAVMessage));
     private final AbstractConfigCell repeatConfirmRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.repeatConfirm));
+    private final AbstractConfigCell confirmStarsReactionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmStarsReaction()));
     private final AbstractConfigCell dividerConfirms = cellGroup.appendCell(new ConfigCellDivider());
 
     // search tag

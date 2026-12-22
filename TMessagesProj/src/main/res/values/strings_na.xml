@@ -1623,4 +1623,8 @@
     <string name="ForwardFindNotFound">This text isn\'t in the selected messages</string>
     <string name="RichForwardCopy">Hide sender and edit rich posts on forward</string>
     <string name="RichForwardCopyDesc">Rich posts (new-style formatted posts) ignore Hide sender name on Telegram\'s server. With this on they are sent as copies, so Hide sender and Hide caption work, and the forward preview menu gets Edit for a single rich post. Accounts that can\'t send rich posts are asked first to send them as plain text.</string>
+    <string name="HideChannelStarsReaction">Hide Star reaction in channels</string>
+    <string name="ConfirmStarsReaction">Confirm before sending Star reactions</string>
+    <string name="ConfirmSendStarsReactionOne">Send 1 Star as a reaction?</string>
+    <string name="ConfirmSendStarsReactionMany">Send %1$d Stars as a reaction?</string>
 </resources>

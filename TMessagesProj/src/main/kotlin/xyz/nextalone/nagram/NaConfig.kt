@@ -849,6 +849,18 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val hideChannelStarsReaction =
+        addConfig(
+            "HideChannelStarsReaction",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val confirmStarsReaction =
+        addConfig(
+            "ConfirmStarsReaction",
+            ConfigItem.configTypeBool,
+            false
+        )
     val ignoreBlockedReplies =
         addConfig(
             "IgnoreBlockedReplies",
