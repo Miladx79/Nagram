@@ -5733,12 +5733,13 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         private AccountInstance currentAccount;
         private AlertDialog progressDialog;
         private ArrayList<MessageObject> messageObjects;
-        private HashMap<String, MessageObject> loadingMessageObjects = new HashMap<>();
+        private ConcurrentHashMap<String, MessageObject> loadingMessageObjects = new ConcurrentHashMap<>();
+        private ConcurrentHashMap<String, File> loadedFiles = new ConcurrentHashMap<>();
         private float finishedProgress;
         private boolean cancelled;
         private boolean finished;
         private int copiedFiles;
-        private CountDownLatch waitingForFile;
+        private volatile CountDownLatch waitingForFile;
         private MessagesStorage.IntCallback onFinishRunnable;
         private boolean isMusic;
 
@@ -5784,6 +5785,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                 document = message.qualityToSave;
                                 path = null;
                             }
+                            final String attachFileName = getSaveAttachFileName(message, document);
                             String name = FileLoader.getDocumentFileName(document);
                             if (path != null && path.length() > 0) {
                                 File temp = new File(path);
@@ -5817,8 +5819,19 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             if (cancelled) {
                                 break;
                             }
+                            if (!sourceFile.exists() && attachFileName != null) {
+                                File loadedFile = loadedFiles.remove(attachFileName);
+                                if (loadedFile != null && loadedFile.exists()) {
+                                    sourceFile = loadedFile;
+                                }
+                            }
                             if (!sourceFile.exists()) {
-                                sourceFile = FileLoader.getInstance(currentAccount.getCurrentAccount()).getPathToMessage(message.messageOwner);
+                                final FileLoader fileLoader = FileLoader.getInstance(currentAccount.getCurrentAccount());
+                                if (message.qualityToSave != null) {
+                                    sourceFile = fileLoader.getPathToAttach(message.qualityToSave, null, false, true);
+                                } else {
+                                    sourceFile = fileLoader.getPathToMessage(message.messageOwner);
+                                }
                                 FileLog.d("saving file: correcting path from " + path + " to " + (sourceFile == null ? null : sourceFile.getAbsolutePath()));
                             }
                             if (sourceFile != null && sourceFile.exists() && sourceFile.isFile()) {
@@ -5848,6 +5861,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             if (message.qualityToSave != null) {
                                 document = message.qualityToSave;
                             }
+                            final String attachFileName = getSaveAttachFileName(message, document);
                             String name = FileLoader.getDocumentFileName(document);
                             if (TextUtils.isEmpty(name)) {
                                 name = generateSaveFileName(message, document, null); // test25: photos / nameless videos
@@ -5895,9 +5909,30 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                 addMessageToLoad(message);
                                 waitingForFile.await();
                             }
-                            if (sourceFile.exists()) {
-                                copyFile(sourceFile, destFile, message.getMimeType());
-                                copiedFiles++;
+                            if (cancelled) {
+                                destFile.delete();
+                                break;
+                            }
+                            if (!sourceFile.exists() && attachFileName != null) {
+                                File loadedFile = loadedFiles.remove(attachFileName);
+                                if (loadedFile != null && loadedFile.exists()) {
+                                    sourceFile = loadedFile;
+                                }
+                            }
+                            if (!sourceFile.exists()) {
+                                final FileLoader fileLoader = FileLoader.getInstance(currentAccount.getCurrentAccount());
+                                if (message.qualityToSave != null) {
+                                    sourceFile = fileLoader.getPathToAttach(message.qualityToSave, null, false, true);
+                                } else {
+                                    sourceFile = fileLoader.getPathToMessage(message.messageOwner);
+                                }
+                            }
+                            if (sourceFile != null && sourceFile.exists()) {
+                                if (copyFile(sourceFile, destFile, message.getMimeType())) {
+                                    copiedFiles++;
+                                }
+                            } else {
+                                destFile.delete();
                             }
                         }
                     }
@@ -5970,10 +6005,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 return true;
             }
             if (photoFile == null || !photoFile.exists()) {
-                photoFile = fileLoader.getPathToAttach(photoSize, null, true, true);
+                File loadedPhoto = loadedFiles.remove(FileLoader.getAttachFileName(photoSize));
+                photoFile = (loadedPhoto != null && loadedPhoto.exists()) ? loadedPhoto : fileLoader.getPathToAttach(photoSize, null, true, true);
             }
             if (videoFile == null || !videoFile.exists()) {
-                videoFile = fileLoader.getPathToAttach(media.document, null, true, true);
+                File loadedVideo = loadedFiles.remove(FileLoader.getAttachFileName(media.document));
+                videoFile = (loadedVideo != null && loadedVideo.exists()) ? loadedVideo : fileLoader.getPathToAttach(media.document, null, true, true);
             }
             if (photoFile == null || !photoFile.exists() || videoFile == null || !videoFile.exists()) {
                 return true;
@@ -6134,12 +6171,18 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         public void didReceivedNotification(int id, int account, Object... args) {
             if (id == NotificationCenter.fileLoaded || id == NotificationCenter.fileLoadFailed) {
                 String fileName = (String) args[0];
+                if (fileName == null) {
+                    return;
+                }
+                if (id == NotificationCenter.fileLoaded && args.length > 1 && args[1] instanceof File && loadingMessageObjects.containsKey(fileName)) {
+                    loadedFiles.put(fileName, (File) args[1]);
+                }
                 if (loadingMessageObjects.remove(fileName) != null) {
                     waitingForFile.countDown();
                 }
             } else if (id == NotificationCenter.fileLoadProgressChanged) {
                 String fileName = (String) args[0];
-                if (loadingMessageObjects.containsKey(fileName)) {
+                if (fileName != null && loadingMessageObjects.containsKey(fileName)) {
                     Long loadedSize = (Long) args[1];
                     Long totalSize = (Long) args[2];
                     float loadProgress = loadedSize / (float) totalSize;
@@ -6148,6 +6191,15 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 }
             }
         }
+    }
+
+    /** Key under which fileLoaded reports the file this message saves (document, or the photo size for photos). */
+    private static String getSaveAttachFileName(MessageObject message, TLRPC.Document document) {
+        if (document != null) {
+            return FileLoader.getAttachFileName(document);
+        }
+        TLRPC.PhotoSize photoSize = getSavePhotoSize(message);
+        return photoSize != null ? FileLoader.getAttachFileName(photoSize) : null;
     }
 
     /** test25: the photo size "Save to downloads" saves (same as FileLoader.getPathToMessage for a photo message). */
