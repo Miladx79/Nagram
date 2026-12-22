@@ -6724,6 +6724,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 poll.explanationHeight = 0;
             }
             docTitleLayout = null;
+            docTitleFullName = false;
             if (phoneCall != null) {
                 phoneCall.participantsText = null;
                 if (phoneCall.participantsAvatars != null) {
