@@ -3306,12 +3306,14 @@ public class ChatActivity extends BaseFragment implements
                     .add(NotificationCenter.messagesRead)
                     .add(NotificationCenter.didLoadChatInviter)
                     .add(NotificationCenter.groupCallUpdated);
-            } else {
+            } else if (isTopic) {
+                observersGroup.add(NotificationCenter.updateMentionsCount);
+                observersGroup.add(NotificationCenter.didLoadPinnedMessages);
+            }
+            // XF 03aff91: forum tabs switch between a topic and the combined list inside this same screen,
+            // so a forum opened on its combined list must still hear topic reads.
+            if (threadMessageId != 0 || ChatObject.isForum(currentChat) || isInBotForumMode()) {
                 observersGroup.add(NotificationCenter.threadMessagesRead);
-                if (isTopic) {
-                    observersGroup.add(NotificationCenter.updateMentionsCount);
-                    observersGroup.add(NotificationCenter.didLoadPinnedMessages);
-                }
             }
             observersGroup
                 .add(NotificationCenter.monoForumMessagesRead)
@@ -18484,8 +18486,9 @@ public class ChatActivity extends BaseFragment implements
 
         Integer currentReadMaxId = null;
         long threadId = threadMessageId;
-        if (threadId != 0 && currentChat != null) {
-            currentReadMaxId = replyMaxReadId;
+        if (threadId != 0 && (currentChat != null || UserObject.isBotForum(currentUser))) {
+            // XF 9180f84: a bot forum topic has its own read cursor, like a chat forum topic
+            currentReadMaxId = Math.max(replyMaxReadId, threadMaxInboxReadId);
         } else {
             currentReadMaxId = getMessagesController().dialogs_read_inbox_max.get(dialog_id_Long);
         }
@@ -19113,7 +19116,9 @@ public class ChatActivity extends BaseFragment implements
         }
         updateFloatingTopicView();
         invalidateChatListViewTopPadding();
-        if (!firstLoading && !paused && !inPreviewMode && (chatMode == 0 || chatMode == MODE_SUGGESTIONS) && !getMessagesController().ignoreSetOnline) {
+        // XF 03aff91: while a topic tab switch is loading, the list still shows the previous thread; reading it
+        // now would send its ids as reads of the new thread.
+        if (!firstLoading && !clearOnLoad && !paused && !inPreviewMode && (chatMode == 0 || chatMode == MODE_SUGGESTIONS) && !getMessagesController().ignoreSetOnline) {
             int scheduledRead = 0;
             if ((maxPositiveUnreadId != Integer.MIN_VALUE || maxNegativeUnreadId != Integer.MAX_VALUE)) {
                 int counterDecrement = 0;
@@ -19151,8 +19156,11 @@ public class ChatActivity extends BaseFragment implements
                     inlineUpdate1();
                 }
                 getMessagesController().markDialogAsRead(dialog_id, maxPositiveUnreadId, maxNegativeUnreadId, maxUnreadDate, false, threadId, counterDecrement, maxPositiveUnreadId == minMessageId[0] || maxNegativeUnreadId == minMessageId[0], scheduledRead);
+                if (maxPositiveUnreadId > 0 && maxPositiveUnreadId > replyMaxReadId) {
+                    updateThreadReadState(threadId, maxPositiveUnreadId, newUnreadMessageCount);
+                }
                 firstUnreadSent = true;
-            } else if (!firstUnreadSent && currentEncryptedChat == null) {
+            } else if (!firstUnreadSent && currentEncryptedChat == null && (threadId == 0 || minMessageId[0] > 0)) {
                 if (chatLayoutManager.findFirstVisibleItemPosition() == 0) {
                     newUnreadMessageCount = 0;
                     if (inLayout) {
@@ -19161,27 +19169,37 @@ public class ChatActivity extends BaseFragment implements
                         inlineUpdate2();
                     }
                     getMessagesController().markDialogAsRead(dialog_id, minMessageId[0], minMessageId[0], maxDate[0], false, threadId, 0, true, scheduledRead);
-                    if (isTopic && replyOriginalChat != null) {
-                        getMessagesStorage().updateRepliesMaxReadId(replyOriginalChat.id, replyOriginalMessageId, Math.max(maxPositiveUnreadId, replyMaxReadId), 0, true);
-                    }
+                    updateThreadReadState(threadId, minMessageId[0], forwardEndReached[0] ? 0 : -1);
                     firstUnreadSent = true;
-                }
-            }
-
-            if (threadId != 0 && maxPositiveUnreadId > 0 && replyMaxReadId != maxPositiveUnreadId && (replyOriginalChat != null || UserObject.isBotForum(currentUser) || ChatObject.isMonoForum(currentChat) && ChatObject.canManageMonoForum(currentAccount, currentChat))) {
-                replyMaxReadId = maxPositiveUnreadId;
-                long chatId = currentChat != null ? currentChat.id : -currentUser.id;
-                getMessagesStorage().updateRepliesMaxReadId(chatId, threadId, replyMaxReadId, newUnreadMessageCount, true);
-            } else if (threadId != 0 && maxPositiveUnreadId > 0 && replyMaxReadId != maxPositiveUnreadId && replyOriginalChat != null) {
-                replyMaxReadId = maxPositiveUnreadId;
-                getMessagesStorage().updateRepliesMaxReadId(replyOriginalChat.id, replyOriginalMessageId, replyMaxReadId, newUnreadMessageCount, true);
-                if (!isTopic) {
-                    getNotificationCenter().postNotificationName(NotificationCenter.commentsRead, replyOriginalChat.id, replyOriginalMessageId, replyMaxReadId);
                 }
             }
         }
         if (progressView2 != null) {
             progressView2.invalidate();
+        }
+    }
+
+    // XF 9180f84 (#306): one place that saves a thread's read cursor locally.
+    // Before, a thread opened at the bottom saved its old cursor (maxPositiveUnreadId is MIN_VALUE in that branch),
+    // bot forum and direct-message threads were skipped there, and the branch that updates a channel post's
+    // comments counter could never run (the branch above it already matched every replyOriginalChat != null).
+    private void updateThreadReadState(long threadId, int visibleMaxId, int unreadCount) {
+        if (threadId == 0 || visibleMaxId <= 0 || visibleMaxId == Integer.MAX_VALUE) {
+            return;
+        }
+        if (replyOriginalChat == null && !UserObject.isBotForum(currentUser)
+                && !(ChatObject.isMonoForum(currentChat) && ChatObject.canManageMonoForum(currentAccount, currentChat))) {
+            return;
+        }
+        replyMaxReadId = Math.max(visibleMaxId, Math.max(replyMaxReadId, threadMaxInboxReadId));
+        // a cursor moved past what is visible (read on another device) needs the unread count recounted
+        getMessagesStorage().updateRepliesMaxReadId(-dialog_id, threadId, replyMaxReadId, replyMaxReadId > visibleMaxId ? -1 : unreadCount, true);
+        if (!isTopic && replyOriginalChat != null && replyOriginalMessageId > 0) {
+            // a channel post and its discussion thread have separate read cursors
+            if (replyOriginalChat.id != -dialog_id || replyOriginalMessageId != threadId) {
+                getMessagesStorage().updateRepliesMaxReadId(replyOriginalChat.id, replyOriginalMessageId, replyMaxReadId, 0, true);
+            }
+            getNotificationCenter().postNotificationName(NotificationCenter.commentsRead, replyOriginalChat.id, replyOriginalMessageId, replyMaxReadId);
         }
     }
 
@@ -23835,6 +23853,10 @@ public class ChatActivity extends BaseFragment implements
         if (clearOnLoad && (mode == MODE_DEFAULT || mode == MODE_SUGGESTIONS || mode == MODE_SAVED)) {
             final boolean isBotForum = isInBotForumMode();
             clearOnLoad = false;
+            if (threadMessageId != 0) {
+                // XF 03aff91: a topic opened by a tab switch gets its own "opened at the bottom" read
+                firstUnreadSent = false;
+            }
             oldMessages = new HashMap();
             for (MessageObject msg : messages) {
                 if (msg.getId() >= 0 || isBotForum) {
@@ -24429,9 +24451,10 @@ public class ChatActivity extends BaseFragment implements
                 if (messageId <= (obj.isOut() ? threadMaxOutboxReadId : threadMaxInboxReadId)) {
                     obj.setIsRead();
                 }
-            } else if (ChatObject.isForum(currentChat) || ChatObject.isMonoForum(currentChat) && ChatObject.canManageMonoForum(currentAccount, currentChat)) {
-                long topicId = ChatObject.isForum(currentChat) ? MessageObject.getTopicId(currentAccount, obj.messageOwner, true) : MessageObject.getMonoForumTopicId(obj.messageOwner);
-                TLRPC.TL_forumTopic topic = getMessagesController().getTopicsController().findTopic(currentChat.id, topicId);
+            } else if (ChatObject.isForum(currentChat) || isInBotForumMode() || ChatObject.isMonoForum(currentChat) && ChatObject.canManageMonoForum(currentAccount, currentChat)) {
+                // XF 03aff91: the combined list of a bot forum takes each message's read state from its topic too
+                long topicId = getReadTopicId(obj);
+                TLRPC.TL_forumTopic topic = getMessagesController().getTopicsController().findTopic(-dialog_id, topicId);
                 if (topic != null) {
                     if (messageId <= (obj.isOut() ? topic.read_outbox_max_id : topic.read_inbox_max_id)) {
                         obj.setIsRead();
@@ -25382,7 +25405,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 currentChat = chat;
                 boolean fwdChanged = isPeerNoForwards() != fwdBefore;
-                updateSubtitle = !isThreadChat();
+                updateSubtitle |= !isThreadChat();
                 updateBottomOverlay();
                 if (chatActivityEnterView != null) {
                     chatActivityEnterView.setDialogId(dialog_id, currentAccount);
@@ -25501,11 +25524,13 @@ public class ChatActivity extends BaseFragment implements
                             AndroidUtilities.cancelRunOnUIThread(delayedReadRunnable);
                             delayedReadRunnable = null;
                         }
-                        obj.messageOwner.replies.read_max_id = maxReadId;
+                        obj.messageOwner.replies.read_max_id = Math.max(obj.messageOwner.replies.read_max_id, maxReadId);
                     } else {
                         AndroidUtilities.runOnUIThread(delayedReadRunnable = () -> {
                             delayedReadRunnable = null;
-                            obj.messageOwner.replies.read_max_id = maxReadId;
+                            if (obj.messageOwner.replies != null) {
+                                obj.messageOwner.replies.read_max_id = Math.max(obj.messageOwner.replies.read_max_id, maxReadId);
+                            }
                         }, 500);
                     }
                 }
@@ -25538,51 +25563,54 @@ public class ChatActivity extends BaseFragment implements
             if (dialog_id != did) {
                 return;
             }
-            long threadId = 0;
-            if (id == NotificationCenter.threadMessagesRead) {
-                threadId = (Integer) args[1];
-            } else if (id == NotificationCenter.monoForumMessagesRead) {
-                threadId = (Long) args[1];
-            }
-
-            if (threadId != threadMessageId && threadMessageId != 0) {
+            // threadMessagesRead carries an Integer topic id, monoForumMessagesRead a Long peer id
+            long threadId = ((Number) args[1]).longValue();
+            // XF 03aff91: on the combined list (all topics / all direct messages) a read of one topic must
+            // only mark that topic's messages and must not move the thread cursors of this screen.
+            boolean combined = threadMessageId == 0;
+            if (threadId != threadMessageId && !combined) {
                 return;
             }
             int inbox = (Integer) args[2];
             int outbox = (Integer) args[3];
-            if (inbox > threadMaxInboxReadId) {
-                threadMaxInboxReadId = inbox;
-                for (int a = 0, size2 = messages.size(); a < size2; a++) {
-                    MessageObject obj = messages.get(a);
-                    int messageId = obj.getId();
-                    if (!obj.isOut() && messageId > 0 && messageId <= threadMaxInboxReadId) {
-                        if (!obj.isUnread()) {
-                            break;
-                        }
-                        obj.setIsRead();
-                        if (chatAdapter != null) {
-                            chatAdapter.invalidateRowWithMessageObject(obj);
-                        }
-                    }
+            if (!combined) {
+                if (inbox <= threadMaxInboxReadId && outbox <= threadMaxOutboxReadId) {
+                    return;
                 }
+                threadMaxInboxReadId = Math.max(threadMaxInboxReadId, inbox);
+                threadMaxOutboxReadId = Math.max(threadMaxOutboxReadId, outbox);
             }
-            if (outbox > threadMaxOutboxReadId) {
-                threadMaxOutboxReadId = outbox;
-                for (int a = 0, size2 = messages.size(); a < size2; a++) {
-                    MessageObject obj = messages.get(a);
-                    int messageId = obj.getId();
-                    if (obj.isOut() && messageId > 0 && messageId <= threadMaxOutboxReadId) {
-                        if (!obj.isUnread()) {
-                            break;
-                        }
-                        obj.setIsRead();
-                        if (chatAdapter != null) {
-                            chatAdapter.updateRowWithMessageObject(obj, false, false);
-                        }
+            if (clearOnLoad) {
+                // the list still shows the previous thread of a tab switch
+                return;
+            }
+            for (int a = 0, size2 = messages.size(); a < size2; a++) {
+                MessageObject obj = messages.get(a);
+                int messageId = obj.getId();
+                if (messageId <= 0 || messageId > (obj.isOut() ? outbox : inbox) || !obj.isUnread()) {
+                    continue;
+                }
+                if (combined && getReadTopicId(obj) != threadId) {
+                    continue;
+                }
+                obj.setIsRead();
+                if (chatAdapter != null) {
+                    if (obj.isOut()) {
+                        chatAdapter.updateRowWithMessageObject(obj, false, false);
+                    } else {
+                        chatAdapter.invalidateRowWithMessageObject(obj);
                     }
                 }
             }
         }
+    }
+
+    private long getReadTopicId(MessageObject obj) {
+        if (ChatObject.isMonoForum(currentChat)) {
+            return MessageObject.getMonoForumTopicId(obj.messageOwner);
+        }
+        return MessageObject.getTopicId(currentAccount, obj.messageOwner,
+                isInBotForumMode() ? MessagesStorage.FORUM_TYPE_BOT : MessagesStorage.FORUM_TYPE_CHAT);
     }
 
     private void didReceivedNotification3(int id, int account, final Object... args) {

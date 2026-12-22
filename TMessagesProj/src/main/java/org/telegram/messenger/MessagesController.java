@@ -9743,6 +9743,19 @@ public class MessagesController extends BaseController implements NotificationCe
         return "";
     }
 
+    // XF 3274e06: a channel or group typing as itself (send-as) arrives with a negative peer id.
+    private TLObject getPeerForTyping(long peerId) {
+        return peerId < 0 ? getChat(-peerId) : getUser(peerId);
+    }
+
+    private String getPeerNameForTyping(TLObject peer) {
+        if (peer instanceof TLRPC.Chat) {
+            TLRPC.Chat chat = (TLRPC.Chat) peer;
+            return chat.title != null ? AndroidUtilities.removeDiacritics(chat.title) : "";
+        }
+        return getUserNameForTyping((TLRPC.User) peer);
+    }
+
     private void updatePrintingStrings() {
         LongSparseArray<LongSparseArray<CharSequence>> newStrings = new LongSparseArray<>();
         LongSparseArray<LongSparseArray<Integer>> newTypes = new LongSparseArray<>();
@@ -9771,84 +9784,85 @@ public class MessagesController extends BaseController implements NotificationCe
 
                 if (key > 0 || isEncryptedChat || arr.size() == 1) {
                     PrintingUser pu = arr.get(0);
-                    TLRPC.User user = getUser(pu.userId);
-                    if (user == null) {
+                    TLObject peer = getPeerForTyping(pu.userId);
+                    if (peer == null) {
                         continue;
                     }
+                    final String peerName = getPeerNameForTyping(peer);
                     final boolean isGroup = key < 0 && !isEncryptedChat;
                     if (pu.action instanceof TLRPC.TL_sendMessageRecordAudioAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsRecordingAudio", R.string.IsRecordingAudio, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsRecordingAudio", R.string.IsRecordingAudio, peerName);
                         } else {
                             text = LocaleController.getString(R.string.RecordingAudio);
                         }
                         type = 1;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageRecordRoundAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsRecordingRound", R.string.IsRecordingRound, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsRecordingRound", R.string.IsRecordingRound, peerName);
                         } else {
                             text = LocaleController.getString(R.string.RecordingRound);
                         }
                         type = 4;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageUploadRoundAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsSendingVideo", R.string.IsSendingVideo, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsSendingVideo", R.string.IsSendingVideo, peerName);
                         } else {
                             text = LocaleController.getString(R.string.SendingVideoStatus);
                         }
                         type = 4;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageUploadAudioAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsSendingAudio", R.string.IsSendingAudio, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsSendingAudio", R.string.IsSendingAudio, peerName);
                         } else {
                             text = LocaleController.getString(R.string.SendingAudio);
                         }
                         type = 2;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageUploadVideoAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsSendingVideo", R.string.IsSendingVideo, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsSendingVideo", R.string.IsSendingVideo, peerName);
                         } else {
                             text = LocaleController.getString(R.string.SendingVideoStatus);
                         }
                         type = 2;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageRecordVideoAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsRecordingVideo", R.string.IsRecordingVideo, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsRecordingVideo", R.string.IsRecordingVideo, peerName);
                         } else {
                             text = LocaleController.getString(R.string.RecordingVideoStatus);
                         }
                         type = 2;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageUploadDocumentAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsSendingFile", R.string.IsSendingFile, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsSendingFile", R.string.IsSendingFile, peerName);
                         } else {
                             text = LocaleController.getString(R.string.SendingFile);
                         }
                         type = 2;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageUploadPhotoAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsSendingPhoto", R.string.IsSendingPhoto, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsSendingPhoto", R.string.IsSendingPhoto, peerName);
                         } else {
                             text = LocaleController.getString(R.string.SendingPhoto);
                         }
                         type = 2;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageGamePlayAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsSendingGame", R.string.IsSendingGame, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsSendingGame", R.string.IsSendingGame, peerName);
                         } else {
                             text = LocaleController.getString(R.string.SendingGame);
                         }
                         type = 3;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageGeoLocationAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsSelectingLocation", R.string.IsSelectingLocation, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsSelectingLocation", R.string.IsSelectingLocation, peerName);
                         } else {
                             text = LocaleController.getString(R.string.SelectingLocation);
                         }
                         type = 0;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageChooseContactAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsSelectingContact", R.string.IsSelectingContact, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsSelectingContact", R.string.IsSelectingContact, peerName);
                         } else {
                             text = LocaleController.getString(R.string.SelectingContact);
                         }
@@ -9856,21 +9870,21 @@ public class MessagesController extends BaseController implements NotificationCe
                     } else if (pu.action instanceof TLRPC.TL_sendMessageEmojiInteractionSeen) {
                         final String emoji = ((TLRPC.TL_sendMessageEmojiInteractionSeen) pu.action).emoticon;
                         if (isGroup) {
-                            text = LocaleController.formatString("IsEnjoyngAnimations", R.string.IsEnjoyngAnimations, getUserNameForTyping(user), emoji);
+                            text = LocaleController.formatString("IsEnjoyngAnimations", R.string.IsEnjoyngAnimations, peerName, emoji);
                         } else {
                             text = LocaleController.formatString("EnjoyngAnimations", R.string.EnjoyngAnimations, emoji);
                         }
                         type = 5;
                     } else if (pu.action instanceof TLRPC.TL_sendMessageChooseStickerAction) {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsChoosingSticker", R.string.IsChoosingSticker, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsChoosingSticker", R.string.IsChoosingSticker, peerName);
                         } else {
                             text = LocaleController.getString(R.string.ChoosingSticker);
                         }
                         type = 5;
                     } else {
                         if (isGroup) {
-                            text = LocaleController.formatString("IsTypingGroup", R.string.IsTypingGroup, getUserNameForTyping(user));
+                            text = LocaleController.formatString("IsTypingGroup", R.string.IsTypingGroup, peerName);
                         } else {
                             text = LocaleController.getString(R.string.Typing);
                         }
@@ -9880,12 +9894,12 @@ public class MessagesController extends BaseController implements NotificationCe
                     int count = 0;
                     StringBuilder label = new StringBuilder();
                     for (PrintingUser pu : arr) {
-                        TLRPC.User user = getUser(pu.userId);
-                        if (user != null) {
+                        TLObject peer = getPeerForTyping(pu.userId);
+                        if (peer != null) {
                             if (label.length() != 0) {
                                 label.append(", ");
                             }
-                            label.append(getUserNameForTyping(user));
+                            label.append(getPeerNameForTyping(peer));
                             count++;
                         }
                         if (count == 2) {
@@ -17590,21 +17604,37 @@ public class MessagesController extends BaseController implements NotificationCe
             } else if (baseUpdate instanceof TL_update.TL_updateReadHistoryInbox) {
                 TL_update.TL_updateReadHistoryInbox update = (TL_update.TL_updateReadHistoryInbox) baseUpdate;
                 long dialogId;
-                if (markAsReadMessagesInbox == null) {
-                    markAsReadMessagesInbox = new LongSparseIntArray();
-                }
-                if (update.peer.chat_id != 0) {
-                    markAsReadMessagesInbox.put(-update.peer.chat_id, update.max_id);
-                    dialogId = -update.peer.chat_id;
-                } else {
-                    markAsReadMessagesInbox.put(update.peer.user_id, update.max_id);
+                if ((update.flags & 2) != 0 && update.top_msg_id != 0 && update.peer.chat_id == 0) {
+                    // XF 9180f84 (#307): a bot forum topic read on another device (top_msg_id set) reads that
+                    // topic only, like updateReadChannelDiscussionInbox does for chat forum topics. Treating it
+                    // as a read of the whole chat marked every topic read and dropped all its notifications.
                     dialogId = update.peer.user_id;
+                    if (topicsReadInbox == null) {
+                        topicsReadInbox = new HashMap<>();
+                    }
+                    MessagesStorage.TopicKey topicKey = MessagesStorage.TopicKey.of(dialogId, update.top_msg_id);
+                    topicsReadInbox.put(topicKey, Math.max(Utilities.getOrDefault(topicsReadInbox, topicKey, 0), update.max_id));
+                    if (updatesOnMainThread == null) {
+                        updatesOnMainThread = new ArrayList<>();
+                    }
+                    updatesOnMainThread.add(baseUpdate);
+                } else {
+                    if (markAsReadMessagesInbox == null) {
+                        markAsReadMessagesInbox = new LongSparseIntArray();
+                    }
+                    if (update.peer.chat_id != 0) {
+                        markAsReadMessagesInbox.put(-update.peer.chat_id, update.max_id);
+                        dialogId = -update.peer.chat_id;
+                    } else {
+                        markAsReadMessagesInbox.put(update.peer.user_id, update.max_id);
+                        dialogId = update.peer.user_id;
+                    }
+                    Integer value = dialogs_read_inbox_max.get(dialogId);
+                    if (value == null) {
+                        value = getMessagesStorage().getDialogReadMax(false, dialogId);
+                    }
+                    dialogs_read_inbox_max.put(dialogId, Math.max(value, update.max_id));
                 }
-                Integer value = dialogs_read_inbox_max.get(dialogId);
-                if (value == null) {
-                    value = getMessagesStorage().getDialogReadMax(false, dialogId);
-                }
-                dialogs_read_inbox_max.put(dialogId, Math.max(value, update.max_id));
             } else if (baseUpdate instanceof TL_update.TL_updateReadHistoryOutbox) {
                 TL_update.TL_updateReadHistoryOutbox update = (TL_update.TL_updateReadHistoryOutbox) baseUpdate;
                 long dialogId;
@@ -19572,11 +19602,15 @@ public class MessagesController extends BaseController implements NotificationCe
                         getNotificationCenter().postNotificationName(NotificationCenter.threadMessagesRead, -update.channel_id, update.top_msg_id, 0, update.read_max_id);
                     } else if (baseUpdate instanceof TL_update.TL_updateLoginToken) {
                         getNotificationCenter().postNotificationName(NotificationCenter.updateLoginToken);
+                    } else if (baseUpdate instanceof TL_update.TL_updateReadHistoryInbox) {
+                        // only bot forum topic reads are queued here (see processUpdateArray above)
+                        TL_update.TL_updateReadHistoryInbox update = (TL_update.TL_updateReadHistoryInbox) baseUpdate;
+                        getNotificationCenter().postNotificationName(NotificationCenter.threadMessagesRead, (long) update.peer.user_id, update.top_msg_id, update.max_id, 0);
                     }  else if (baseUpdate instanceof TL_update.TL_updateReadMonoForumInbox) {
                         TL_update.TL_updateReadMonoForumInbox update = (TL_update.TL_updateReadMonoForumInbox) baseUpdate;
                         getNotificationCenter().postNotificationName(NotificationCenter.monoForumMessagesRead, -update.channel_id, DialogObject.getPeerDialogId(update.saved_peer_id), update.read_max_id, 0);
-                        getMessagesStorage().updateRepliesMaxReadId(update.channel_id, DialogObject.getPeerDialogId(update.saved_peer_id), update.read_max_id, 0,true);
-                        // getNotificationCenter().postNotificationName(NotificationCenter.commentsRead, update.channel_id, DialogObject.getPeerDialogId(update.saved_peer_id), update.read_max_id);
+                        // XF 9180f84 (#305): stored once, from savedReadInbox below, with the unread count recounted.
+                        // A second write here forced the chat's unread count to 0 even after a partial read.
                     } else if (baseUpdate instanceof TL_update.TL_updateReadMonoForumOutbox) {
                         TL_update.TL_updateReadMonoForumOutbox update = (TL_update.TL_updateReadMonoForumOutbox) baseUpdate;
                         getNotificationCenter().postNotificationName(NotificationCenter.monoForumMessagesRead, -update.channel_id, DialogObject.getPeerDialogId(update.saved_peer_id), 0, update.read_max_id);
@@ -20141,7 +20175,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         if (topicsReadInbox != null) {
             for (MessagesStorage.TopicKey topicKey : topicsReadInbox.keySet()) {
-                getMessagesStorage().updateRepliesMaxReadId(-topicKey.dialogId, (int) topicKey.topicId, topicsReadInbox.get(topicKey), -1, true);
+                getMessagesStorage().updateRepliesMaxReadId(-topicKey.dialogId, topicKey.topicId, topicsReadInbox.get(topicKey), -1, true);
             }
         }
         if (topicsReadOutbox != null) {
@@ -20151,7 +20185,7 @@ public class MessagesController extends BaseController implements NotificationCe
 
         if (savedReadInbox != null) {
             for (MessagesStorage.TopicKey topicKey : savedReadInbox.keySet()) {
-                getMessagesStorage().updateRepliesMaxReadId(-topicKey.dialogId, (int) topicKey.topicId, savedReadInbox.get(topicKey), -1, true);
+                getMessagesStorage().updateRepliesMaxReadId(-topicKey.dialogId, topicKey.topicId, savedReadInbox.get(topicKey), -1, true);
             }
         }
         if (savedReadOutbox != null) {

@@ -12796,7 +12796,7 @@ public class MessagesStorage extends BaseController {
 
                 cursor = null;
                 if (currentReplies != null) {
-                    currentReplies.read_max_id = readMaxId;
+                    currentReplies.read_max_id = Math.max(currentReplies.read_max_id, readMaxId); // XF 03aff91: never move a read cursor back
                     state.requery();
                     NativeByteBuffer data = new NativeByteBuffer(currentReplies.getObjectSize());
                     currentReplies.serializeToStream(data);
