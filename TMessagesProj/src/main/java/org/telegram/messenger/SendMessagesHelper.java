@@ -2266,6 +2266,25 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         long monoForumPeerId,
         MessageSuggestionParams suggestionParams
     ) {
+        return sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams, null);
+    }
+
+    /** Same as above; {@code resultListener} (may be null) hears once whether the messages really arrived, or why not (Nagram XF). */
+    public int sendMessage(
+        ArrayList<MessageObject> messages,
+        final long peer,
+        boolean forwardFromMyName,
+        boolean hideCaption,
+        boolean notify,
+        int scheduleDate,
+        int scheduleRepeatPeriod,
+        MessageObject replyToTopMsg,
+        int video_timestamp,
+        long payStars,
+        long monoForumPeerId,
+        MessageSuggestionParams suggestionParams,
+        ForwardResultCollector.Listener resultListener
+    ) {
         // Ghost Mode (Nagram XF) "Schedule Messages": forwards go out as scheduled (~12s) so we never look online
         int effectiveScheduleDate = scheduleDate;
         // entinyGram guards: not for bots, Saved Messages, chats ghost mode does not cover, paid or suggested posts, repeats
@@ -2274,7 +2293,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             effectiveScheduleDate = getConnectionsManager().getCurrentTime() + 12;
             com.radolyn.ayugram.utils.AyuState.setAutomaticallyScheduled(true, 1);
         }
-        return sendMessageForwardInternal(messages, peer, forwardFromMyName, hideCaption, notify, effectiveScheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams);
+        return sendMessageForwardInternal(messages, peer, forwardFromMyName, hideCaption, notify, effectiveScheduleDate, scheduleRepeatPeriod, replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams,
+                resultListener == null ? null : new ForwardResultCollector(resultListener));
     }
 
     private int sendMessageForwardInternal(
@@ -2289,9 +2309,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         int video_timestamp,
         long payStars,
         long monoForumPeerId,
-        MessageSuggestionParams suggestionParams
+        MessageSuggestionParams suggestionParams,
+        ForwardResultCollector resultCollector
     ) {
         if (messages == null || messages.isEmpty()) {
+            if (resultCollector != null) {
+                resultCollector.release();
+            }
             return 0;
         }
         // entinyGram #183: rich posts ignore drop_author, copy them (asks first on accounts that can't send rich blocks)
@@ -2303,7 +2327,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             // Forward protected messages as copies: the server would reject the forward (CHAT_FORWARDS_RESTRICTED)
             // Ayu Forward: messages kept after deletion no longer exist on the server, they are sent again from local copies
             final ArrayList<MessageObject> copyMessages = new ArrayList<>(messages);
-            AndroidUtilities.runOnUIThread(() -> NoQuoteForwardHelper.getInstance(currentAccount).copyMessages(copyMessages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams));
+            // the copier closes resultCollector once the last copy was handed to the sender
+            AndroidUtilities.runOnUIThread(() -> NoQuoteForwardHelper.getInstance(currentAccount).copyMessages(copyMessages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, resultCollector));
             return 0;
         }
         int sendResult = 0;
@@ -2853,9 +2878,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     final ArrayList<MessageObject> sourceMsgArr = new ArrayList<>(sourceObjs);
                     final LongSparseArray<TLRPC.Message> messagesByRandomIdsFinal = messagesByRandomIds;
                     final boolean scheduledOnline = scheduleDate == 0x7FFFFFFE;
+                    if (resultCollector != null) {
+                        resultCollector.expect();
+                    }
                     final Runnable send = () -> {
                         getConnectionsManager().sendRequest(req, (response, error) -> {
                             if (error == null) {
+                                if (resultCollector != null) {
+                                    resultCollector.done(req.id.size(), 0, null);
+                                }
                                 SparseLongArray newMessagesByIds = new SparseLongArray();
                                 TLRPC.Updates updates = (TLRPC.Updates) response;
                                 for (int a1 = 0; a1 < updates.updates.size(); a1++) {
@@ -3013,10 +3044,14 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                         processSentMessage(newMsgArr.get(a1).getId());
                                     }
                                     NoQuoteForwardHelper.showFallbackToast(error);
-                                    NoQuoteForwardHelper.getInstance(currentAccount).copyMessages(sourceMsgArr, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams);
+                                    // the copier answers for this request's part of resultCollector
+                                    NoQuoteForwardHelper.getInstance(currentAccount).copyMessages(sourceMsgArr, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, resultCollector);
                                 });
                                 return;
                             } else {
+                                if (resultCollector != null) {
+                                    resultCollector.done(0, req.id.size(), forwardFailureReason(error));
+                                }
                                 AndroidUtilities.runOnUIThread(() -> AlertsCreator.processError(currentAccount, error, null, req));
                             }
                             for (int a1 = 0; a1 < newMsgObjArr.size(); a1++) {
@@ -3094,7 +3129,21 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
             }
         }
+        if (resultCollector != null) {
+            resultCollector.release();
+        }
         return sendResult;
+    }
+
+    /** Readable reason for a rejected forward, shown when saving to Saved Messages fails (Nagram XF). */
+    private static String forwardFailureReason(TLRPC.TL_error error) {
+        if (error == null || TextUtils.isEmpty(error.text)) {
+            return LocaleController.getString(R.string.ErrorOccurred);
+        }
+        if ("CHAT_FORWARDS_RESTRICTED".equals(error.text)) {
+            return LocaleController.getString(R.string.ForwardsRestrictedInfoAyuDeleted);
+        }
+        return error.text;
     }
 
     public static int canSendMessageToChat(TLRPC.Chat chat, MessageObject msgObj) {

@@ -644,6 +644,10 @@
     <string name="ForwardProtectedAsCopyNotice">Messages from chats that restrict forwarding are sent as new messages from you. Undownloaded media is downloaded first; albums stay albums. Also used when a no-quote forward is rejected by the server.</string>
     <string name="NoQuoteForwardCopyFallback">Forwarding failed (%1$s), sending a copy instead</string>
     <string name="NoQuoteForwardCopySkipped">%1$d message(s) can\'t be copied and were skipped</string>
+    <string name="SavingToSavedMessages">Saving to Saved Messages…</string>
+    <string name="SaveToSavedMessagesFailed">Couldn\'t save to Saved Messages: %1$s</string>
+    <string name="SaveToSavedMessagesPartial">Saved %1$d, %2$d not saved: %3$s</string>
+    <string name="SaveToSavedMessagesNotCopied">they can\'t be copied</string>
     <string name="ReplyInPrivate">Reply in Private Chat</string>
     <string name="NoCaptionForward">NoCaption forward</string>
     <string name="TranslateToAnotherLanguage">Translate to Another Language</string>

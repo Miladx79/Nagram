@@ -192,6 +192,7 @@ import org.telegram.messenger.FactCheckController;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.FlagSecureReason;
+import org.telegram.messenger.ForwardResultCollector;
 import org.telegram.messenger.HashtagSearchController;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.ImageLocation;
@@ -16819,13 +16820,103 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void forwardMessages(ArrayList<MessageObject> arrayList, boolean fromMyName, boolean hideCaption, boolean notify, int scheduleDate, long did, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams) {
+        forwardMessages(arrayList, fromMyName, hideCaption, notify, scheduleDate, did, payStars, monoForumPeerId, suggestionParams, null);
+    }
+
+    private int forwardMessages(ArrayList<MessageObject> arrayList, boolean fromMyName, boolean hideCaption, boolean notify, int scheduleDate, long did, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, ForwardResultCollector.Listener resultListener) {
         if (arrayList == null || arrayList.isEmpty()) {
-            return;
+            return 0;
         }
         if ((scheduleDate != 0) == (chatMode == MODE_SCHEDULED)) {
             waitingForSendingMessageLoad = true;
         }
-        AlertsCreator.showSendMediaAlert(getSendMessagesHelper().sendMessage(arrayList, did == 0 ? dialog_id : did, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, monoForumPeerId, suggestionParams), this);
+        int result = getSendMessagesHelper().sendMessage(arrayList, did == 0 ? dialog_id : did, fromMyName, hideCaption, notify, scheduleDate, 0, getThreadMessage(), -1, payStars, monoForumPeerId, suggestionParams, resultListener);
+        AlertsCreator.showSendMediaAlert(result, this);
+        return result;
+    }
+
+    /**
+     * Nagram XF: saving to Saved Messages shows "Saving…" until the server (or the background copy of protected /
+     * deleted messages) answered, then the real result, or why it failed, instead of an instant "saved".
+     * {@code withTag}: on success show the "saved, add a tag" bulletin like the forward picker always did.
+     */
+    private Bulletin saveToSavedMessages(ArrayList<MessageObject> messages, boolean fromMyName, boolean hideCaption, boolean notify, long payStars, boolean withTag) {
+        SavedMessagesSave save = sendToSavedMessages(messages, fromMyName, hideCaption, notify, payStars, withTag);
+        return save == null ? null : save.showSaving();
+    }
+
+    private SavedMessagesSave sendToSavedMessages(ArrayList<MessageObject> messages, boolean fromMyName, boolean hideCaption, boolean notify, long payStars, boolean withTag) {
+        return sendToSavedMessages(messages, fromMyName, hideCaption, notify, payStars, withTag, false);
+    }
+
+    /**
+     * Sends only; call {@link SavedMessagesSave#showSaving()} once this chat is on screen again.
+     * {@code quickShare}: send the way quick share always did (no thread, no "waiting for load"), else like forwardMessages.
+     */
+    private SavedMessagesSave sendToSavedMessages(ArrayList<MessageObject> messages, boolean fromMyName, boolean hideCaption, boolean notify, long payStars, boolean withTag, boolean quickShare) {
+        if (messages == null || messages.isEmpty()) {
+            return null;
+        }
+        final long selfId = getUserConfig().getClientUserId();
+        final int count = messages.size();
+        final SavedMessagesSave save = new SavedMessagesSave();
+        final ForwardResultCollector.Listener listener = (saved, failed, reason) -> AndroidUtilities.runOnUIThread(() -> {
+            save.answered = true;
+            if (save.saving != null) {
+                save.saving.hide();
+                save.saving = null;
+            }
+            showSavedMessagesResult(selfId, count, saved, failed, reason, withTag);
+        });
+        if (quickShare) {
+            save.result = getSendMessagesHelper().sendMessage(messages, selfId, fromMyName, hideCaption, notify, 0, 0, null, -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), listener);
+            AlertsCreator.showSendMediaAlert(save.result, ChatActivity.this, null);
+        } else {
+            // a send error (result != 0) is shown by forwardMessages itself
+            save.result = forwardMessages(messages, fromMyName, hideCaption, notify, 0, selfId, payStars, 0, null, listener);
+        }
+        return save;
+    }
+
+    private final class SavedMessagesSave {
+        int result;
+        boolean answered;
+        Bulletin saving;
+
+        Bulletin showSaving() {
+            if (result != 0 || answered || saving != null || !BulletinFactory.canShowBulletin(ChatActivity.this)) {
+                return null;
+            }
+            saving = BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.forward, getString(R.string.SavingToSavedMessages)).show();
+            return saving;
+        }
+    }
+
+    private void showSavedMessagesResult(long selfId, int count, int saved, int failed, String reason, boolean withTag) {
+        if (failed > 0) {
+            final String why = TextUtils.isEmpty(reason) ? getString(R.string.ErrorOccurred) : reason;
+            final String text = saved > 0
+                    ? LocaleController.formatString(R.string.SaveToSavedMessagesPartial, saved, failed, why)
+                    : LocaleController.formatString(R.string.SaveToSavedMessagesFailed, why);
+            // the user may have left this chat meanwhile: the failure must still be seen
+            if (!isFinished && BulletinFactory.canShowBulletin(this)) {
+                BulletinFactory.of(this).createErrorBulletin(text, themeDelegate).show();
+            } else {
+                BulletinFactory.global().createErrorBulletin(text).show();
+            }
+            return;
+        }
+        if (isFinished || getParentActivity() == null) {
+            return;
+        }
+        final int shown = saved > 0 ? saved : count;
+        if (withTag && BulletinFactory.of(this).showForwardedBulletinWithTag(selfId, shown)) {
+            return;
+        }
+        createUndoView();
+        if (undoView != null) {
+            undoView.showWithAction(selfId, UndoView.ACTION_FWD_MESSAGES, shown);
+        }
     }
 
     public boolean shouldShowImport() {
@@ -38945,6 +39036,9 @@ public class ChatActivity extends BaseFragment implements
 
                 messagePreviewParams = null;
                 hideFieldPanel(false);
+                // Nagram XF: only Saved Messages picked: report the real result instead of an instant "forwarded"
+                final boolean savingToSelf = dids.size() == 1 && dids.get(0).dialogId == getUserConfig().getClientUserId() && scheduleDate == 0;
+                SavedMessagesSave save = null;
                 for (int a = 0; a < dids.size(); a++) {
                     final long did = dids.get(a).dialogId;
                     final Long price = prices == null ? (Long) 0L : prices.get(did);
@@ -38955,7 +39049,11 @@ public class ChatActivity extends BaseFragment implements
                         params.monoForumPeer = getSendMonoForumPeerId();
                         getSendMessagesHelper().sendMessage(params);
                     }
-                    forwardMessages(fmessages, noForwardQuote, noForwardCaption, notify, scheduleDate, did, price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    if (savingToSelf) {
+                        save = sendToSavedMessages(fmessages, noForwardQuote, noForwardCaption, notify, price == null ? 0 : price, true);
+                    } else {
+                        forwardMessages(fmessages, noForwardQuote, noForwardCaption, notify, scheduleDate, did, price, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+                    }
                     if (message != null && NekoConfig.sendCommentAfterForward.Bool()) {
                         SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message.toString(), did, null, null, null, true, null, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
                         params.sendMessageChatArguments = getMessageChatSendParams();
@@ -38966,6 +39064,12 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 fragment.finishFragment();
+                if (savingToSelf) {
+                    if (save != null) {
+                        save.showSaving();
+                    }
+                    return;
+                }
                 createUndoView();
                 if (undoView != null) {
                     if (dids.size() == 1) {
@@ -43957,6 +44061,11 @@ public class ChatActivity extends BaseFragment implements
             }
 
             final boolean isSavedMessages = did == UserConfig.getInstance(UserConfig.selectedAccount).clientUserId;
+            if (did == getUserConfig().getClientUserId()) {
+                // Nagram XF: "Saving…" and then the real result instead of an instant "saved"
+                SavedMessagesSave save = sendToSavedMessages(arrayList, false, false, true, 0, false, true);
+                return save == null ? null : save.showSaving();
+            }
             final ArrayList<MessageObject> finalArrayList = arrayList;
             Runnable delayedRunnalble = () -> {
                 int result = SendMessagesHelper.getInstance(currentAccount).sendMessage(finalArrayList, did, false, false, true, 0, 0, null, -1, 0, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
@@ -49004,9 +49113,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         } else if (id == nkbtn_savemessage) {
-            ArrayList<MessageObject> messages = getSelectedMessages();
-            forwardMessages(messages, false, true, 0, UserConfig.getInstance(currentAccount).getClientUserId(), 0, 0, null);
-            undoView.showWithAction(getUserConfig().getClientUserId(), UndoView.ACTION_FWD_MESSAGES, messages.size());
+            saveToSavedMessages(getSelectedMessages(), false, false, true, 0, false);
         } else if (id == nkbtn_hide) {
             ArrayList<MessageObject> messages = getSelectedMessages();
             for (MessageObject message : messages) {
@@ -49310,8 +49417,7 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     messages.add(selectedObject);
                 }
-                forwardMessages(messages, false, true, 0, getUserConfig().getClientUserId(), 0, 0, null);
-                undoView.showWithAction(getUserConfig().getClientUserId(), UndoView.ACTION_FWD_MESSAGES, messages.size());
+                saveToSavedMessages(messages, false, false, true, 0, false);
                 break;
             }
             case nkbtn_sharemessage: {
