@@ -1623,4 +1623,8 @@
     <string name="ForwardFindNotFound">This text isn\'t in the selected messages</string>
     <string name="RichForwardCopy">Hide sender and edit rich posts on forward</string>
     <string name="RichForwardCopyDesc">Rich posts (new-style formatted posts) ignore Hide sender name on Telegram\'s server. With this on they are sent as copies, so Hide sender and Hide caption work, and the forward preview menu gets Edit for a single rich post. Accounts that can\'t send rich posts are asked first to send them as plain text.</string>
+    <string name="EditOwnTagMenu">Edit my tag from the group profile menu</string>
+    <string name="EditOwnTagMenuDesc">Adds \"Edit My Tag\" to the three-dot menu of a group\'s profile, so you can set or change your own member tag in that group at any time.</string>
+    <string name="SelectPinNotices">Select pin notices to delete</string>
+    <string name="SelectPinNoticesDesc">In supergroups where you can delete messages, \"pinned a message\" notices get a checkbox in selection mode so you can delete them together with other messages.</string>
 </resources>
