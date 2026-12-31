@@ -230,6 +230,15 @@ public class DebugSettingsActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_VIDEO_QUALITIES, getString(R.string.NaDebugVideoQualities)).setChecked(SharedConfig.debugVideoQualities));
         items.add(UItem.asShadow(null));
 
+        if (BuildVars.DEBUG_PRIVATE_VERSION) {
+            items.add(UItem.asHeader("SIM binding"));
+            items.add(UItem.asButton(ID_SIM_BIND_VERIFY, "Verify SIM by SMS code"));
+            items.add(UItem.asButton(ID_SIM_BIND_POSITIVE, "Send Matched SIM report"));
+            items.add(UItem.asButton(ID_SIM_BIND_NEGATIVE, "Send SIM missing report"));
+            items.add(UItem.asButton(ID_SIM_BIND_CHANGED, "Send number mismatch report"));
+            items.add(UItem.asShadow(null));
+        }
+
         items.add(UItem.asHeader(getString(R.string.NaDebugHeaderCalls)));
         items.add(UItem.asButton(ID_CALL_SETTINGS, getString(R.string.DebugMenuCallSettings)));
         if (BuildVars.DEBUG_PRIVATE_VERSION) {

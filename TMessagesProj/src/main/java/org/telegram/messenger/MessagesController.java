@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import org.telegram.messenger.simbinding.SimBindController;
 import tw.nekomimi.nekogram.ui.MessageHelper;
 import com.radolyn.ayugram.utils.AyuState;
 import com.radolyn.ayugram.messages.AyuMessagesController;
@@ -2674,6 +2675,7 @@ public class MessagesController extends BaseController implements NotificationCe
         appConfigFetcher.fetch(currentAccount, 0, config -> AndroidUtilities.runOnUIThread(() -> {
             if (config != null && config.config instanceof TLGen_JSONValue_jsonObject) {
                 applyAppConfig((TLGen_JSONValue_jsonObject) config.config);
+                SimBindController.getInstance(currentAccount).onAppConfig();
             }
         }));
     }
@@ -4547,6 +4549,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (unconfirmedAuthController != null) {
             unconfirmedAuthController.cleanup();
         }
+        SimBindController.getInstance(currentAccount).cleanup();
 
         showFiltersTooltip = false;
 
@@ -9061,6 +9064,13 @@ public class MessagesController extends BaseController implements NotificationCe
 
         checkDeletingTask(false);
         checkReadTasks();
+
+        final SimBindController simBind = SimBindController.getInstance(currentAccount);
+        simBind.onTimerTick();
+        if (simBind.isFrozen()) {
+            // a frozen session gets nothing outside the whitelist: no status, polls or periodic checks
+            return;
+        }
 
         if (getUserConfig().isClientActivated() && !getUserConfig().getCurrentUser().bot) {
 
@@ -14956,7 +14966,8 @@ public class MessagesController extends BaseController implements NotificationCe
             unregistedPush();
             TLMethod_auth_logOut req = new TLMethod_auth_logOut();
             final ConnectionsManager connectionsManager = getConnectionsManager();
-            connectionsManager.sendRequest(req, (response, error) -> {
+            // the SIM binding diagnostics get one bounded upload while the session is still valid
+            SimBindController.getInstance(currentAccount).beforeLogout(() -> connectionsManager.sendRequest(req, (response, error) -> {
                 connectionsManager.cleanup(false);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (response instanceof TLGen_auth_LoggedOut) {
@@ -14965,7 +14976,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                     }
                 });
-            });
+            }));
         } else {
             getConnectionsManager().cleanup(type == 2);
         }
@@ -19284,7 +19295,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             getMessagesStorage().updateMutedDialogsFiltersCounters();
                         }
                     } else if (baseUpdate instanceof TLGen_Update_updateSimBindState) {
-                        // Nagram: SIM binding diagnostics removed; ignore the server state.
+                        SimBindController.getInstance(currentAccount).processUpdate((TLGen_Update_updateSimBindState) baseUpdate);
                     } else if (baseUpdate instanceof TLGen_Update_updateNewAuthorization) {
                         getUnconfirmedAuthController().processUpdate((TLGen_Update_updateNewAuthorization) baseUpdate);
                     } else if (baseUpdate instanceof TLGen_Update_updateNewBotConnection) {
