@@ -62,6 +62,8 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetail;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetailIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
+import tw.nekomimi.nekogram.config.cell.ConfigCellText;
+import tw.nekomimi.nekogram.config.cell.WithOnClick;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.settings.cell.DoubleTapCell;
 import tw.nekomimi.nekogram.settings.cell.InputAnimationStrengthSeekBar;
