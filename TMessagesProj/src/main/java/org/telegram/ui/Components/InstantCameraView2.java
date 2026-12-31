@@ -655,6 +655,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         session = new RoundVideoSession.Builder(getContext(), textureView)
                 // the media cache: a sent file is moved from it to the document's place, and clearing the cache reaches what a crash left
                 .setOutputDirectory(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE))
+                .setInitialFacing(tw.nekomimi.nekogram.NekoConfig.rearVideoMessages.Bool()
                         ? RoundVideoSession.CameraFacing.BACK
                         : SharedSettings.roundVideoLastCamera.get())
                 .setOutputResolution(activeOutputResolution)
