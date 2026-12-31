@@ -80,7 +80,7 @@
     <string name="CheckAllAdministrated">افزودن گفتگوهای تحت مدیریت</string>
     <string name="RearVideoMessages">دوربین پشتی در پیام‌های ویدیویی</string>
     <string name="HideAllTab">پنهان کردن برگهٔ «همهٔ گفتگوها»</string>
-    <string name="HideAllTabAbout">برای باز کردن آن، در صفحهٔ اصلی دکمهٔ «بازگشت» را بزنید.</string>
+    <string name="HideAllTabAbout">برای باز کردن آن، نوار عنوان صفحهٔ اصلی را لمس طولانی کنید.</string>
     <string name="TabTitleType">نمایش روی برگه‌ها</string>
     <string name="TabTitleTypeTip">شکلک‌ها توسط تلگرام در فضای ابری همگام‌سازی می‌شوند.</string>
     <string name="TabTitleTypeText">عنوان‌ها</string>
