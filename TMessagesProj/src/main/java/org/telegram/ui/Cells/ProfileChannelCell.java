@@ -343,7 +343,7 @@ public class ProfileChannelCell extends FrameLayout implements Theme.Colorable {
                     }
 
                     final boolean latest = message_id <= 0;
-                    final org.telegram.tgnet.TLObject req;
+                    final org.telegram.tgnet.TLMethod<?> req;
                     if (latest) {
                         // no message id given: ask for the newest messages of the channel
                         final TLMethod_messages_getHistory historyReq = new TLMethod_messages_getHistory();

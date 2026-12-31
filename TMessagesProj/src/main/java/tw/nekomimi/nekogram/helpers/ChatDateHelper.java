@@ -70,7 +70,7 @@ public class ChatDateHelper {
         if (!pending.add(chatId)) return;
         TLMethod_channels_getMessages req = new TLMethod_channels_getMessages();
         req.channel = MessagesController.getInputChannel(chat);
-        req.id.add(1);
+        req.id.add(MessagesController.getInputMessage(1));
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
             int date = 0;
             if (response instanceof TLGen_messages_Messages) {

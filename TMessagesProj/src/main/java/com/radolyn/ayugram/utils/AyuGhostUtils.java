@@ -12,6 +12,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
+import org.telegram.tgnet.TLMethod;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
@@ -63,7 +64,7 @@ public class AyuGhostUtils {
     }
 
     public static void markReadOnServer(int account, int messageId, TLGen_InputPeer peer, boolean internal) {
-        TLObject req;
+        TLMethod<?> req;
         if (peer instanceof TLGen_InputPeer_inputPeerChannel) {
             TLMethod_channels_readHistory request = new TLMethod_channels_readHistory();
             request.channel = MessagesController.getInputChannel(peer);
@@ -109,7 +110,7 @@ public class AyuGhostUtils {
             return;
         }
         boolean readMessageContents = message.isVoice() || message.isRoundVideo();
-        TLObject req;
+        TLMethod<?> req;
         if (inputPeer instanceof TLGen_InputPeer_inputPeerChannel) {
             if (readMessageContents) {
                 TLMethod_channels_readMessageContents request = new TLMethod_channels_readMessageContents();
@@ -290,7 +291,7 @@ public class AyuGhostUtils {
             }
         }
         // entiny: optional ack that flips the caller's screen from "Waiting" to "Ringing", i.e. tells them this device is online
-        if (!ghost.sendOnlinePackets && object instanceof org.telegram.tgnet.tl.TLMethod_phone_receivedCall) {
+        if (!ghost.sendOnlinePackets && object instanceof org.telegram.tlgen.TLMethod_phone_receivedCall) {
             FileLog.d("GhostMode: Blocking receivedCall.");
             if (onCompleteOrig != null) {
                 Utilities.stageQueue.postRunnable(() -> onCompleteOrig.run(null, null));

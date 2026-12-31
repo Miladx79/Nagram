@@ -6421,7 +6421,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             return null;
         }
         SharedMediaData data = sharedMediaData[type];
-        if (data == null || data.isFrozen || data.loadingAfterFastScroll) {
+        if (data == null || data.loadingAfterFastScroll) {
             return null;
         }
         int first = -1;

@@ -127,7 +127,7 @@ public final class TelegraphInstantView {
         instant.url = url;
         instant.useImageLoader = true;
 
-        final TLGen_Page page = new TLGen_Page();
+        final TLGen_Page_page page = new TLGen_Page_page();
         page.web = true;
         page.url = url;
 

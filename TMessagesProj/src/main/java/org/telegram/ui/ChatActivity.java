@@ -80,6 +80,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.style.CharacterStyle;
 import android.text.style.ClickableSpan;
+import android.text.style.ForegroundColorSpan;
 import android.text.style.ImageSpan;
 import android.text.style.URLSpan;
 import android.util.DisplayMetrics;
@@ -52354,7 +52355,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 // NagramX: Reply in Private Chat (to the sender of a group message)
                 final long nkFromUserId = selectedObject.messageOwner != null && selectedObject.messageOwner.from_id != null ? selectedObject.messageOwner.from_id.user_id : 0;
-                if (!noforwardsOrPaidMedia && !isEphemeral && !selectedObject.isSponsored() && selectedObject.contentType == 0 && chatMode == MODE_DEFAULT && !isInsideContainer && currentChat != null && currentUser == null && nkFromUserId > 0 && nkFromUserId != getUserConfig().getClientUserId() && !isAyuDeleted) {
+                if (!noforwardsOrPaidMedia && !isEphemeral && !selectedObject.isSponsored() && selectedObject.contentType == ChatItemType.MESSAGE && chatMode == MODE_DEFAULT && !isInsideContainer && currentChat != null && currentUser == null && nkFromUserId > 0 && nkFromUserId != getUserConfig().getClientUserId() && !isAyuDeleted) {
                     nkMenuAllowReplyPrivate = true;
                     if (NaConfig.INSTANCE.getShowReplyInPrivate().Bool()) {
                         items.add(LocaleController.getString(R.string.ReplyInPrivate));

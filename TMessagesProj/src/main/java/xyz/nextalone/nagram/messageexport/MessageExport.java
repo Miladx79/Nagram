@@ -14,6 +14,7 @@
 
 package xyz.nextalone.nagram.messageexport;
 
+import org.telegram.ui.Cells.Messages.ChatItemType;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -111,7 +112,7 @@ public final class MessageExport {
             return false;
         }
         if (owner instanceof TLRPC.TL_messageService) {
-            return message.contentType == 0 || message.contentType == 1;
+            return message.contentType == ChatItemType.MESSAGE || message.contentType == ChatItemType.ACTION;
         }
         if (!(owner instanceof TLRPC.TL_message)) {
             return false;

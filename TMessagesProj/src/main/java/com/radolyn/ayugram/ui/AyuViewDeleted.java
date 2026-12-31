@@ -573,15 +573,13 @@ public class AyuViewDeleted extends NekoDelegateFragment {
         frameLayout.addView(floatingDateView, LayoutHelper.createFrameMarginPx(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, actionBarOffset + dp(4), 0, 0));
 
         emptyView = new AppCompatTextView(context) {
+            private final org.telegram.ui.ActionBar.ServiceFill serviceFill = new org.telegram.ui.ActionBar.ServiceFill(getResourceProvider());
             @Override
             protected void onDraw(Canvas canvas) {
-                Theme.applyServiceShaderMatrix(getMeasuredWidth(), frameLayout.getBackgroundSizeY(), getX(), getY());
-                Paint backgroundPaint = getThemedPaint(Theme.key_paint_chatActionBackground);
+                // 13.5.0: service backgrounds fill through ServiceFill (as ChatActivity's progress view does)
+                Theme.setServicePositionForView(this, frameLayout, serviceFill);
                 AndroidUtilities.rectTmp.set(0, 0, getWidth(), getHeight());
-                canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(30), dp(30), backgroundPaint);
-                if (Theme.hasGradientService()) {
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(30), dp(30), Theme.getThemePaint(Theme.key_paint_chatActionBackgroundDarken, getResourceProvider()));
-                }
+                canvas.drawRoundRect(AndroidUtilities.rectTmp, dp(30), dp(30), serviceFill.getPaint(org.telegram.ui.ActionBar.ServiceType.ACTION, 1f));
                 super.onDraw(canvas);
             }
         };

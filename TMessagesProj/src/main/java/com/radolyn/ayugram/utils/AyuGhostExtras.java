@@ -37,6 +37,7 @@ import org.telegram.messenger.TopicsController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLMethod;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stories;
@@ -378,7 +379,7 @@ public final class AyuGhostExtras {
         final int effectiveMaxId = topMessage;
 
         TLGen_Chat chat = DialogObject.isChatDialog(dialogId) ? controller.getChat(-dialogId) : null;
-        TLObject req;
+        TLMethod<?> req;
         if (chat != null && ChatObject.isChannel(chat)) {
             TLGen_InputChannel inputChannel = controller.getInputChannel(-dialogId);
             if (inputChannel == null) {
@@ -778,14 +779,14 @@ public final class AyuGhostExtras {
                 || request instanceof TLMethod_messages_updatePinnedMessage
                 || request instanceof TLMethod_messages_createChat
                 || request instanceof TLMethod_channels_createChannel
-                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_requestCall
-                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_acceptCall
-                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_confirmCall
-                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_createGroupCall
-                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_createConferenceCall
-                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_joinGroupCall
-                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_joinGroupCallPresentation
-                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_sendGroupCallMessage
+                || request instanceof org.telegram.tlgen.TLMethod_phone_requestCall
+                || request instanceof org.telegram.tlgen.TLMethod_phone_acceptCall
+                || request instanceof org.telegram.tlgen.TLMethod_phone_confirmCall
+                || request instanceof org.telegram.tlgen.TLMethod_phone_createGroupCall
+                || request instanceof org.telegram.tlgen.TLMethod_phone_createConferenceCall
+                || request instanceof org.telegram.tlgen.TLMethod_phone_joinGroupCall
+                || request instanceof org.telegram.tlgen.TLMethod_phone_joinGroupCallPresentation
+                || request instanceof org.telegram.tlgen.TLMethod_phone_sendGroupCallMessage
                 || request instanceof TLMethod_stories_sendStory
                 || request instanceof TLMethod_stories_sendReaction
                 || request instanceof TLMethod_stories_readStories;

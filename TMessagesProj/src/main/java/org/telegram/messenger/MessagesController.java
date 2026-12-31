@@ -17734,7 +17734,7 @@ public class MessagesController extends BaseController implements NotificationCe
             } else if (baseUpdate instanceof TLGen_Update_updateReadHistoryInbox) {
                 TLGen_Update_updateReadHistoryInbox update = (TLGen_Update_updateReadHistoryInbox) baseUpdate;
                 long dialogId;
-                if ((update.flags & 2) != 0 && update.top_msg_id != 0 && update.peer.chat_id == 0) {
+                if (update.top_msg_id != 0 && update.peer.chat_id == 0) {
                     // XF 9180f84 (#307): a bot forum topic read on another device (top_msg_id set) reads that
                     // topic only, like updateReadChannelDiscussionInbox does for chat forum topics. Treating it
                     // as a read of the whole chat marked every topic read and dropped all its notifications.

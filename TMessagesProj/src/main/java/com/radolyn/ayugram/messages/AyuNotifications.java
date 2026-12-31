@@ -56,7 +56,7 @@ public final class AyuNotifications {
         if (messageObject.isReactionPush || messageObject.isStoryReactionPush || messageObject.isStoryPush || messageObject.isStoryMentionPush) {
             return false;
         }
-        if (messageObject.messageOwner.action != null && !(messageObject.messageOwner.action instanceof org.telegram.tgnet.TLGen_MessageAction_messageActionEmpty)) {
+        if (messageObject.messageOwner.action != null && !(messageObject.messageOwner.action instanceof org.telegram.tlgen.TLGen_MessageAction_messageActionEmpty)) {
             return false;
         }
         return shouldKeepFor(account, messageObject.getDialogId());

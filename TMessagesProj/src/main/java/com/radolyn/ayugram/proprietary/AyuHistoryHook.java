@@ -468,7 +468,7 @@ public abstract class AyuHistoryHook {
         AyuMessageUtils.map(deletedMessageFull.message, tlMessage, accountId);
         List<DeletedMessageReaction> reactionsList = deletedMessageFull.reactions;
         if (reactionsList != null && !reactionsList.isEmpty()) {
-            tlMessage.reactions = new TLGen_MessageReactions();
+            tlMessage.reactions = new TLGen_MessageReactions_messageReactions();
             int orderIndex = 0;
             for (DeletedMessageReaction deletedMessageReaction : deletedMessageFull.reactions) {
                 TLRPC.TL_reactionCount reactionCount = new TLRPC.TL_reactionCount();
