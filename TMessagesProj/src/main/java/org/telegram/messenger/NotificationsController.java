@@ -5171,7 +5171,7 @@ public class NotificationsController extends BaseController implements Notificat
         if (userId == 777000 || userId == getUserConfig().getClientUserId()) {
             return false;
         }
-        TLRPC.User user = getMessagesController().getUser(userId);
+        TLGen_User user = getMessagesController().getUser(userId);
         return user != null && !user.contact && !user.bot && !UserObject.isReplyUser(user);
     }
 

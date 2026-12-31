@@ -14,6 +14,8 @@
 
 package xyz.nextalone.nagram.messageexport.ui;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
@@ -708,12 +710,12 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
         }
     }
 
-    private void onSent(LongSparseArray<TLRPC.Dialog> dialogs, boolean sticker) {
+    private void onSent(LongSparseArray<TLGen_Dialog> dialogs, boolean sticker) {
         onSent(dialogs, sticker, null);
     }
 
     // Nagram: note is an extra line under the "sent" text (why a photo was sent as a file)
-    private void onSent(LongSparseArray<TLRPC.Dialog> dialogs, boolean sticker, CharSequence note) {
+    private void onSent(LongSparseArray<TLGen_Dialog> dialogs, boolean sticker, CharSequence note) {
         dismiss();
         if (dialogs == null || dialogs.size() == 0) {
             return;

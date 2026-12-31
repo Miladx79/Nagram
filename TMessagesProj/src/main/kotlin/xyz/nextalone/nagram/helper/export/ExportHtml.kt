@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper.export
 
+import org.telegram.tlgen.*
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -265,10 +267,10 @@ internal object ExportHtml {
 
         private fun isService(m: TLRPC.Message) = m.action != null || m is TLRPC.TL_messageService
 
-        private fun peerKey(p: TLRPC.Peer?): Long = when (p) {
-            is TLRPC.TL_peerUser -> p.user_id
-            is TLRPC.TL_peerChat -> -p.chat_id
-            is TLRPC.TL_peerChannel -> -p.channel_id
+        private fun peerKey(p: TLGen_Peer?): Long = when (p) {
+            is TLGen_Peer_peerUser -> p.user_id
+            is TLGen_Peer_peerChat -> -p.chat_id
+            is TLGen_Peer_peerChannel -> -p.channel_id
             else -> 0L
         }
 
@@ -363,7 +365,7 @@ internal object ExportHtml {
             return action.replace(Regex("([a-z])([A-Z])"), "$1 $2")
         }
 
-        private fun forwardName(f: TLRPC.MessageFwdHeader): String? {
+        private fun forwardName(f: TLGen_MessageFwdHeader): String? {
             val base = f.from_name?.takeIf { it.isNotBlank() }
                 ?: f.from_id?.let { peer(peerKey(it)).name }
                 ?: f.saved_from_name?.takeIf { it.isNotBlank() }
@@ -504,7 +506,7 @@ internal object ExportHtml {
             if (media is TLRPC.TL_messageMediaEmpty) return Visual.NONE
             if (media is TLRPC.TL_messageMediaPhoto || item?.kind == ExportMediaKind.PHOTO) return if (media.photo != null) Visual.PHOTO else Visual.OTHER
             when (media) {
-                is TLRPC.TL_messageMediaWebPage -> return if (media.webpage is TLRPC.TL_webPage) Visual.WEBPAGE else Visual.NONE
+                is TLRPC.TL_messageMediaWebPage -> return if (media.webpage is TLGen_WebPage_webPage) Visual.WEBPAGE else Visual.NONE
                 is TLRPC.TL_messageMediaPoll -> return Visual.POLL
                 is TLRPC.TL_messageMediaGeo, is TLRPC.TL_messageMediaVenue, is TLRPC.TL_messageMediaGeoLive -> return Visual.GEO
                 is TLRPC.TL_messageMediaContact -> return Visual.CONTACT
@@ -572,7 +574,7 @@ internal object ExportHtml {
                 Visual.POLL -> poll(media as TLRPC.TL_messageMediaPoll)
                 Visual.GEO -> {
                     val geo = media.geo
-                    if (geo == null || geo is TLRPC.TL_geoPointEmpty) HMedia.Other(L.location)
+                    if (geo == null || geo is TLGen_GeoPoint_geoPointEmpty) HMedia.Other(L.location)
                     else HMedia.Geo(geo.lat, geo._long, media.title, media.address, media is TLRPC.TL_messageMediaGeoLive)
                 }
                 Visual.CONTACT -> HMedia.Contact(
@@ -610,7 +612,7 @@ internal object ExportHtml {
 
         private fun poll(media: TLRPC.TL_messageMediaPoll): HMedia {
             val poll = media.poll ?: return HMedia.Other(L.poll)
-            val voters = media.results?.results ?: emptyList<TLRPC.PollAnswerVoters>()
+            val voters = media.results?.results ?: emptyList<TLGen_PollAnswerVoters>()
             val answers = poll.answers.map { a ->
                 val v = voters.firstOrNull { it.option != null && a.option != null && it.option.contentEquals(a.option) }
                 HMedia.PollAnswer(a.text?.text ?: "", v?.voters ?: 0, v?.chosen ?: false, v?.correct ?: false)

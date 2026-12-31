@@ -6,6 +6,8 @@
  */
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
@@ -38,7 +40,7 @@ object SavedMessagesPicker {
         fun isSelected(message: MessageObject): Boolean
     }
 
-    private class Source(val filter: TLRPC.MessagesFilter) {
+    private class Source(val filter: TLGen_MessagesFilter) {
         val buffer = ArrayDeque<MessageObject>()
         var offsetId = 0
         var done = false
@@ -57,9 +59,9 @@ object SavedMessagesPicker {
         private var generation = 0
 
         private fun newSources() = listOf(
-            Source(TLRPC.TL_inputMessagesFilterDocument()),
-            Source(TLRPC.TL_inputMessagesFilterPhotoVideo()),
-            Source(TLRPC.TL_inputMessagesFilterMusic()),
+            Source(TLGen_MessagesFilter_inputMessagesFilterDocument()),
+            Source(TLGen_MessagesFilter_inputMessagesFilterPhotoVideo()),
+            Source(TLGen_MessagesFilter_inputMessagesFilterMusic()),
         )
 
         private val exhausted get() = sources.all { it.done && it.buffer.isEmpty() }
@@ -86,15 +88,15 @@ object SavedMessagesPicker {
             pending = empty.size
             val current = generation
             empty.forEach { source ->
-                val request = TLRPC.TL_messages_search().apply {
-                    peer = TLRPC.TL_inputPeerSelf()
+                val request = TLMethod_messages_search().apply {
+                    peer = TLGen_InputPeer_inputPeerSelf()
                     q = ""
                     filter = source.filter
                     offset_id = source.offsetId
                     limit = PAGE
                 }
                 ConnectionsManager.getInstance(account).sendRequest(request) { response, _ ->
-                    val result = response as? TLRPC.messages_Messages
+                    val result = response as? TLGen_messages_Messages
                     val loaded = result?.messages?.map { MessageObject(account, it, false, true) }
                     AndroidUtilities.runOnUIThread {
                         if (current != generation) return@runOnUIThread

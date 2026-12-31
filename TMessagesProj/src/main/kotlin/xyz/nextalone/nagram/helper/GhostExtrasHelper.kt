@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import com.radolyn.ayugram.AyuGhostConfig
@@ -56,7 +58,7 @@ object GhostExtrasHelper {
         return if (ChatObject.isChannelAndNotMegaGroup(chat)) NaConfig.ghostScopeChannels.Bool() else NaConfig.ghostScopeGroups.Bool()
     }
 
-    private fun findChat(account: Int, chatId: Long): TLRPC.Chat? {
+    private fun findChat(account: Int, chatId: Long): TLGen_Chat? {
         if (account in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
             MessagesController.getInstance(account).getChat(chatId)?.let { return it }
         }

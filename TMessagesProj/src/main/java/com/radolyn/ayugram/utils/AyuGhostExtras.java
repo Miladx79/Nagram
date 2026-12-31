@@ -10,6 +10,8 @@
  */
 package com.radolyn.ayugram.utils;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -159,7 +161,7 @@ public final class AyuGhostExtras {
         if (read != OVERRIDE_NEVER && (!ghost.sendReadMessagePackets || !ghost.sendVoicePlayed)) return true;
         if (typing != OVERRIDE_NEVER && !ghost.sendUploadProgress) return true;
         if (isChat && read != OVERRIDE_NEVER && !ghost.sendPostViews) {
-            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+            TLGen_Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
             if (chat != null && ChatObject.isChannelAndNotMegaGroup(chat)) return true;
         }
         return false;
@@ -252,7 +254,7 @@ public final class AyuGhostExtras {
         if (!NaConfig.INSTANCE.getGhostMarkReadLocally().Bool()) return;
         MessagesController controller = MessagesController.getInstance(account);
         if (topicId == 0) {
-            TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+            TLGen_Dialog dialog = controller.dialogs_dict.get(dialogId);
             if (dialog == null) return;
             Integer known = controller.dialogs_read_inbox_max.get(dialogId);
             int knownMax = Math.max(known != null ? known : 0, dialog.read_inbox_max_id);
@@ -274,8 +276,8 @@ public final class AyuGhostExtras {
     }
 
     /** Dialogs from the server: keep the chats read locally in ghost mode read after a sync. */
-    public static void preserveDialogRead(int account, TLRPC.Dialog dialog) {
-        if (dialog == null || dialog.id == 0 || dialog instanceof TLRPC.TL_dialogFolder || DialogObject.isEncryptedDialog(dialog.id)
+    public static void preserveDialogRead(int account, TLGen_Dialog dialog) {
+        if (dialog == null || dialog.id == 0 || dialog instanceof TLGen_Dialog_dialogFolder || DialogObject.isEncryptedDialog(dialog.id)
                 || !NaConfig.INSTANCE.getGhostMarkReadLocally().Bool()) return;
         LocalRead r = loadLocalRead(account, dialog.id, 0);
         if (r == null) return;
@@ -314,7 +316,7 @@ public final class AyuGhostExtras {
         return unread <= 0 ? 0 : Math.min(mentions, unread);
     }
 
-    public static int effectiveMentions(int account, TLRPC.Dialog dialog) {
+    public static int effectiveMentions(int account, TLGen_Dialog dialog) {
         return dialog == null ? 0 : effectiveMentions(account, dialog.unread_count, dialog.unread_mentions_count);
     }
 
@@ -322,7 +324,7 @@ public final class AyuGhostExtras {
         return topic == null ? 0 : effectiveMentions(account, topic.unread_count, topic.unread_mentions_count);
     }
 
-    public static void onLocalRead(int account, TLRPC.Dialog dialog) {
+    public static void onLocalRead(int account, TLGen_Dialog dialog) {
         if (dialog != null && dialog.unread_mentions_count > 0 && effectiveMentions(account, dialog) == 0) {
             if (isReadHidden(account, dialog.id)) dialog.unread_mentions_count = 0;
             NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateMentionsCount, dialog.id, 0L, 0);
@@ -338,7 +340,7 @@ public final class AyuGhostExtras {
             if (topic == null) return false;
             unread = topic.unread_count;
         } else {
-            TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+            TLGen_Dialog dialog = controller.dialogs_dict.get(dialogId);
             if (dialog == null) return false;
             unread = dialog.unread_count;
         }
@@ -370,30 +372,30 @@ public final class AyuGhostExtras {
             topMessage = maxId;
         } else {
             // entiny: right after a send the top message is our own local one (negative id); 0 makes the server read everything
-            TLRPC.Dialog d = controller.dialogs_dict.get(dialogId);
+            TLGen_Dialog d = controller.dialogs_dict.get(dialogId);
             topMessage = Math.max(d != null ? d.top_message : 0, 0);
         }
         final int effectiveMaxId = topMessage;
 
-        TLRPC.Chat chat = DialogObject.isChatDialog(dialogId) ? controller.getChat(-dialogId) : null;
+        TLGen_Chat chat = DialogObject.isChatDialog(dialogId) ? controller.getChat(-dialogId) : null;
         TLObject req;
         if (chat != null && ChatObject.isChannel(chat)) {
-            TLRPC.InputChannel inputChannel = controller.getInputChannel(-dialogId);
+            TLGen_InputChannel inputChannel = controller.getInputChannel(-dialogId);
             if (inputChannel == null) {
                 if (done != null) AndroidUtilities.runOnUIThread(() -> done.run(false));
                 return;
             }
-            TLRPC.TL_channels_readHistory r = new TLRPC.TL_channels_readHistory();
+            TLMethod_channels_readHistory r = new TLMethod_channels_readHistory();
             r.channel = inputChannel;
             r.max_id = effectiveMaxId;
             req = r;
         } else {
-            TLRPC.InputPeer inputPeer = controller.getInputPeer(dialogId);
-            if (inputPeer == null || inputPeer instanceof TLRPC.TL_inputPeerEmpty) {
+            TLGen_InputPeer inputPeer = controller.getInputPeer(dialogId);
+            if (inputPeer == null || inputPeer instanceof TLGen_InputPeer_inputPeerEmpty) {
                 if (done != null) AndroidUtilities.runOnUIThread(() -> done.run(false));
                 return;
             }
-            TLRPC.TL_messages_readHistory r = new TLRPC.TL_messages_readHistory();
+            TLMethod_messages_readHistory r = new TLMethod_messages_readHistory();
             r.peer = inputPeer;
             r.max_id = effectiveMaxId;
             req = r;
@@ -406,15 +408,15 @@ public final class AyuGhostExtras {
                 AndroidUtilities.runOnUIThread(() -> done.run(ok));
             }
             if (error != null) return;
-            if (response instanceof TLRPC.TL_messages_affectedMessages) {
-                TLRPC.TL_messages_affectedMessages res = (TLRPC.TL_messages_affectedMessages) response;
+            if (response instanceof TLGen_messages_AffectedMessages) {
+                TLGen_messages_AffectedMessages res = (TLGen_messages_AffectedMessages) response;
                 controller.processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
             }
             AndroidUtilities.runOnUIThread(() -> {
                 temporarilyAllowedDialogs.add(dialogId);
                 try {
                     if (effectiveMaxId == 0) clearLocalRead(account, dialogId, 0, Integer.MAX_VALUE);
-                    TLRPC.Dialog d = controller.dialogs_dict.get(dialogId);
+                    TLGen_Dialog d = controller.dialogs_dict.get(dialogId);
                     int localMaxId = effectiveMaxId > 0 ? effectiveMaxId : (d != null && d.top_message > 0 ? d.top_message : 1);
                     controller.markDialogAsRead(dialogId, localMaxId, 0, 0, false, 0, 0, true, 0);
                 } finally {
@@ -606,7 +608,7 @@ public final class AyuGhostExtras {
     /** entiny: only asks while ghost mode is on, for a story view it would still send. */
     public static boolean interceptStoryOpen(StoryViewer viewer, int account, Context context, TL_stories.StoryItem storyItem,
                                              ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList,
-                                             TL_stories.PeerStories userStories, StoryViewer.PlaceProvider placeProvider, boolean reversed) {
+                                             TLGen_PeerStories userStories, StoryViewer.PlaceProvider placeProvider, boolean reversed) {
         if (storyAlertBypass || context == null || !NaConfig.INSTANCE.getGhostStoryAlert().Bool() || !AyuGhostConfig.isGhostModeActive(account)) {
             return false;
         }
@@ -660,7 +662,7 @@ public final class AyuGhostExtras {
         if (!isGhostActiveForDialog(account, peer)) return false;
         // entiny: the server refuses scheduled messages to bots
         if (peer > 0) {
-            TLRPC.User user = MessagesController.getInstance(account).getUser(peer);
+            TLGen_User user = MessagesController.getInstance(account).getUser(peer);
             if (user != null && user.bot) return false;
         }
         return true;
@@ -684,17 +686,17 @@ public final class AyuGhostExtras {
     /** entiny: a message waits for its media upload or a retry, so its time can pass; move it ahead again. */
     public static void keepScheduledAhead(int account, TLObject request, boolean scheduled) {
         if (!scheduled || request == null || !AyuGhostConfig.isUseScheduledMessages(account)) return;
-        TLRPC.InputPeer inputPeer;
+        TLGen_InputPeer inputPeer;
         if (request instanceof TLRPC.TL_messages_sendMessage) {
             inputPeer = ((TLRPC.TL_messages_sendMessage) request).peer;
         } else if (request instanceof TLRPC.TL_messages_sendMedia) {
             inputPeer = ((TLRPC.TL_messages_sendMedia) request).peer;
-        } else if (request instanceof TLRPC.TL_messages_sendMultiMedia) {
-            inputPeer = ((TLRPC.TL_messages_sendMultiMedia) request).peer;
-        } else if (request instanceof TLRPC.TL_messages_forwardMessages) {
-            inputPeer = ((TLRPC.TL_messages_forwardMessages) request).to_peer;
-        } else if (request instanceof TLRPC.TL_messages_sendInlineBotResult) {
-            inputPeer = ((TLRPC.TL_messages_sendInlineBotResult) request).peer;
+        } else if (request instanceof TLMethod_messages_sendMultiMedia) {
+            inputPeer = ((TLMethod_messages_sendMultiMedia) request).peer;
+        } else if (request instanceof TLMethod_messages_forwardMessages) {
+            inputPeer = ((TLMethod_messages_forwardMessages) request).to_peer;
+        } else if (request instanceof TLMethod_messages_sendInlineBotResult) {
+            inputPeer = ((TLMethod_messages_sendInlineBotResult) request).peer;
         } else {
             return;
         }
@@ -709,14 +711,14 @@ public final class AyuGhostExtras {
         } else if (request instanceof TLRPC.TL_messages_sendMedia) {
             TLRPC.TL_messages_sendMedia r = (TLRPC.TL_messages_sendMedia) request;
             if (r.schedule_date != 0 && r.schedule_date < min) r.schedule_date = ahead;
-        } else if (request instanceof TLRPC.TL_messages_sendMultiMedia) {
-            TLRPC.TL_messages_sendMultiMedia r = (TLRPC.TL_messages_sendMultiMedia) request;
+        } else if (request instanceof TLMethod_messages_sendMultiMedia) {
+            TLMethod_messages_sendMultiMedia r = (TLMethod_messages_sendMultiMedia) request;
             if (r.schedule_date != 0 && r.schedule_date < min) r.schedule_date = ahead;
-        } else if (request instanceof TLRPC.TL_messages_forwardMessages) {
-            TLRPC.TL_messages_forwardMessages r = (TLRPC.TL_messages_forwardMessages) request;
+        } else if (request instanceof TLMethod_messages_forwardMessages) {
+            TLMethod_messages_forwardMessages r = (TLMethod_messages_forwardMessages) request;
             if (r.schedule_date != 0 && r.schedule_date < min) r.schedule_date = ahead;
         } else {
-            TLRPC.TL_messages_sendInlineBotResult r = (TLRPC.TL_messages_sendInlineBotResult) request;
+            TLMethod_messages_sendInlineBotResult r = (TLMethod_messages_sendInlineBotResult) request;
             if (r.schedule_date != 0 && r.schedule_date < min) r.schedule_date = ahead;
         }
     }
@@ -758,34 +760,34 @@ public final class AyuGhostExtras {
     public static boolean isActivityRequest(TLObject request) {
         return request instanceof TLRPC.TL_messages_sendMessage
                 || request instanceof TLRPC.TL_messages_sendMedia
-                || request instanceof TLRPC.TL_messages_sendMultiMedia
-                || request instanceof TLRPC.TL_messages_sendInlineBotResult
-                || request instanceof TLRPC.TL_messages_sendReaction
-                || request instanceof TLRPC.TL_messages_sendPaidReaction
-                || request instanceof TLRPC.TL_messages_forwardMessages
-                || request instanceof TLRPC.TL_messages_sendVote
-                || request instanceof TLRPC.TL_messages_sendQuickReplyMessages
-                || request instanceof TLRPC.TL_messages_sendScreenshotNotification
-                || request instanceof TLRPC.TL_messages_sendEncrypted
-                || request instanceof TLRPC.TL_messages_sendEncryptedFile
-                || request instanceof TLRPC.TL_messages_sendEncryptedService
-                || request instanceof TLRPC.TL_messages_readHistory
-                || request instanceof TLRPC.TL_channels_readHistory
-                || request instanceof TLRPC.TL_messages_readDiscussion
-                || request instanceof TLRPC.TL_messages_readEncryptedHistory
-                || request instanceof TLRPC.TL_messages_updatePinnedMessage
-                || request instanceof TLRPC.TL_messages_createChat
-                || request instanceof TLRPC.TL_channels_createChannel
-                || request instanceof org.telegram.tgnet.tl.TL_phone.requestCall
-                || request instanceof org.telegram.tgnet.tl.TL_phone.acceptCall
-                || request instanceof org.telegram.tgnet.tl.TL_phone.confirmCall
-                || request instanceof org.telegram.tgnet.tl.TL_phone.createGroupCall
-                || request instanceof org.telegram.tgnet.tl.TL_phone.createConferenceCall
-                || request instanceof org.telegram.tgnet.tl.TL_phone.joinGroupCall
-                || request instanceof org.telegram.tgnet.tl.TL_phone.joinGroupCallPresentation
-                || request instanceof org.telegram.tgnet.tl.TL_phone.sendGroupCallMessage
-                || request instanceof TL_stories.TL_stories_sendStory
-                || request instanceof TL_stories.TL_stories_sendReaction
-                || request instanceof TL_stories.TL_stories_readStories;
+                || request instanceof TLMethod_messages_sendMultiMedia
+                || request instanceof TLMethod_messages_sendInlineBotResult
+                || request instanceof TLMethod_messages_sendReaction
+                || request instanceof TLMethod_messages_sendPaidReaction
+                || request instanceof TLMethod_messages_forwardMessages
+                || request instanceof TLMethod_messages_sendVote
+                || request instanceof TLMethod_messages_sendQuickReplyMessages
+                || request instanceof TLMethod_messages_sendScreenshotNotification
+                || request instanceof TLMethod_messages_sendEncrypted
+                || request instanceof TLMethod_messages_sendEncryptedFile
+                || request instanceof TLMethod_messages_sendEncryptedService
+                || request instanceof TLMethod_messages_readHistory
+                || request instanceof TLMethod_channels_readHistory
+                || request instanceof TLMethod_messages_readDiscussion
+                || request instanceof TLMethod_messages_readEncryptedHistory
+                || request instanceof TLMethod_messages_updatePinnedMessage
+                || request instanceof TLMethod_messages_createChat
+                || request instanceof TLMethod_channels_createChannel
+                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_requestCall
+                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_acceptCall
+                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_confirmCall
+                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_createGroupCall
+                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_createConferenceCall
+                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_joinGroupCall
+                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_joinGroupCallPresentation
+                || request instanceof org.telegram.tgnet.tl.TLMethod_phone_sendGroupCallMessage
+                || request instanceof TLMethod_stories_sendStory
+                || request instanceof TLMethod_stories_sendReaction
+                || request instanceof TLMethod_stories_readStories;
     }
 }

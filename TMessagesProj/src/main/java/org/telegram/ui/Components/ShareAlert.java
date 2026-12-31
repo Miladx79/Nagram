@@ -3954,7 +3954,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 // Nagram: folder tab picked under the search field
                 AccountInstance accountInstance = AccountInstance.getInstance(currentAccount);
                 for (int i = dialogs.size() - 1; i >= 0; i--) {
-                    TLRPC.Dialog d = dialogs.get(i);
+                    TLGen_Dialog d = dialogs.get(i);
                     if (d instanceof MyStoryDialog) continue;
                     boolean keep;
                     try {

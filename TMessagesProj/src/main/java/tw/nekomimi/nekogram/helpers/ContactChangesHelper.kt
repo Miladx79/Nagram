@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers
 
+import org.telegram.tlgen.*
+
 // Storage: Nagram's Ayu database (table ContactChange) instead of inu_contact_changes in the Telegram cache DB.
 
 import android.graphics.Bitmap
@@ -39,8 +41,8 @@ object ContactChangesHelper {
     fun isEnabled(): Boolean = NaConfig.saveUserInfo.Bool()
 
     @JvmStatic
-    fun onUserChanged(account: Int, old: TLRPC.User?, new: TLRPC.User) {
-        if (!isEnabled() || old == null || old === new || old is TLRPC.TL_userEmpty || new is TLRPC.TL_userEmpty) return
+    fun onUserChanged(account: Int, old: TLGen_User?, new: TLGen_User) {
+        if (!isEnabled() || old == null || old === new || old is TLGen_User_userEmpty || new is TLGen_User_userEmpty) return
         val date = (System.currentTimeMillis() / 1000L).toInt()
         val changes = ArrayList<Triple<String, String?, String?>>()
         if (old.first_name.orEmpty() != new.first_name.orEmpty()) changes.add(Triple(FIELD_FIRST_NAME, old.first_name, new.first_name))
@@ -54,7 +56,7 @@ object ContactChangesHelper {
     }
 
     @JvmStatic
-    fun onFullUserChanged(account: Int, userId: Long, old: TLRPC.UserFull?, new: TLRPC.UserFull?) {
+    fun onFullUserChanged(account: Int, userId: Long, old: TLGen_UserFull?, new: TLGen_UserFull?) {
         if (!isEnabled() || old == null || new == null) return
         if (old.about.orEmpty() == new.about.orEmpty()) return
         val date = (System.currentTimeMillis() / 1000L).toInt()

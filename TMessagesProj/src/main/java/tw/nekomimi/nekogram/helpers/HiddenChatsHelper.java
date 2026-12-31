@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.os.Bundle;
 import android.content.SharedPreferences;
@@ -491,19 +493,19 @@ public class HiddenChatsHelper {
         try {
             MessagesController messagesController = MessagesController.getInstance(currentAccount());
             if (DialogObject.isUserDialog(dialogId)) {
-                TLRPC.User user = messagesController.getUser(dialogId);
+                TLGen_User user = messagesController.getUser(dialogId);
                 if (user != null) {
                     return UserObject.getUserName(user);
                 }
             } else if (DialogObject.isChatDialog(dialogId)) {
-                TLRPC.Chat chat = messagesController.getChat(-dialogId);
+                TLGen_Chat chat = messagesController.getChat(-dialogId);
                 if (chat != null && !TextUtils.isEmpty(chat.title)) {
                     return chat.title;
                 }
             } else if (DialogObject.isEncryptedDialog(dialogId)) {
                 TLRPC.EncryptedChat encryptedChat = messagesController.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
                 if (encryptedChat != null) {
-                    TLRPC.User user = messagesController.getUser(encryptedChat.user_id);
+                    TLGen_User user = messagesController.getUser(encryptedChat.user_id);
                     if (user != null) {
                         return UserObject.getUserName(user);
                     }

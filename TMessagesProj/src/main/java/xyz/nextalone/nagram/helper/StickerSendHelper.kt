@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 // send-as-sticker (chat.StickerSendHelper), copied as is
 // + "Send without pack" (StickerSendHelper) — Ported from
 
@@ -186,8 +188,8 @@ object StickerSendHelper {
             .putLong(getDocumentKey(accountId, sentDocument.id), originalId)
             .apply()
         // the server adds every sent sticker to recents on its own
-        val req = TLRPC.TL_messages_saveRecentSticker()
-        req.id = TLRPC.TL_inputDocument().apply {
+        val req = TLMethod_messages_saveRecentSticker()
+        req.id = TLGen_InputDocument_inputDocument().apply {
             id = sentDocument.id
             access_hash = sentDocument.access_hash
             file_reference = sentDocument.file_reference ?: ByteArray(0)
@@ -249,15 +251,15 @@ object StickerSendHelper {
         val controller = MessagesController.getInstance(accountId)
         val chat = if (DialogObject.isChatDialog(dialogId)) controller.getChat(-dialogId) else null
         val req: TLObject = if (ChatObject.isChannel(chat)) {
-            TLRPC.TL_channels_getMessages().apply {
+            TLMethod_channels_getMessages().apply {
                 channel = controller.getInputChannel(-dialogId)
                 id.add(messageId)
             }
         } else {
-            TLRPC.TL_messages_getMessages().apply { id.add(messageId) }
+            TLMethod_messages_getMessages().apply { id.add(messageId) }
         }
         ConnectionsManager.getInstance(accountId).sendRequest(req) { response, _ ->
-            val message = (response as? TLRPC.messages_Messages)?.messages?.firstOrNull { it.id == messageId }
+            val message = (response as? TLGen_messages_Messages)?.messages?.firstOrNull { it.id == messageId }
             AndroidUtilities.runOnUIThread { callback(message) }
         }
     }
@@ -276,7 +278,7 @@ object StickerSendHelper {
                 if (attribute is TLRPC.TL_documentAttributeSticker) {
                     TLRPC.TL_documentAttributeSticker().apply {
                         alt = attribute.alt
-                        stickerset = TLRPC.TL_inputStickerSetEmpty()
+                        stickerset = TLGen_InputStickerSet_inputStickerSetEmpty()
                     }
                 } else {
                     attribute

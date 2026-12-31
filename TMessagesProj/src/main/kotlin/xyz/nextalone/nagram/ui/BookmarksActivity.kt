@@ -7,6 +7,8 @@
  */
 package xyz.nextalone.nagram.ui
 
+import org.telegram.tlgen.*
+
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -75,8 +77,8 @@ class BookmarksActivity(private val dialogId: Long) : BaseFragment() {
             val missingUsers = ArrayList(userIds.filter { it > 0 && messagesController.getUser(it) == null }.distinct())
             val missingChats = chatIds.filter { it > 0 && messagesController.getChat(it) == null }.distinct()
             storage.storageQueue.postRunnable {
-                val users = ArrayList<TLRPC.User>()
-                val chats = ArrayList<TLRPC.Chat>()
+                val users = ArrayList<TLGen_User>()
+                val chats = ArrayList<TLGen_Chat>()
                 try {
                     if (missingUsers.isNotEmpty()) storage.getUsersInternal(missingUsers, users)
                     if (missingChats.isNotEmpty()) storage.getChatsInternal(missingChats.joinToString(","), chats)
@@ -88,7 +90,7 @@ class BookmarksActivity(private val dialogId: Long) : BaseFragment() {
         }
     }
 
-    private fun showMessages(ids: IntArray, found: List<TLRPC.Message>, users: ArrayList<TLRPC.User>, chats: ArrayList<TLRPC.Chat>) {
+    private fun showMessages(ids: IntArray, found: List<TLRPC.Message>, users: ArrayList<TLGen_User>, chats: ArrayList<TLGen_Chat>) {
         if (isFinished) return
         messagesController.putUsers(users, true)
         messagesController.putChats(chats, true)
@@ -119,7 +121,7 @@ class BookmarksActivity(private val dialogId: Long) : BaseFragment() {
         message.dialog_id = dialogId
         message.date = ConnectionsManager.getInstance(currentAccount).currentTime
         message.out = true
-        message.from_id = TLRPC.TL_peerUser().also { it.user_id = userConfig.getClientUserId() }
+        message.from_id = TLGen_Peer_peerUser().also { it.user_id = userConfig.getClientUserId() }
         message.peer_id = messagesController.getPeer(dialogId)
         message.message = LocaleController.getString(R.string.InuShowInChat)
         return message
@@ -128,8 +130,8 @@ class BookmarksActivity(private val dialogId: Long) : BaseFragment() {
     override fun createView(context: Context): View {
         val peerObject = messagesController.getUserOrChat(dialogId)
         val name = when (peerObject) {
-            is TLRPC.User -> UserObject.getUserName(peerObject)
-            is TLRPC.Chat -> peerObject.title ?: ""
+            is TLGen_User -> UserObject.getUserName(peerObject)
+            is TLGen_Chat -> peerObject.title ?: ""
             else -> LocaleController.getString(R.string.InuBookmarks)
         }
         actionBar.setBackButtonImage(R.drawable.ic_ab_back)

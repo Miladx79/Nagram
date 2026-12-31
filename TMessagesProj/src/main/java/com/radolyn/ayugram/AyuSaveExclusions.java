@@ -1,5 +1,7 @@
 package com.radolyn.ayugram;
 
+import org.telegram.tlgen.*;
+
 import android.content.SharedPreferences;
 import android.os.Looper;
 
@@ -134,7 +136,7 @@ public final class AyuSaveExclusions {
         int neverFlags = getFlags(false);
         int union = alwaysFlags | neverFlags;
         if ((union & FLAG_BOT_CHAT) != 0 && DialogObject.isChatDialog(dialogId) && senderId > 0) {
-            TLRPC.User sender = getUser(accountId, senderId);
+            TLGen_User sender = getUser(accountId, senderId);
             if (sender != null && sender.bot) {
                 if ((neverFlags & FLAG_BOT_CHAT) != 0) {
                     return false;
@@ -198,10 +200,10 @@ public final class AyuSaveExclusions {
             return FLAG_SECRET;
         }
         if (DialogObject.isUserDialog(dialogId)) {
-            TLRPC.User user = getUser(accountId, dialogId);
+            TLGen_User user = getUser(accountId, dialogId);
             return user != null && user.bot ? FLAG_BOT_USER : FLAG_USER;
         }
-        TLRPC.Chat chat = getChat(accountId, -dialogId);
+        TLGen_Chat chat = getChat(accountId, -dialogId);
         if (chat == null) {
             return 0;
         }
@@ -216,9 +218,9 @@ public final class AyuSaveExclusions {
         return Looper.myLooper() == Looper.getMainLooper();
     }
 
-    private static TLRPC.User getUser(int accountId, long userId) {
+    private static TLGen_User getUser(int accountId, long userId) {
         MessagesController messagesController = MessagesController.getInstance(accountId);
-        TLRPC.User user = messagesController.getUser(userId);
+        TLGen_User user = messagesController.getUser(userId);
         if (user != null || onMainThread()) {
             return user;
         }
@@ -229,9 +231,9 @@ public final class AyuSaveExclusions {
         }
     }
 
-    private static TLRPC.Chat getChat(int accountId, long chatId) {
+    private static TLGen_Chat getChat(int accountId, long chatId) {
         MessagesController messagesController = MessagesController.getInstance(accountId);
-        TLRPC.Chat chat = messagesController.getChat(chatId);
+        TLGen_Chat chat = messagesController.getChat(chatId);
         if (chat != null || onMainThread()) {
             return chat;
         }

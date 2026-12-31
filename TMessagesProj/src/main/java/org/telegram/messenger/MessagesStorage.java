@@ -10266,7 +10266,7 @@ public class MessagesStorage extends BaseController {
                         }
                     } else if (xyz.nextalone.nagram.helper.BannedChannelHelper.isKeepEnabled() && !repairedSoftRestrictedDialogs.contains(dialogId)) {
                         repairedSoftRestrictedDialogs.add(dialogId);
-                        TLRPC.Chat dbChat = getChat(-dialogId);
+                        TLGen_Chat dbChat = getChat(-dialogId);
                         if (xyz.nextalone.nagram.helper.BannedChannelHelper.isSoftRestrictedActiveChat(dbChat)) {
                             SQLiteCursor hc = database.queryFinalized(String.format(Locale.US, "SELECT start FROM messages_holes WHERE uid = %d AND start = 1 AND end = 1", dialogId));
                             boolean hasDoneMarker = hc.next();

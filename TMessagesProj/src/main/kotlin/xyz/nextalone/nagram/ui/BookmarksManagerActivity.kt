@@ -9,6 +9,8 @@
  */
 package xyz.nextalone.nagram.ui
 
+import org.telegram.tlgen.*
+
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
@@ -144,8 +146,8 @@ class BookmarksManagerActivity : UniversalFragment() {
             val ids = BookmarksHelper.counts(account).keys
             val userIds = ArrayList(ids.filter { DialogObject.isUserDialog(it) && controller.getUser(it) == null })
             val chatIds = ids.filter { DialogObject.isChatDialog(it) && controller.getChat(-it) == null }.map { -it }
-            val users = ArrayList<TLRPC.User>()
-            val chats = ArrayList<TLRPC.Chat>()
+            val users = ArrayList<TLGen_User>()
+            val chats = ArrayList<TLGen_Chat>()
             try {
                 if (userIds.isNotEmpty()) storage.getUsersInternal(userIds, users)
                 if (chatIds.isNotEmpty()) storage.getChatsInternal(chatIds.joinToString(","), chats)
@@ -196,15 +198,15 @@ class BookmarksManagerActivity : UniversalFragment() {
     }
 
     private fun tabOf(obj: TLObject): Int = when {
-        obj is TLRPC.Chat && ChatObject.isChannel(obj) && !obj.megagroup -> TAB_CHANNELS
-        obj is TLRPC.Chat -> TAB_GROUPS
-        obj is TLRPC.User && obj.bot -> TAB_BOTS
+        obj is TLGen_Chat && ChatObject.isChannel(obj) && !obj.megagroup -> TAB_CHANNELS
+        obj is TLGen_Chat -> TAB_GROUPS
+        obj is TLGen_User && obj.bot -> TAB_BOTS
         else -> TAB_USERS
     }
 
     private fun titleOf(obj: TLObject): String = when (obj) {
-        is TLRPC.Chat -> obj.title ?: ""
-        is TLRPC.User -> UserObject.getUserName(obj)
+        is TLGen_Chat -> obj.title ?: ""
+        is TLGen_User -> UserObject.getUserName(obj)
         else -> ""
     }
 

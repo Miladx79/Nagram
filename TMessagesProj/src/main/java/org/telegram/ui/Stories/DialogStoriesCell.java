@@ -1179,7 +1179,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         try {
             title = xyz.nextalone.nagram.NaConfig.INSTANCE.getCustomTitle().String();
             if (xyz.nextalone.nagram.NaConfig.INSTANCE.getCustomTitleUserName().Bool()) {
-                org.telegram.tgnet.TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
+                org.telegram.tgnet.TLGen_User self = UserConfig.getInstance(currentAccount).getCurrentUser();
                 if (self != null && self.first_name != null) title = self.first_name;
             }
             if (title != null && title.equals(getString(R.string.NekoX)) && !xyz.nextalone.nagram.NaConfig.INSTANCE.getUseSystemFontInTitle().Bool()) {

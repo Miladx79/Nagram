@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import org.telegram.tlgen.*;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -89,14 +91,14 @@ public class FiltersListBottomSheet extends BottomSheet implements NotificationC
 
     private final ArrayList<Long> selectedDialogs;
     private final BaseFragment fragment;
-    private final TLRPC.Dialog inu_dialog;
+    private final TLGen_Dialog inu_dialog;
 
     public FiltersListBottomSheet(BaseFragment baseFragment, ArrayList<Long> selectedDialogs) {
         this(baseFragment, selectedDialogs, null);
     }
 
     // suggest-folder-after-join: inu_dialog = the just-joined chat, the sheet stays open to pick several folders
-    public FiltersListBottomSheet(BaseFragment baseFragment, ArrayList<Long> selectedDialogs, TLRPC.Dialog inu_dialog) {
+    public FiltersListBottomSheet(BaseFragment baseFragment, ArrayList<Long> selectedDialogs, TLGen_Dialog inu_dialog) {
         super(baseFragment.getParentActivity(), false);
         fixNavigationBar();
         this.selectedDialogs = selectedDialogs;

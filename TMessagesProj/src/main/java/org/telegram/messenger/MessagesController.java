@@ -9764,7 +9764,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (dialogId < 0) {
             return !ChatObject.isInChat(getChat(-dialogId));
         }
-        TLRPC.User user = getUser(dialogId);
+        TLGen_User user = getUser(dialogId);
         return user == null || !user.contact && !user.self;
     }
 
@@ -9790,11 +9790,11 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private String getPeerNameForTyping(TLObject peer) {
-        if (peer instanceof TLRPC.Chat) {
-            TLRPC.Chat chat = (TLRPC.Chat) peer;
+        if (peer instanceof TLGen_Chat) {
+            TLGen_Chat chat = (TLGen_Chat) peer;
             return chat.title != null ? AndroidUtilities.removeDiacritics(chat.title) : "";
         }
-        return getUserNameForTyping((TLRPC.User) peer);
+        return getUserNameForTyping((TLGen_User) peer);
     }
 
     private void updatePrintingStrings() {
@@ -10417,7 +10417,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             if (max_id == 0 && offset_date == 0) {
                                 getMessagesStorage().getBannedChannelFallbackMessages(dialogId, mergeDialogId, count, 0, 0, minDate, classGuid, LOAD_BACKWARD, mode, threadMessageId, loadIndex, processMessages, isTopic);
                             } else {
-                                processLoadedMessages(new TLRPC.TL_messages_messages(), 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, true, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                                processLoadedMessages(new TLGen_messages_Messages_messages(), 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, true, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
                             }
                             return;
                         }
@@ -10441,7 +10441,7 @@ public class MessagesController extends BaseController implements NotificationCe
                             if (max_id == 0 && offset_date == 0) {
                                 getMessagesStorage().getBannedChannelFallbackMessages(dialogId, mergeDialogId, count, 0, 0, minDate, classGuid, LOAD_BACKWARD, mode, threadMessageId, loadIndex, processMessages, isTopic);
                             } else {
-                                processLoadedMessages(new TLRPC.TL_messages_messages(), 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, true, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
+                                processLoadedMessages(new TLGen_messages_Messages_messages(), 0, dialogId, mergeDialogId, count, max_id, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, true, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
                             }
                             return;
                         }
@@ -14640,7 +14640,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     getNotificationCenter().postNotificationName(NotificationCenter.joinedGroup, chatId);
                 });
             }
-            if (request instanceof TLRPC.TL_channels_joinChannel) {
+            if (request instanceof TLMethod_channels_joinChannel) {
                 AndroidUtilities.runOnUIThread(() -> xyz.nextalone.nagram.helper.FolderSuggestHelper.suggestJoinFolder(currentAccount, chatId, fragment));
             }
         });
@@ -18986,7 +18986,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         } else if (update.status instanceof TLGen_UserStatus_userStatusLastMonth) {
                             update.status.expires = -102;
                         }
-                        if (NaConfig.INSTANCE.getSaveLocalLastSeen().Bool() && update.status instanceof TLRPC.TL_userStatusOffline) {
+                        if (NaConfig.INSTANCE.getSaveLocalLastSeen().Bool() && update.status instanceof TLGen_UserStatus_userStatusOffline) {
                             int lastSeen = update.status.expires;
                             if (lastSeen > 0) {
                                 com.radolyn.ayugram.utils.LastSeenHelper.saveLastSeen(update.user_id, lastSeen);

@@ -1,5 +1,7 @@
 package com.radolyn.ayugram.ui;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -409,10 +411,10 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     public View createView(Context context) {
         var peer = getMessagesController().getUserOrChat(dialogId);
         String name;
-        if (peer instanceof TLRPC.User) {
-            name = ((TLRPC.User) peer).first_name;
-        } else if (peer instanceof TLRPC.Chat) {
-            name = ((TLRPC.Chat) peer).title;
+        if (peer instanceof TLGen_User) {
+            name = ((TLGen_User) peer).first_name;
+        } else if (peer instanceof TLGen_Chat) {
+            name = ((TLGen_Chat) peer).title;
         } else {
             name = getString(R.string.ViewDeleted);
         }
@@ -926,7 +928,7 @@ public class AyuViewDeleted extends NekoDelegateFragment {
                     } else if (DialogObject.isUserDialog(did)) {
                         args.putLong("user_id", did);
                     } else {
-                        TLRPC.Chat chat = getMessagesController().getChat(-did);
+                        TLGen_Chat chat = getMessagesController().getChat(-did);
                         if (chat != null && chat.migrated_to != null) {
                             args.putLong("migrated_to", did);
                             did = -chat.migrated_to.channel_id;
@@ -1441,12 +1443,12 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     private String senderName(MessageObject msg) {
         long fromId = msg.getFromChatId();
         if (fromId > 0) {
-            TLRPC.User user = getMessagesController().getUser(fromId);
+            TLGen_User user = getMessagesController().getUser(fromId);
             if (user != null) {
                 return ContactsController.formatName(user.first_name, user.last_name);
             }
         } else if (fromId < 0) {
-            TLRPC.Chat chat = getMessagesController().getChat(-fromId);
+            TLGen_Chat chat = getMessagesController().getChat(-fromId);
             if (chat != null) {
                 return chat.title;
             }

@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
@@ -150,7 +152,7 @@ public class HiddenChatsListActivity extends BaseFragment implements Notificatio
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
         HashMap<Long, Long> dates = new HashMap<>();
         for (long dialogId : allDialogIds) {
-            TLRPC.Dialog dialog = messagesController.dialogs_dict.get(dialogId);
+            TLGen_Dialog dialog = messagesController.dialogs_dict.get(dialogId);
             dates.put(dialogId, dialog == null ? 0L : dialog.last_message_date);
         }
         allDialogIds.sort((id1, id2) -> Long.compare(dates.get(id2), dates.get(id1)));
@@ -258,8 +260,8 @@ public class HiddenChatsListActivity extends BaseFragment implements Notificatio
             String alias = HiddenChatsHelper.aliasMapFor(UserConfig.selectedAccount).get(dialogId);
             String title = HiddenChatsHelper.getDialogTitle(dialogId);
 
-            TLRPC.User user = getMessagesController().getUser(dialogId);
-            TLRPC.Chat chat = user == null && dialogId < 0 ? getMessagesController().getChat(-dialogId) : null;
+            TLGen_User user = getMessagesController().getUser(dialogId);
+            TLGen_Chat chat = user == null && dialogId < 0 ? getMessagesController().getChat(-dialogId) : null;
             if (user != null) {
                 avatarDrawable.setInfo(currentAccount, user);
                 avatarView.setImage(ImageLocation.getForUserOrChat(currentAccount, user, ImageLocation.TYPE_SMALL), null, avatarDrawable, user);

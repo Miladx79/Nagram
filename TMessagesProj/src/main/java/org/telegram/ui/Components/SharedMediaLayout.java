@@ -3550,7 +3550,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
         profileActivity.showDialog(new ShareAlert(getContext(), null, fmessages, null, null, false, null, null, false, false, false, null, resourcesProvider) {
             @Override
-            protected void onSend(androidx.collection.LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+            protected void onSend(androidx.collection.LongSparseArray<TLGen_Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
                 // leave selection mode as the stock forward does once the chats are picked
                 for (int a = 1; a >= 0; a--) {
                     selectedFiles[a].clear();

@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.app.Activity
 import android.content.Context
 import android.content.DialogInterface
@@ -56,16 +58,16 @@ object LiveGhostHelper {
     // messages.setTyping has no send_as, so this leaks the real account even when joined as a channel
     @JvmStatic
     fun isSpeakingAction(account: Int, request: TLObject, dialogId: Long): Boolean =
-        request is TLRPC.TL_messages_setTyping && request.action is TLRPC.TL_speakingInGroupCallAction && isActive(account, dialogId)
+        request is TLMethod_messages_setTyping && request.action is TLGen_SendMessageAction_speakingInGroupCallAction && isActive(account, dialogId)
 
     @JvmStatic
     fun interceptGroupCallJoin(
         activity: Activity,
         fragment: BaseFragment?,
         accountInstance: AccountInstance,
-        chat: TLRPC.Chat,
+        chat: TLGen_Chat,
         hash: String?,
-        join: Utilities.Callback2<TLRPC.InputPeer, Boolean>,
+        join: Utilities.Callback2<TLGen_InputPeer, Boolean>,
     ): Boolean {
         if (!isActive(accountInstance.currentAccount, -chat.id)) return false
         val controller = accountInstance.messagesController
@@ -80,7 +82,7 @@ object LiveGhostHelper {
         }
         val inputChat = controller.getInputPeer(-chat.id) ?: return false
         val progress = AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER)
-        val req = TL_phone.getGroupCallJoinAs().apply { peer = inputChat }
+        val req = TLMethod_phone_getGroupCallJoinAs().apply { peer = inputChat }
         val reqId = accountInstance.connectionsManager.sendRequest(req) { res, _ ->
             AndroidUtilities.runOnUIThread {
                 try {
@@ -88,7 +90,7 @@ object LiveGhostHelper {
                 } catch (e: Exception) {
                     FileLog.e(e)
                 }
-                val peers = (res as? TL_phone.joinAsPeers)?.let {
+                val peers = (res as? TLGen_phone_JoinAsPeers)?.let {
                     controller.putChats(it.chats, false)
                     controller.putUsers(it.users, false)
                     it.peers
@@ -108,10 +110,10 @@ object LiveGhostHelper {
         activity: Activity,
         fragment: BaseFragment?,
         accountInstance: AccountInstance,
-        chat: TLRPC.Chat,
+        chat: TLGen_Chat,
         hash: String?,
-        peers: List<TLRPC.Peer>?,
-        join: Utilities.Callback2<TLRPC.InputPeer, Boolean>,
+        peers: List<TLGen_Peer>?,
+        join: Utilities.Callback2<TLGen_InputPeer, Boolean>,
         rejected: Boolean = false,
     ) {
         val controller = accountInstance.messagesController
@@ -158,7 +160,7 @@ object LiveGhostHelper {
     }
 
     // the server-saved default wins, then the chat itself (anonymous admin, channel admin), then any other channel
-    private fun pickAnonymousPeer(peers: List<TLRPC.Peer>?, preferred: TLRPC.Peer?, chatId: Long, selfId: Long): Long {
+    private fun pickAnonymousPeer(peers: List<TLGen_Peer>?, preferred: TLGen_Peer?, chatId: Long, selfId: Long): Long {
         if (peers.isNullOrEmpty()) return 0L
         val ids = peers.map { MessageObject.getPeerId(it) }.filter { it != 0L && it != selfId }
         if (ids.isEmpty()) return 0L
@@ -172,16 +174,16 @@ object LiveGhostHelper {
 
     // VoIPService hangs up on JOIN_AS_PEER_INVALID; when the peer came from us, start over and let the fallback rule decide
     @JvmStatic
-    fun onJoinAsRejected(account: Int, chat: TLRPC.Chat?, call: ChatObject.Call?, peer: TLRPC.InputPeer?, hash: String?) {
+    fun onJoinAsRejected(account: Int, chat: TLGen_Chat?, call: ChatObject.Call?, peer: TLGen_InputPeer?, hash: String?) {
         if (chat == null || peer == null || !isActive(account, -chat.id)) return
         val selfId = UserConfig.getInstance(account).clientUserId
-        if (peer is TLRPC.TL_inputPeerSelf || peer is TLRPC.TL_inputPeerUser && peer.user_id == selfId) return
+        if (peer is TLGen_InputPeer_inputPeerSelf || peer is TLGen_InputPeer_inputPeerUser && peer.user_id == selfId) return
         val callId = call?.call?.id ?: return
         rejectedJoinAs[chat.id] = callId
         retryAfterRejection(account, chat, hash, 5)
     }
 
-    private fun retryAfterRejection(account: Int, chat: TLRPC.Chat, hash: String?, attempts: Int) {
+    private fun retryAfterRejection(account: Int, chat: TLGen_Chat, hash: String?, attempts: Int) {
         AndroidUtilities.runOnUIThread({
             // the old service has to finish tearing down before VoIPHelper accepts a new call
             if (VoIPService.getSharedInstance() != null) {
@@ -196,7 +198,7 @@ object LiveGhostHelper {
 
     // live stories only accept inputPeerSelf as join_as, so the only choice is whether to join at all
     @JvmStatic
-    fun allowLiveStoryJoin(owner: Any, account: Int, context: Context, dialogId: Long, call: TLRPC.InputGroupCall?, retry: Runnable): Boolean {
+    fun allowLiveStoryJoin(owner: Any, account: Int, context: Context, dialogId: Long, call: TLGen_InputGroupCall?, retry: Runnable): Boolean {
         if (call == null || !isActive(account, dialogId)) return true
         when (storyDecisions[owner]) {
             STORY_ALLOWED -> return true

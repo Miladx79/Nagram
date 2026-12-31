@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import android.media.MediaMetadataRetriever;
 import android.os.Build;
 import android.text.TextUtils;
@@ -115,10 +117,10 @@ public final class MessageInsightsHelper {
         if (id == 0) return null;
         MessagesController controller = MessagesController.getInstance(account);
         if (id > 0) {
-            TLRPC.User u = controller.getUser(id);
+            TLGen_User u = controller.getUser(id);
             return u != null ? UserObject.getUserName(u) + " (" + id + ")" : String.valueOf(id);
         }
-        TLRPC.Chat c = controller.getChat(-id);
+        TLGen_Chat c = controller.getChat(-id);
         return c != null ? c.title + " (" + id + ")" : String.valueOf(id);
     }
 
@@ -189,7 +191,7 @@ public final class MessageInsightsHelper {
         }
 
         if (owner.restriction_reason != null) {
-            for (TLRPC.RestrictionReason r : owner.restriction_reason) {
+            for (TLGen_RestrictionReason r : owner.restriction_reason) {
                 if (r == null) continue;
                 String v = r.platform + ": " + r.reason + (TextUtils.isEmpty(r.text) ? "" : "\n" + r.text);
                 b.add(s(R.string.MsgInsRestriction), v);
@@ -270,8 +272,8 @@ public final class MessageInsightsHelper {
         boolean isVenue = m instanceof TLRPC.TL_messageMediaVenue;
         boolean isLive = m instanceof TLRPC.TL_messageMediaGeoLive;
         if (!(m instanceof TLRPC.TL_messageMediaGeo) && !isVenue && !isLive) return;
-        if (m.geo instanceof TLRPC.TL_geoPoint) {
-            TLRPC.GeoPoint g = m.geo;
+        if (m.geo instanceof TLGen_GeoPoint_geoPoint) {
+            TLGen_GeoPoint g = m.geo;
             b.add(s(R.string.AttachLocation), String.format(Locale.US, "%.6f, %.6f", g.lat, g._long));
             if (g.accuracy_radius > 0) b.add(s(R.string.MsgInsAccuracy), "±" + g.accuracy_radius + " m");
         }
@@ -303,7 +305,7 @@ public final class MessageInsightsHelper {
     private static void avatarDc(int account, MessageObject message, TLRPC.MessageMedia media, Builder b) {
         long senderId = message.getFromChatId();
         if (senderId <= 0) return;
-        TLRPC.User user = MessagesController.getInstance(account).getUser(senderId);
+        TLGen_User user = MessagesController.getInstance(account).getUser(senderId);
         int avatarDc = user != null && user.photo != null ? user.photo.dc_id : 0;
         if (avatarDc <= 0) return;
         b.add(s(R.string.MsgInsAvatarDc), "DC" + avatarDc);

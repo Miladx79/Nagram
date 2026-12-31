@@ -1,5 +1,7 @@
 package com.exteragram.messenger.ai;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import com.exteragram.messenger.ai.data.Role;
@@ -46,14 +48,14 @@ public abstract class TelegramAiReplacement {
     }
 
     public static Runnable compose(
-            TLRPC.TL_messages_composeMessageWithAI request,
-            TL_aicompose.AiComposeTone tone,
+            TLMethod_messages_composeMessageWithAI request,
+            TLGen_AiComposeTone tone,
             String fromLang,
-            Utilities.Callback<TLRPC.TL_composedMessageWithAI> callback,
+            Utilities.Callback<TLGen_messages_ComposedMessageWithAI> callback,
             Utilities.Callback2<Integer, String> errorCallback
     ) {
         return run(buildComposeTask(request, tone, fromLang), request.text.text, result -> {
-            TLRPC.TL_composedMessageWithAI composed = new TLRPC.TL_composedMessageWithAI();
+            TLGen_messages_ComposedMessageWithAI composed = new TLGen_messages_ComposedMessageWithAI();
             composed.result_text = result;
             callback.run(composed);
         }, errorCallback);
@@ -103,7 +105,7 @@ public abstract class TelegramAiReplacement {
         return () -> client.stopRequest(requestId);
     }
 
-    private static String buildComposeTask(TLRPC.TL_messages_composeMessageWithAI request, TL_aicompose.AiComposeTone tone, String fromLang) {
+    private static String buildComposeTask(TLMethod_messages_composeMessageWithAI request, TLGen_AiComposeTone tone, String fromLang) {
         StringBuilder sb = new StringBuilder();
         String style = styleOf(request.tone, tone);
         if (request.translate_to_lang != null) {
@@ -132,24 +134,24 @@ public abstract class TelegramAiReplacement {
         return sb.toString().trim();
     }
 
-    private static String styleOf(TL_aicompose.InputAiComposeTone inputTone, TL_aicompose.AiComposeTone tone) {
-        if (inputTone instanceof TL_aicompose.inputAiComposeToneSingleUse) {
-            String prompt = ((TL_aicompose.inputAiComposeToneSingleUse) inputTone).custom_prompt;
+    private static String styleOf(TLInputAiComposeToneHelper.of inputTone, TLGen_AiComposeTone tone) {
+        if (inputTone instanceof TLGen_InputAiComposeTone_inputAiComposeToneSingleUse) {
+            String prompt = ((TLGen_InputAiComposeTone_inputAiComposeToneSingleUse) inputTone).custom_prompt;
             return TextUtils.isEmpty(prompt) ? null : "following this style: " + prompt;
         }
-        if (inputTone instanceof TL_aicompose.inputAiComposeToneDefault) {
-            TL_aicompose.inputAiComposeToneDefault defaultValue = (TL_aicompose.inputAiComposeToneDefault) inputTone;
+        if (inputTone instanceof TLGen_InputAiComposeTone_inputAiComposeToneDefault) {
+            TLGen_InputAiComposeTone_inputAiComposeToneDefault defaultValue = (TLGen_InputAiComposeTone_inputAiComposeToneDefault) inputTone;
             String title = null;
-            if (tone instanceof TL_aicompose.TL_aiComposeToneDefault) {
-                TL_aicompose.TL_aiComposeToneDefault preset = (TL_aicompose.TL_aiComposeToneDefault) tone;
+            if (tone instanceof TLGen_AiComposeTone_aiComposeToneDefault) {
+                TLGen_AiComposeTone_aiComposeToneDefault preset = (TLGen_AiComposeTone_aiComposeToneDefault) tone;
                 if (TextUtils.equals(preset.tone, defaultValue.tone)) {
                     title = preset.title;
                 }
             }
             return describeDefaultTone(defaultValue.tone, title);
         }
-        if (inputTone instanceof TL_aicompose.inputAiComposeToneID && tone instanceof TL_aicompose.TL_aiComposeTone) {
-            TL_aicompose.TL_aiComposeTone preset = (TL_aicompose.TL_aiComposeTone) tone;
+        if (inputTone instanceof TLGen_InputAiComposeTone_inputAiComposeToneID && tone instanceof TLGen_AiComposeTone_aiComposeTone) {
+            TLGen_AiComposeTone_aiComposeTone preset = (TLGen_AiComposeTone_aiComposeTone) tone;
             if (!TextUtils.isEmpty(preset.prompt)) {
                 return "following this style: " + preset.prompt;
             }

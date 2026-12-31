@@ -5808,12 +5808,12 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		Notification incomingNotification;
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 			Bitmap avatar = null;
-			boolean callMaskedPreS = userOrChat instanceof TLRPC.User && HiddenChatsHelper.shouldAliasCall(currentAccount, ((TLRPC.User) userOrChat).id);
+			boolean callMaskedPreS = userOrChat instanceof TLGen_User && HiddenChatsHelper.shouldAliasCall(currentAccount, ((TLGen_User) userOrChat).id);
 			if (!callMaskedPreS) {
 				avatar = getRoundAvatarBitmap(this, currentAccount, userOrChat);
 			}
 			String personName = ContactsController.formatName(userOrChat);
-			boolean callMasked = userOrChat instanceof TLRPC.User && HiddenChatsHelper.shouldAliasCall(currentAccount, ((TLRPC.User) userOrChat).id);
+			boolean callMasked = userOrChat instanceof TLGen_User && HiddenChatsHelper.shouldAliasCall(currentAccount, ((TLGen_User) userOrChat).id);
 			if (callMasked) {
 				personName = name;
 				avatar = null;
@@ -5846,7 +5846,7 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 				customView.setTextViewText(R.id.title, video ? LocaleController.getString(R.string.VoipInVideoCallBranding) : LocaleController.getString(R.string.VoipInCallBranding));
 			}
 			Bitmap avatar = null;
-			boolean callMaskedPreS = userOrChat instanceof TLRPC.User && HiddenChatsHelper.shouldAliasCall(currentAccount, ((TLRPC.User) userOrChat).id);
+			boolean callMaskedPreS = userOrChat instanceof TLGen_User && HiddenChatsHelper.shouldAliasCall(currentAccount, ((TLGen_User) userOrChat).id);
 			if (!callMaskedPreS) {
 				avatar = getRoundAvatarBitmap(this, currentAccount, userOrChat);
 			}

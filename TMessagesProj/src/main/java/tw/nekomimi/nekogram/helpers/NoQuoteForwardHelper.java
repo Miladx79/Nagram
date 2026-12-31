@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import android.graphics.Bitmap;
 import android.provider.MediaStore;
 import android.text.TextUtils;
@@ -480,7 +482,7 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
             if (TextUtils.isEmpty(caption)) {
                 return null;
             }
-            TLRPC.WebPage webPage = !edited && media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
+            TLGen_WebPage webPage = !edited && media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
             params = SendMessagesHelper.SendMessageParams.of(caption, task.peer, reply, reply, webPage, true, entities, null, null, task.notify, task.scheduleDate, task.scheduleRepeatPeriod, null, false);
         } else if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo) {
             boolean local = localMedia instanceof TLRPC.TL_photo;
@@ -494,7 +496,7 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         } else if (media instanceof TLRPC.TL_messageMediaVenue || media instanceof TLRPC.TL_messageMediaGeo) {
             params = SendMessagesHelper.SendMessageParams.of(media, task.peer, reply, reply, null, null, task.notify, task.scheduleDate, task.scheduleRepeatPeriod);
         } else if (media.phone_number != null) {
-            TLRPC.User user = new TLRPC.TL_userContact_old2();
+            TLGen_User user = new TLRPC.TL_userContact_old2();
             user.phone = media.phone_number;
             user.first_name = media.first_name;
             user.last_name = media.last_name;

@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import android.net.Uri;
 import android.text.TextUtils;
 
@@ -23,7 +25,7 @@ import xyz.nextalone.nagram.NaConfig;
 /**
  * Forces Instant View for telegra.ph / te.legra.ph / graph.org pages that Telegram has no
  * Instant View for (typically image-only pages). The page is fetched through the Telegraph API
- * (falling back to the public HTML) and rendered as a locally built {@link TL_iv.TL_page}.
+ * (falling back to the public HTML) and rendered as a locally built {@link TLGen_Page}.
  */
 public final class TelegraphInstantView {
 
@@ -102,7 +104,7 @@ public final class TelegraphInstantView {
             AndroidUtilities.runOnUIThread(() -> {
                 if (onLoadingEnd != null) onLoadingEnd.run();
                 if (cancelled[0]) return;
-                TLRPC.TL_webPage webPage = null;
+                TLGen_WebPage_webPage webPage = null;
                 if (finalResult != null && finalResult.imageCount() > 0) {
                     try {
                         webPage = buildWebPage(url, finalResult);
@@ -120,12 +122,12 @@ public final class TelegraphInstantView {
         return () -> cancelled[0] = true;
     }
 
-    public static TLRPC.TL_webPage buildWebPage(String url, TelegraphPageParser.Result result) {
+    public static TLGen_WebPage_webPage buildWebPage(String url, TelegraphPageParser.Result result) {
         final WebInstantView instant = new WebInstantView();
         instant.url = url;
         instant.useImageLoader = true;
 
-        final TL_iv.TL_page page = new TL_iv.TL_page();
+        final TLGen_Page page = new TLGen_Page();
         page.web = true;
         page.url = url;
 
@@ -149,7 +151,7 @@ public final class TelegraphInstantView {
 
                 final TL_iv.pageBlockPhoto block = new TL_iv.pageBlockPhoto();
                 block.photo_id = photo.id;
-                block.caption = new TL_iv.PageCaption();
+                block.caption = new TLGen_PageCaption();
                 block.caption.text = TextUtils.isEmpty(item.text) ? new TL_iv.textEmpty() : plain(item.text);
                 block.caption.credit = new TL_iv.textEmpty();
                 page.blocks.add(block);
@@ -164,7 +166,7 @@ public final class TelegraphInstantView {
             }
         }
 
-        final TLRPC.TL_webPage webPage = new TLRPC.TL_webPage();
+        final TLGen_WebPage_webPage webPage = new TLGen_WebPage_webPage();
         webPage.id = -(0x7f000000L + (url.hashCode() & 0xffffffffL));
         webPage.url = url;
         webPage.display_url = url.replaceFirst("^https?://", "");

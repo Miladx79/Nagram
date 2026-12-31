@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.Utilities;
@@ -45,19 +47,19 @@ public class SearchFromIdHelper {
         return null;
     }
 
-    public static void resolveUserById(long userId, int currentAccount, Utilities.Callback<TLRPC.User> callback) {
-        TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
-        TLRPC.TL_inputUser inputUser = new TLRPC.TL_inputUser();
+    public static void resolveUserById(long userId, int currentAccount, Utilities.Callback<TLGen_User> callback) {
+        TLMethod_users_getUsers req = new TLMethod_users_getUsers();
+        TLGen_InputUser_inputUser inputUser = new TLGen_InputUser_inputUser();
         inputUser.user_id = userId;
         req.id.add(inputUser);
         ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            TLRPC.User resolvedUser = null;
+            TLGen_User resolvedUser = null;
             if (response instanceof org.telegram.tgnet.Vector) {
                 ArrayList<?> resolvedObjects = ((org.telegram.tgnet.Vector) response).objects;
                 for (int i = 0; i < resolvedObjects.size(); i++) {
                     Object responseObject = resolvedObjects.get(i);
-                    if (responseObject instanceof TLRPC.User && !(responseObject instanceof TLRPC.TL_userEmpty)) {
-                        resolvedUser = (TLRPC.User) responseObject;
+                    if (responseObject instanceof TLGen_User && !(responseObject instanceof TLGen_User_userEmpty)) {
+                        resolvedUser = (TLGen_User) responseObject;
                         break;
                     }
                 }

@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserObject;
@@ -40,7 +42,7 @@ public final class RestrictedReplyHelper {
         String text = quote.text != null && quote.text.length() > 0 ? quote.text : (source.messageText != null ? source.messageText.toString() : "");
         String title;
         if (source.getDialogId() < 0) {
-            TLRPC.Chat chat = controller.getChat(-source.getDialogId());
+            TLGen_Chat chat = controller.getChat(-source.getDialogId());
             title = chat != null && chat.title != null ? chat.title : "";
         } else {
             title = UserObject.getUserName(controller.getUser(source.getDialogId()));

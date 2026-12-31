@@ -7,6 +7,8 @@
 
 package com.radolyn.ayugram.messages;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import com.radolyn.ayugram.database.AyuData;
@@ -60,7 +62,7 @@ public final class DeletedDialogService {
             return;
         }
         try {
-            TLRPC.Dialog dialog = MessagesController.getInstance(account).getDialog(dialogId);
+            TLGen_Dialog dialog = MessagesController.getInstance(account).getDialog(dialogId);
             if (dialog == null) {
                 return;
             }
@@ -135,18 +137,18 @@ public final class DeletedDialogService {
                     return;
                 }
                 MessagesStorage storage = MessagesStorage.getInstance(account);
-                ArrayList<TLRPC.User> users = new ArrayList<>();
-                ArrayList<TLRPC.Chat> chats = new ArrayList<>();
+                ArrayList<TLGen_User> users = new ArrayList<>();
+                ArrayList<TLGen_Chat> chats = new ArrayList<>();
                 ArrayList<DeletedDialog> restorable = new ArrayList<>();
                 for (DeletedDialog d : all) {
                     if (DialogObject.isUserDialog(d.dialogId)) {
-                        TLRPC.User user = storage.getUserSync(d.dialogId);
+                        TLGen_User user = storage.getUserSync(d.dialogId);
                         if (user != null) {
                             users.add(user);
                             restorable.add(d);
                         }
                     } else if (DialogObject.isChatDialog(d.dialogId)) {
-                        TLRPC.Chat chat = storage.getChatSync(-d.dialogId);
+                        TLGen_Chat chat = storage.getChatSync(-d.dialogId);
                         if (chat != null) {
                             chats.add(chat);
                             restorable.add(d);
@@ -216,7 +218,7 @@ public final class DeletedDialogService {
         if (mc.dialogs_dict.get(entity.dialogId) != null) {
             return false;
         }
-        TLRPC.TL_dialog dialog = new TLRPC.TL_dialog();
+        TLGen_Dialog_dialog dialog = new TLGen_Dialog_dialog();
         dialog.id = entity.dialogId;
         dialog.peer = mc.getPeer(entity.peerId != 0 ? entity.peerId : entity.dialogId);
         if (entity.folderId != null) {

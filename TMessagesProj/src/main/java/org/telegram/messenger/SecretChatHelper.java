@@ -2113,7 +2113,7 @@ public class SecretChatHelper extends BaseController {
     }
 
     private void performFlushEncryptedHistory(long did) {
-        TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(did);
+        TLGen_Dialog dialog = getMessagesController().dialogs_dict.get(did);
         if (dialog != null) {
             dialog.unread_count = 0;
             getMessagesController().dialogMessage.remove(dialog.id);

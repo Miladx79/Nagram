@@ -1,5 +1,7 @@
 package org.telegram.messenger;
 
+import org.telegram.tlgen.*;
+
 import android.util.SparseArray;
 
 import androidx.collection.LongSparseArray;
@@ -109,7 +111,7 @@ public class TopicNotificationsHelper {
             if (dialogId >= 0) {
                 return false;
             }
-            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+            TLGen_Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
             if (chat == null) {
                 return false;
             }

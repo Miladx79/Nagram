@@ -6,6 +6,8 @@
  */
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.TLRPC;
 
@@ -53,11 +55,11 @@ public class MgSearchQuery {
 
     /** Remaining free text after the operator tokens are stripped. */
     public String q;
-    public TLRPC.MessagesFilter filter;
+    public TLGen_MessagesFilter filter;
     public int minDate;
     public int maxDate;
     public String fromUsername;
-    public TLRPC.InputPeer fromPeer;
+    public TLGen_InputPeer fromPeer;
 
     private MgSearchQuery(String q) {
         this.q = q;
@@ -107,7 +109,7 @@ public class MgSearchQuery {
                     return false;
                 }
                 if (messagesController != null) {
-                    TLRPC.InputPeer peer = MessagesController.getInputPeer(messagesController.getUserOrChat(username));
+                    TLGen_InputPeer peer = MessagesController.getInputPeer(messagesController.getUserOrChat(username));
                     if (peer == null) {
                         return false;
                     }
@@ -139,7 +141,7 @@ public class MgSearchQuery {
                 return true;
             }
             case "type": {
-                TLRPC.MessagesFilter filter = filterFor(value.toLowerCase(Locale.US));
+                TLGen_MessagesFilter filter = filterFor(value.toLowerCase(Locale.US));
                 if (filter == null) {
                     return false;
                 }
@@ -173,38 +175,38 @@ public class MgSearchQuery {
         return seconds > 0 && seconds <= Integer.MAX_VALUE ? (int) seconds : 0;
     }
 
-    private static TLRPC.MessagesFilter filterFor(String value) {
+    private static TLGen_MessagesFilter filterFor(String value) {
         switch (value) {
             case "photo":
-                return new TLRPC.TL_inputMessagesFilterPhotos();
+                return new TLGen_MessagesFilter_inputMessagesFilterPhotos();
             case "video":
-                return new TLRPC.TL_inputMessagesFilterVideo();
+                return new TLGen_MessagesFilter_inputMessagesFilterVideo();
             case "voice":
-                return new TLRPC.TL_inputMessagesFilterVoice();
+                return new TLGen_MessagesFilter_inputMessagesFilterVoice();
             case "round":
-                return new TLRPC.TL_inputMessagesFilterRoundVideo();
+                return new TLGen_MessagesFilter_inputMessagesFilterRoundVideo();
             case "music":
-                return new TLRPC.TL_inputMessagesFilterMusic();
+                return new TLGen_MessagesFilter_inputMessagesFilterMusic();
             case "gif":
-                return new TLRPC.TL_inputMessagesFilterGif();
+                return new TLGen_MessagesFilter_inputMessagesFilterGif();
             case "file":
             case "doc":
             case "document":
-                return new TLRPC.TL_inputMessagesFilterDocument();
+                return new TLGen_MessagesFilter_inputMessagesFilterDocument();
             case "link":
             case "url":
-                return new TLRPC.TL_inputMessagesFilterUrl();
+                return new TLGen_MessagesFilter_inputMessagesFilterUrl();
             case "contact":
-                return new TLRPC.TL_inputMessagesFilterContacts();
+                return new TLGen_MessagesFilter_inputMessagesFilterContacts();
             case "geo":
             case "location":
-                return new TLRPC.TL_inputMessagesFilterGeo();
+                return new TLGen_MessagesFilter_inputMessagesFilterGeo();
             case "poll":
-                return new TLRPC.TL_inputMessagesFilterPoll();
+                return new TLGen_MessagesFilter_inputMessagesFilterPoll();
             case "mention":
-                return new TLRPC.TL_inputMessagesFilterMyMentions();
+                return new TLGen_MessagesFilter_inputMessagesFilterMyMentions();
             case "pinned":
-                return new TLRPC.TL_inputMessagesFilterPinned();
+                return new TLGen_MessagesFilter_inputMessagesFilterPinned();
             default:
                 return null;
         }
@@ -220,7 +222,7 @@ public class MgSearchQuery {
      * already searches for the stripped {@link #q}. A sender picked through the search-from-user
      * UI wins over {@code from:}.
      */
-    public void applyTo(TLRPC.TL_messages_search req) {
+    public void applyTo(TLMethod_messages_search req) {
         if (filter != null) {
             req.filter = filter;
         }

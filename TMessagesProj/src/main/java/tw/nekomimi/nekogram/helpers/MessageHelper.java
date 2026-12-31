@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.graphics.Bitmap;
@@ -105,7 +107,7 @@ public class MessageHelper extends BaseController {
 
         if (messageObject != null && messageObject.messageOwner != null) {
             if (messageObject.isPoll()) {
-                TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll;
+                TLGen_Poll poll = ((TLRPC.TL_messageMediaPoll) messageObject.messageOwner.media).poll;
                 StringBuilder pollText = new StringBuilder(poll.question.text).append("\n");
                 for (TLRPC.PollAnswer answer : poll.answers) {
                     pollText.append("\n\uD83D\uDD18 ");
@@ -129,7 +131,7 @@ public class MessageHelper extends BaseController {
             if (messageObject.messageOwner.reply_markup instanceof TLRPC.TL_replyKeyboardMarkup keyboardMarkup) {
                 if (!keyboardMarkup.rows.isEmpty()) {
                     text.append("\n");
-                    for (TL_keyboard.KeyboardButtonRow row : keyboardMarkup.rows) {
+                    for (TLGen_KeyboardButtonRow row : keyboardMarkup.rows) {
                         if (row == null || row.buttons == null) {
                             continue;
                         }

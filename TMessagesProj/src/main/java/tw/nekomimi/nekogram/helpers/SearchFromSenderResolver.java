@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -56,12 +58,12 @@ public class SearchFromSenderResolver {
         if (TextUtils.isEmpty(normalizedQuery)) {
             return false;
         }
-        if (object instanceof TLRPC.User user) {
+        if (object instanceof TLGen_User user) {
             if (isUserId(normalizedQuery)) {
                 return String.valueOf(user.id).equals(normalizedQuery);
             }
             return hasUsername(user.username, user.usernames, normalizedQuery);
-        } else if (object instanceof TLRPC.Chat chat) {
+        } else if (object instanceof TLGen_Chat chat) {
             if (isUserId(normalizedQuery)) {
                 return false;
             }
@@ -70,13 +72,13 @@ public class SearchFromSenderResolver {
         return false;
     }
 
-    private static boolean hasUsername(String username, ArrayList<TLRPC.TL_username> usernames, String query) {
+    private static boolean hasUsername(String username, ArrayList<TLGen_Username> usernames, String query) {
         if (username != null && username.equalsIgnoreCase(query)) {
             return true;
         }
         if (usernames != null) {
             for (int i = 0; i < usernames.size(); i++) {
-                TLRPC.TL_username u = usernames.get(i);
+                TLGen_Username u = usernames.get(i);
                 if (u != null && u.active && u.username != null && u.username.equalsIgnoreCase(query)) {
                     return true;
                 }
@@ -93,7 +95,7 @@ public class SearchFromSenderResolver {
      *
      * @return a runnable that cancels the request, or null
      */
-    public static Runnable resolve(int currentAccount, TLRPC.Chat chat, ArrayList<MessageObject> messages, String normalizedQuery, Utilities.Callback<TLObject> callback) {
+    public static Runnable resolve(int currentAccount, TLGen_Chat chat, ArrayList<MessageObject> messages, String normalizedQuery, Utilities.Callback<TLObject> callback) {
         final MessagesController controller = MessagesController.getInstance(currentAccount);
         if (isUserId(normalizedQuery)) {
             final long userId;
@@ -122,9 +124,9 @@ public class SearchFromSenderResolver {
         return null;
     }
 
-    private static Runnable resolveUserId(int currentAccount, TLRPC.Chat chat, ArrayList<MessageObject> messages, long userId, Utilities.Callback<TLObject> callback) {
+    private static Runnable resolveUserId(int currentAccount, TLGen_Chat chat, ArrayList<MessageObject> messages, long userId, Utilities.Callback<TLObject> callback) {
         final MessagesController controller = MessagesController.getInstance(currentAccount);
-        final TLRPC.User cached = controller.getUser(userId);
+        final TLGen_User cached = controller.getUser(userId);
         if (cached != null) {
             callback.run(cached);
             return null;
@@ -132,21 +134,21 @@ public class SearchFromSenderResolver {
         final boolean[] cancelled = new boolean[1];
         final int[] reqId = new int[1];
 
-        TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
-        TLRPC.TL_inputUser inputUser = new TLRPC.TL_inputUser();
+        TLMethod_users_getUsers req = new TLMethod_users_getUsers();
+        TLGen_InputUser_inputUser inputUser = new TLGen_InputUser_inputUser();
         inputUser.user_id = userId;
         req.id.add(inputUser);
         reqId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (cancelled[0]) {
                 return;
             }
-            TLRPC.User user = null;
+            TLGen_User user = null;
             if (response instanceof org.telegram.tgnet.Vector) {
                 ArrayList<?> objects = ((org.telegram.tgnet.Vector) response).objects;
                 for (int i = 0; i < objects.size(); i++) {
                     Object o = objects.get(i);
-                    if (o instanceof TLRPC.User && !(o instanceof TLRPC.TL_userEmpty) && ((TLRPC.User) o).id == userId) {
-                        user = (TLRPC.User) o;
+                    if (o instanceof TLGen_User && !(o instanceof TLGen_User_userEmpty) && ((TLGen_User) o).id == userId) {
+                        user = (TLGen_User) o;
                         break;
                     }
                 }
@@ -157,18 +159,18 @@ public class SearchFromSenderResolver {
                 return;
             }
             if (chat != null && ChatObject.isChannel(chat)) {
-                TLRPC.TL_channels_getParticipant participantReq = new TLRPC.TL_channels_getParticipant();
+                TLMethod_channels_getParticipant participantReq = new TLMethod_channels_getParticipant();
                 participantReq.channel = MessagesController.getInputChannel(chat);
-                TLRPC.TL_inputPeerUser peer = new TLRPC.TL_inputPeerUser();
+                TLGen_InputPeer_inputPeerUser peer = new TLGen_InputPeer_inputPeerUser();
                 peer.user_id = userId;
                 participantReq.participant = peer;
                 reqId[0] = ConnectionsManager.getInstance(currentAccount).sendRequest(participantReq, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
                     if (cancelled[0]) {
                         return;
                     }
-                    TLRPC.User found = null;
-                    if (response2 instanceof TLRPC.TL_channels_channelParticipant) {
-                        TLRPC.TL_channels_channelParticipant res = (TLRPC.TL_channels_channelParticipant) response2;
+                    TLGen_User found = null;
+                    if (response2 instanceof TLGen_channels_ChannelParticipant) {
+                        TLGen_channels_ChannelParticipant res = (TLGen_channels_ChannelParticipant) response2;
                         controller.putUsers(res.users, false);
                         controller.putChats(res.chats, false);
                         for (int i = 0; i < res.users.size(); i++) {
@@ -190,14 +192,14 @@ public class SearchFromSenderResolver {
         };
     }
 
-    private static TLRPC.User fromLoadedMessages(ArrayList<MessageObject> messages, long userId) {
+    private static TLGen_User fromLoadedMessages(ArrayList<MessageObject> messages, long userId) {
         if (messages == null) {
             return null;
         }
         for (int i = 0; i < messages.size(); i++) {
             MessageObject message = messages.get(i);
             if (message != null && message.getId() > 0 && message.getFromChatId() == userId) {
-                TLRPC.User user = new TLRPC.TL_user();
+                TLGen_User user = new TLGen_User_user();
                 user.id = userId;
                 user.first_name = String.valueOf(userId);
                 user.fromMessageDialogId = message.getDialogId();

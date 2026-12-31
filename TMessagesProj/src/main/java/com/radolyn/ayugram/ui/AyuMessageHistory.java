@@ -1,5 +1,7 @@
 package com.radolyn.ayugram.ui;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -137,10 +139,10 @@ public class AyuMessageHistory extends NekoDelegateFragment {
         int currentAccount = UserConfig.selectedAccount;
 
         String name;
-        if (peer instanceof TLRPC.User) {
-            name = ((TLRPC.User) peer).first_name;
-        } else if (peer instanceof TLRPC.Chat) {
-            name = ((TLRPC.Chat) peer).title;
+        if (peer instanceof TLGen_User) {
+            name = ((TLGen_User) peer).first_name;
+        } else if (peer instanceof TLGen_Chat) {
+            name = ((TLGen_Chat) peer).title;
         } else {
             name = getString(R.string.EditsHistoryMenuText);
         }

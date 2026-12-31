@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper.export
 
+import org.telegram.tlgen.*
+
 import android.media.MediaScannerConnection
 import android.os.SystemClock
 import org.telegram.SQLite.SQLiteDatabase
@@ -76,7 +78,7 @@ internal class ExportJob(
         File(ExportSpool.root(), "${account}_${dialogId}_${System.currentTimeMillis()}"),
         newestFirst,
     )
-    private var peer: TLRPC.InputPeer? = null
+    private var peer: TLGen_InputPeer? = null
     private var reqId = 0
     private var estimate = -1
     private var firstPage = true
@@ -178,7 +180,7 @@ internal class ExportJob(
         ExportSpool.deleteStale()
         publish(true)
         peer = controller.getInputPeer(dialogId)
-        if (peer == null || peer is TLRPC.TL_inputPeerEmpty) {
+        if (peer == null || peer is TLGen_InputPeer_inputPeerEmpty) {
             fail(LocaleController.getString(R.string.ChatExportFailed))
             return
         }
@@ -187,10 +189,10 @@ internal class ExportJob(
 
     // one messages.search with an empty query counts the messages in the date range
     private fun estimateDateRange() {
-        val req = TLRPC.TL_messages_search()
+        val req = TLMethod_messages_search()
         req.peer = peer
         req.q = ""
-        req.filter = TLRPC.TL_inputMessagesFilterEmpty()
+        req.filter = TLGen_MessagesFilter_inputMessagesFilterEmpty()
         req.min_date = options.rangeFrom - 1
         req.max_date = options.rangeToExclusive()
         req.limit = 1
@@ -198,7 +200,7 @@ internal class ExportJob(
             queue.postRunnable {
                 reqId = 0
                 if (cancelled || phase != ExportPhase.PREPARING) return@postRunnable
-                if (response is TLRPC.messages_Messages) {
+                if (response is TLGen_messages_Messages) {
                     estimate = if (response.count > 0) response.count else response.messages.size
                 }
                 beginCollecting()
@@ -214,7 +216,7 @@ internal class ExportJob(
 
     private fun requestPage() {
         if (cancelled || phase != ExportPhase.COLLECTING) return
-        val req = TLRPC.TL_messages_getHistory()
+        val req = TLMethod_messages_getHistory()
         req.peer = peer
         req.limit = PAGE_SIZE
         when (options.rangeKind) {
@@ -236,7 +238,7 @@ internal class ExportJob(
     private fun onPage(response: TLObject?, error: TLRPC.TL_error?) {
         reqId = 0
         if (cancelled || phase != ExportPhase.COLLECTING) return
-        if (error != null || response !is TLRPC.messages_Messages) {
+        if (error != null || response !is TLGen_messages_Messages) {
             onPageError(error)
             return
         }

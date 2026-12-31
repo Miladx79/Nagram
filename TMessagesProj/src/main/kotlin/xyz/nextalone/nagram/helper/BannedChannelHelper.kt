@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.text.TextUtils
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.MessagesController
@@ -17,12 +19,12 @@ object BannedChannelHelper {
      * across all platforms (e.g. Terms of Service ban), NOT active 18+/sensitive or iOS-only channels.
      */
     @JvmStatic
-    fun isBannedOrRestrictedChat(chat: TLRPC.Chat?): Boolean {
+    fun isBannedOrRestrictedChat(chat: TLGen_Chat?): Boolean {
         if (!isKeepEnabled() || chat == null) return false
         if (chat.left || chat.migrated_to != null) return false
-        if (chat is TLRPC.TL_channelForbidden ||
-            chat is TLRPC.TL_chatForbidden ||
-            chat is TLRPC.TL_communityForbidden
+        if (chat is TLGen_Chat_channelForbidden ||
+            chat is TLGen_Chat_chatForbidden ||
+            chat is TLGen_Chat_communityForbidden
         ) {
             return true
         }
@@ -41,14 +43,14 @@ object BannedChannelHelper {
     }
 
     @JvmStatic
-    fun isSoftRestrictedActiveChat(chat: TLRPC.Chat?): Boolean {
+    fun isSoftRestrictedActiveChat(chat: TLGen_Chat?): Boolean {
         if (chat == null || chat.left || chat.migrated_to != null) return false
         if (isBannedOrRestrictedChat(chat)) return false
         return chat.restricted || (chat.restriction_reason != null && chat.restriction_reason.isNotEmpty())
     }
 
     @JvmStatic
-    fun shouldPreserveDialogInList(chat: TLRPC.Chat?): Boolean {
+    fun shouldPreserveDialogInList(chat: TLGen_Chat?): Boolean {
         return isBannedOrRestrictedChat(chat)
     }
 
@@ -56,7 +58,7 @@ object BannedChannelHelper {
     fun isBannedOrRestrictedDialog(
         currentAccount: Int,
         dialogId: Long,
-        extraChats: List<TLRPC.Chat>?
+        extraChats: List<TLGen_Chat>?
     ): Boolean {
         if (!isKeepEnabled() || dialogId >= 0L) return false
         val chatId = -dialogId
@@ -81,7 +83,7 @@ object BannedChannelHelper {
         if (!TextUtils.isEmpty(msg.message)) return true
         val media = msg.media
         if (media != null && media !is TLRPC.TL_messageMediaEmpty) return true
-        if (msg.action != null && msg.action !is TLRPC.TL_messageActionEmpty) return true
+        if (msg.action != null && msg.action !is TLGen_MessageAction_messageActionEmpty) return true
         return false
     }
 

@@ -1411,7 +1411,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                     if (newMap.indexOfKey(senderId) >= 0 || me != null && senderId == me.id) {
                         continue;
                     }
-                    TLRPC.User user = messagesController.getUser(senderId);
+                    TLGen_User user = messagesController.getUser(senderId);
                     if (user == null || user.deleted) {
                         continue;
                     }
@@ -1423,7 +1423,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                         boolean listed = false;
                         for (int b = 0; b < newResult.size(); b++) {
                             TLObject o = newResult.get(b);
-                            if (o instanceof TLRPC.User && ((TLRPC.User) o).id == senderId) {
+                            if (o instanceof TLGen_User && ((TLGen_User) o).id == senderId) {
                                 listed = true;
                                 break;
                             }
@@ -1737,7 +1737,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         }
     }
 
-    private void scheduleSearchSender(TLRPC.Chat chat, ArrayList<MessageObject> messageObjects, String query, ArrayList<TLObject> newResult, LongSparseArray<TLObject> newMap) {
+    private void scheduleSearchSender(TLGen_Chat chat, ArrayList<MessageObject> messageObjects, String query, ArrayList<TLObject> newResult, LongSparseArray<TLObject> newMap) {
         final String senderQuery = tw.nekomimi.nekogram.helpers.SearchFromSenderResolver.normalize(query);
         if (!tw.nekomimi.nekogram.helpers.SearchFromSenderResolver.isResolvable(senderQuery)) {
             return;
@@ -1762,13 +1762,13 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                 if (object == null) {
                     return;
                 }
-                final long id = object instanceof TLRPC.User ? ((TLRPC.User) object).id : -((TLRPC.Chat) object).id;
+                final long id = object instanceof TLGen_User ? ((TLGen_User) object).id : -((TLGen_Chat) object).id;
                 if (newMap.indexOfKey(id) >= 0) {
                     return;
                 }
                 for (int i = 0; i < newResult.size(); i++) {
                     TLObject o = newResult.get(i);
-                    if (o instanceof TLRPC.User && ((TLRPC.User) o).id == id || o instanceof TLRPC.Chat && -((TLRPC.Chat) o).id == id) {
+                    if (o instanceof TLGen_User && ((TLGen_User) o).id == id || o instanceof TLGen_Chat && -((TLGen_Chat) o).id == id) {
                         return;
                     }
                 }

@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.MessagesController;
@@ -47,44 +49,44 @@ public class UserPrivacyExceptionsHelper {
             ContactsController.PRIVACY_RULES_TYPE_INVITE,
     };
 
-    public static TLRPC.InputPrivacyKey getInputKey(int type) {
+    public static TLGen_InputPrivacyKey getInputKey(int type) {
         switch (type) {
             case ContactsController.PRIVACY_RULES_TYPE_LASTSEEN:
-                return new TLRPC.TL_inputPrivacyKeyStatusTimestamp();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyStatusTimestamp;
             case ContactsController.PRIVACY_RULES_TYPE_INVITE:
-                return new TLRPC.TL_inputPrivacyKeyChatInvite();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyChatInvite;
             case ContactsController.PRIVACY_RULES_TYPE_CALLS:
-                return new TLRPC.TL_inputPrivacyKeyPhoneCall();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyPhoneCall;
             case ContactsController.PRIVACY_RULES_TYPE_P2P:
-                return new TLRPC.TL_inputPrivacyKeyPhoneP2P();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyPhoneP2P;
             case ContactsController.PRIVACY_RULES_TYPE_PHOTO:
-                return new TLRPC.TL_inputPrivacyKeyProfilePhoto();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyProfilePhoto;
             case ContactsController.PRIVACY_RULES_TYPE_FORWARDS:
-                return new TLRPC.TL_inputPrivacyKeyForwards();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyForwards;
             case ContactsController.PRIVACY_RULES_TYPE_PHONE:
-                return new TLRPC.TL_inputPrivacyKeyPhoneNumber();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyPhoneNumber;
             case ContactsController.PRIVACY_RULES_TYPE_VOICE_MESSAGES:
-                return new TLRPC.TL_inputPrivacyKeyVoiceMessages();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyVoiceMessages;
             case ContactsController.PRIVACY_RULES_TYPE_BIO:
-                return new TLRPC.TL_inputPrivacyKeyAbout();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyAbout;
             case ContactsController.PRIVACY_RULES_TYPE_BIRTHDAY:
-                return new TLRPC.TL_inputPrivacyKeyBirthday();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyBirthday;
             case ContactsController.PRIVACY_RULES_TYPE_GIFTS:
-                return new TLRPC.TL_inputPrivacyKeyStarGiftsAutoSave();
+                return TLGen_InputPrivacyKey.inputPrivacyKeyStarGiftsAutoSave;
             case ContactsController.PRIVACY_RULES_TYPE_MUSIC:
-                return new TLRPC.TL_inputPrivacyKeySavedMusic();
+                return TLGen_InputPrivacyKey.inputPrivacyKeySavedMusic;
         }
         return null;
     }
 
     /** Whether the user is an "always" or "never" exception in these rules. */
-    public static int getState(ArrayList<TLRPC.PrivacyRule> rules, long userId) {
+    public static int getState(ArrayList<TLGen_PrivacyRule> rules, long userId) {
         if (rules == null) return STATE_DEFAULT;
-        for (TLRPC.PrivacyRule rule : rules) {
-            if (rule instanceof TLRPC.TL_privacyValueAllowUsers && ((TLRPC.TL_privacyValueAllowUsers) rule).users.contains(userId)) {
+        for (TLGen_PrivacyRule rule : rules) {
+            if (rule instanceof TLGen_PrivacyRule_privacyValueAllowUsers && ((TLGen_PrivacyRule_privacyValueAllowUsers) rule).users.contains(userId)) {
                 return STATE_ALLOW;
             }
-            if (rule instanceof TLRPC.TL_privacyValueDisallowUsers && ((TLRPC.TL_privacyValueDisallowUsers) rule).users.contains(userId)) {
+            if (rule instanceof TLGen_PrivacyRule_privacyValueDisallowUsers && ((TLGen_PrivacyRule_privacyValueDisallowUsers) rule).users.contains(userId)) {
                 return STATE_DISALLOW;
             }
         }
@@ -92,16 +94,16 @@ public class UserPrivacyExceptionsHelper {
     }
 
     /** The base audience of the setting, the same way the privacy screen reads it. */
-    public static int getBase(ArrayList<TLRPC.PrivacyRule> rules) {
+    public static int getBase(ArrayList<TLGen_PrivacyRule> rules) {
         if (rules == null) return BASE_NOBODY;
-        for (TLRPC.PrivacyRule rule : rules) {
-            if (rule instanceof TLRPC.TL_privacyValueAllowAll) {
+        for (TLGen_PrivacyRule rule : rules) {
+            if (rule instanceof TLGen_PrivacyRule_privacyValueAllowAll) {
                 return BASE_EVERYBODY;
             }
-            if (rule instanceof TLRPC.TL_privacyValueDisallowAll) {
+            if (rule instanceof TLGen_PrivacyRule_privacyValueDisallowAll) {
                 return BASE_NOBODY;
             }
-            if (rule instanceof TLRPC.TL_privacyValueAllowContacts) {
+            if (rule instanceof TLGen_PrivacyRule_privacyValueAllowContacts) {
                 return BASE_CONTACTS;
             }
         }
@@ -113,34 +115,34 @@ public class UserPrivacyExceptionsHelper {
      * success or the error text, on the UI thread.
      */
     public static void setState(int account, int type, long userId, int state, Utilities.Callback<String> done) {
-        final TLRPC.InputPrivacyKey key = getInputKey(type);
+        final TLGen_InputPrivacyKey key = getInputKey(type);
         if (key == null) {
             done.run("UNSUPPORTED_KEY");
             return;
         }
         final MessagesController controller = MessagesController.getInstance(account);
-        final TLRPC.User target = controller.getUser(userId);
+        final TLGen_User target = controller.getUser(userId);
         if (target == null) {
             done.run("USER_NOT_FOUND");
             return;
         }
-        TL_account.getPrivacy getReq = new TL_account.getPrivacy();
+        TLMethod_account_getPrivacy getReq = new TLMethod_account_getPrivacy();
         getReq.key = key;
         ConnectionsManager.getInstance(account).sendRequest(getReq, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error != null || !(response instanceof TL_account.privacyRules)) {
+            if (error != null || !(response instanceof TLGen_account_PrivacyRules)) {
                 done.run(error != null ? error.text : "EMPTY_RESPONSE");
                 return;
             }
-            TL_account.privacyRules current = (TL_account.privacyRules) response;
+            TLGen_account_PrivacyRules current = (TLGen_account_PrivacyRules) response;
             controller.putUsers(current.users, false);
             controller.putChats(current.chats, false);
-            HashMap<Long, TLRPC.User> users = new HashMap<>();
-            for (TLRPC.User u : current.users) {
+            HashMap<Long, TLGen_User> users = new HashMap<>();
+            for (TLGen_User u : current.users) {
                 users.put(u.id, u);
             }
             users.put(target.id, target);
 
-            TL_account.setPrivacy setReq = new TL_account.setPrivacy();
+            TLMethod_account_setPrivacy setReq = new TLMethod_account_setPrivacy();
             setReq.key = getInputKey(type);
             String failure = buildRules(controller, current.rules, users, userId, state, setReq.rules);
             if (failure != null) {
@@ -148,11 +150,11 @@ public class UserPrivacyExceptionsHelper {
                 return;
             }
             ConnectionsManager.getInstance(account).sendRequest(setReq, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
-                if (error2 != null || !(response2 instanceof TL_account.privacyRules)) {
+                if (error2 != null || !(response2 instanceof TLGen_account_PrivacyRules)) {
                     done.run(error2 != null ? error2.text : "EMPTY_RESPONSE");
                     return;
                 }
-                TL_account.privacyRules updated = (TL_account.privacyRules) response2;
+                TLGen_account_PrivacyRules updated = (TLGen_account_PrivacyRules) response2;
                 controller.putUsers(updated.users, false);
                 controller.putChats(updated.chats, false);
                 ContactsController.getInstance(account).setPrivacyRules(updated.rules, type);
@@ -166,55 +168,55 @@ public class UserPrivacyExceptionsHelper {
      * go first, then every other rule in its original order, as the privacy screen sends them.
      * Returns an error text when a rule cannot be kept as it is.
      */
-    private static String buildRules(MessagesController controller, ArrayList<TLRPC.PrivacyRule> rules, HashMap<Long, TLRPC.User> users, long userId, int state, ArrayList<TLRPC.InputPrivacyRule> out) {
-        TLRPC.TL_inputPrivacyValueAllowUsers allowUsers = new TLRPC.TL_inputPrivacyValueAllowUsers();
-        TLRPC.TL_inputPrivacyValueDisallowUsers disallowUsers = new TLRPC.TL_inputPrivacyValueDisallowUsers();
-        TLRPC.TL_inputPrivacyValueAllowChatParticipants allowChats = new TLRPC.TL_inputPrivacyValueAllowChatParticipants();
-        TLRPC.TL_inputPrivacyValueDisallowChatParticipants disallowChats = new TLRPC.TL_inputPrivacyValueDisallowChatParticipants();
-        ArrayList<TLRPC.InputPrivacyRule> others = new ArrayList<>();
+    private static String buildRules(MessagesController controller, ArrayList<TLGen_PrivacyRule> rules, HashMap<Long, TLGen_User> users, long userId, int state, ArrayList<TLGen_InputPrivacyRule> out) {
+        TLGen_InputPrivacyRule_inputPrivacyValueAllowUsers allowUsers = new TLGen_InputPrivacyRule_inputPrivacyValueAllowUsers();
+        TLGen_InputPrivacyRule_inputPrivacyValueDisallowUsers disallowUsers = new TLGen_InputPrivacyRule_inputPrivacyValueDisallowUsers();
+        TLGen_InputPrivacyRule_inputPrivacyValueAllowChatParticipants allowChats = new TLGen_InputPrivacyRule_inputPrivacyValueAllowChatParticipants();
+        TLGen_InputPrivacyRule_inputPrivacyValueDisallowChatParticipants disallowChats = new TLGen_InputPrivacyRule_inputPrivacyValueDisallowChatParticipants();
+        ArrayList<TLGen_InputPrivacyRule> others = new ArrayList<>();
         if (rules != null) {
-            for (TLRPC.PrivacyRule rule : rules) {
-                if (rule instanceof TLRPC.TL_privacyValueAllowUsers) {
-                    for (long id : ((TLRPC.TL_privacyValueAllowUsers) rule).users) {
+            for (TLGen_PrivacyRule rule : rules) {
+                if (rule instanceof TLGen_PrivacyRule_privacyValueAllowUsers) {
+                    for (long id : ((TLGen_PrivacyRule_privacyValueAllowUsers) rule).users) {
                         if (id == userId) continue;
-                        TLRPC.InputUser inputUser = toInputUser(controller, users, id);
+                        TLGen_InputUser inputUser = toInputUser(controller, users, id);
                         if (inputUser == null) return "USER_UNRESOLVED_" + id;
                         allowUsers.users.add(inputUser);
                     }
-                } else if (rule instanceof TLRPC.TL_privacyValueDisallowUsers) {
-                    for (long id : ((TLRPC.TL_privacyValueDisallowUsers) rule).users) {
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueDisallowUsers) {
+                    for (long id : ((TLGen_PrivacyRule_privacyValueDisallowUsers) rule).users) {
                         if (id == userId) continue;
-                        TLRPC.InputUser inputUser = toInputUser(controller, users, id);
+                        TLGen_InputUser inputUser = toInputUser(controller, users, id);
                         if (inputUser == null) return "USER_UNRESOLVED_" + id;
                         disallowUsers.users.add(inputUser);
                     }
-                } else if (rule instanceof TLRPC.TL_privacyValueAllowChatParticipants) {
-                    allowChats.chats.addAll(((TLRPC.TL_privacyValueAllowChatParticipants) rule).chats);
-                } else if (rule instanceof TLRPC.TL_privacyValueDisallowChatParticipants) {
-                    disallowChats.chats.addAll(((TLRPC.TL_privacyValueDisallowChatParticipants) rule).chats);
-                } else if (rule instanceof TLRPC.TL_privacyValueAllowAll) {
-                    others.add(new TLRPC.TL_inputPrivacyValueAllowAll());
-                } else if (rule instanceof TLRPC.TL_privacyValueAllowContacts) {
-                    others.add(new TLRPC.TL_inputPrivacyValueAllowContacts());
-                } else if (rule instanceof TLRPC.TL_privacyValueDisallowAll) {
-                    others.add(new TLRPC.TL_inputPrivacyValueDisallowAll());
-                } else if (rule instanceof TLRPC.TL_privacyValueDisallowContacts) {
-                    others.add(new TLRPC.TL_inputPrivacyValueDisallowContacts());
-                } else if (rule instanceof TLRPC.TL_privacyValueAllowCloseFriends) {
-                    others.add(new TLRPC.TL_inputPrivacyValueAllowCloseFriends());
-                } else if (rule instanceof TLRPC.TL_privacyValueAllowPremium) {
-                    others.add(new TLRPC.TL_inputPrivacyValueAllowPremium());
-                } else if (rule instanceof TLRPC.TL_privacyValueAllowBots) {
-                    others.add(new TLRPC.TL_inputPrivacyValueAllowBots());
-                } else if (rule instanceof TLRPC.TL_privacyValueDisallowBots) {
-                    others.add(new TLRPC.TL_inputPrivacyValueDisallowBots());
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueAllowChatParticipants) {
+                    allowChats.chats.addAll(((TLGen_PrivacyRule_privacyValueAllowChatParticipants) rule).chats);
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueDisallowChatParticipants) {
+                    disallowChats.chats.addAll(((TLGen_PrivacyRule_privacyValueDisallowChatParticipants) rule).chats);
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueAllowAll) {
+                    others.add(new TLGen_InputPrivacyRule_inputPrivacyValueAllowAll());
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueAllowContacts) {
+                    others.add(new TLGen_InputPrivacyRule_inputPrivacyValueAllowContacts());
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueDisallowAll) {
+                    others.add(new TLGen_InputPrivacyRule_inputPrivacyValueDisallowAll());
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueDisallowContacts) {
+                    others.add(new TLGen_InputPrivacyRule_inputPrivacyValueDisallowContacts());
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueAllowCloseFriends) {
+                    others.add(new TLGen_InputPrivacyRule_inputPrivacyValueAllowCloseFriends());
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueAllowPremium) {
+                    others.add(new TLGen_InputPrivacyRule_inputPrivacyValueAllowPremium());
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueAllowBots) {
+                    others.add(new TLGen_InputPrivacyRule_inputPrivacyValueAllowBots());
+                } else if (rule instanceof TLGen_PrivacyRule_privacyValueDisallowBots) {
+                    others.add(new TLGen_InputPrivacyRule_inputPrivacyValueDisallowBots());
                 } else {
                     return "UNKNOWN_RULE";
                 }
             }
         }
         if (state != STATE_DEFAULT) {
-            TLRPC.InputUser inputUser = toInputUser(controller, users, userId);
+            TLGen_InputUser inputUser = toInputUser(controller, users, userId);
             if (inputUser == null) return "USER_UNRESOLVED_" + userId;
             if (state == STATE_ALLOW) {
                 allowUsers.users.add(inputUser);
@@ -230,14 +232,14 @@ public class UserPrivacyExceptionsHelper {
         return null;
     }
 
-    private static TLRPC.InputUser toInputUser(MessagesController controller, HashMap<Long, TLRPC.User> users, long id) {
-        TLRPC.User user = users.get(id);
+    private static TLGen_InputUser toInputUser(MessagesController controller, HashMap<Long, TLGen_User> users, long id) {
+        TLGen_User user = users.get(id);
         if (user == null) {
             user = controller.getUser(id);
         }
         if (user == null) return null;
-        TLRPC.InputUser inputUser = controller.getInputUser(user);
-        if (inputUser == null || inputUser instanceof TLRPC.TL_inputUserEmpty) return null;
+        TLGen_InputUser inputUser = controller.getInputUser(user);
+        if (inputUser == null || inputUser instanceof TLGen_InputUser_inputUserEmpty) return null;
         return inputUser;
     }
 }

@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import org.telegram.messenger.AccountInstance
 import org.telegram.messenger.ChatObject
 import org.telegram.messenger.LocaleController.getString
@@ -42,13 +44,13 @@ object FolderSuggestHelper {
             fragment.isLastFragment && !fragment.isPaused && !fragment.isFinished && !fragment.isInPreviewMode
 
     // a creator rejoining an empty channel gets no join service message, so the dialog row may not exist yet
-    private fun joinedDialog(controller: MessagesController, chatId: Long): TLRPC.Dialog =
-        controller.dialogs_dict[-chatId] ?: TLRPC.TL_dialog().apply {
+    private fun joinedDialog(controller: MessagesController, chatId: Long): TLGen_Dialog =
+        controller.dialogs_dict[-chatId] ?: TLGen_Dialog_dialog().apply {
             id = -chatId
             peer = controller.getPeer(id)
         }
 
-    private fun showJoinSuggestion(fragment: BaseFragment, account: Int, chat: TLRPC.Chat) {
+    private fun showJoinSuggestion(fragment: BaseFragment, account: Int, chat: TLGen_Chat) {
         val text = if (ChatObject.isChannelAndNotMegaGroup(chat)) {
             R.string.InuAddChannelToFolderSuggestion
         } else {

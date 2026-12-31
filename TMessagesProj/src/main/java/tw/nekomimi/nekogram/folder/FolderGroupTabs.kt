@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.folder
 
+import org.telegram.tlgen.*
+
 import org.telegram.messenger.AccountInstance
 import org.telegram.messenger.ChatObject
 import org.telegram.messenger.LocaleController.getString
@@ -63,14 +65,14 @@ class FolderGroupFilter(val group: Group, val children: List<DialogFilter>) : Di
         indexedAccount = account
     }
 
-    override fun includesDialog(accountInstance: AccountInstance, dialogId: Long, d: TLRPC.Dialog, ignoreRead: Boolean): Boolean {
+    override fun includesDialog(accountInstance: AccountInstance, dialogId: Long, d: TLGen_Dialog, ignoreRead: Boolean): Boolean {
         val indexed = indexedAccount == accountInstance.currentAccount
         return FolderGroupsLogic.includes(if (indexed) explicit[dialogId] else null, if (indexed) rules else children) {
             !it.locked && it.includesDialog(accountInstance, dialogId, d, ignoreRead)
         }
     }
 
-    override fun alwaysShow(currentAccount: Int, dialog: TLRPC.Dialog?): Boolean {
+    override fun alwaysShow(currentAccount: Int, dialog: TLGen_Dialog?): Boolean {
         if (dialog == null) return false
         val account = AccountInstance.getInstance(currentAccount)
         val did = account.messagesController.getUnreadListDialogId(dialog)
@@ -146,9 +148,9 @@ class FolderGroupTabs private constructor(
         val ignoreMuted = NekoConfig.ignoreMutedCount.Bool()
         val counts = FolderGroupsLogic.countUnread(dialogs, groups, counts = { dialog ->
             when {
-                dialog !is TLRPC.TL_dialog && dialog !is TLRPC.TL_dialogCommunity -> false
+                dialog !is TLGen_Dialog_dialog && dialog !is TLGen_Dialog_dialogCommunity -> false
                 !controller.isDialogUnreadForList(dialog) -> false
-                dialog is TLRPC.TL_dialogCommunity && controller.getChat(-dialog.id)
+                dialog is TLGen_Dialog_dialogCommunity && controller.getChat(-dialog.id)
                     ?.let { !ChatObject.isCommunityCollapsedInDialogs(it) } == true -> false
                 HiddenChatsHelper.isInvisibleDialog(account, dialog.id) -> false
                 HiddenChatsHelper.isInvisibleDialog(account, controller.getUnreadListDialogId(dialog)) -> false

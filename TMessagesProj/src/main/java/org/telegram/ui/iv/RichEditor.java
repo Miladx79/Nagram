@@ -287,7 +287,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     private Runnable onClearedCallback;
     // entinyGram #183: edit a rich post before forwarding it as a copy
     private Runnable onEditorClosed;
-    private org.telegram.messenger.Utilities.Callback<TL_iv.RichMessage> onForwardCopyReady;
+    private org.telegram.messenger.Utilities.Callback<TLGen_RichMessage> onForwardCopyReady;
     private boolean sent;
 
     private ArrayList<Button> premiumButtons = new ArrayList<>();
@@ -297,7 +297,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         return this;
     }
 
-    public RichEditor setForwardCopyResult(org.telegram.messenger.Utilities.Callback<TL_iv.RichMessage> callback) {
+    public RichEditor setForwardCopyResult(org.telegram.messenger.Utilities.Callback<TLGen_RichMessage> callback) {
         onForwardCopyReady = callback;
         return this;
     }
@@ -2007,7 +2007,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             if (listView.hasPendingUploads()) return;
             ArrayList<TL_iv.PageBlock> copyBlocks = listView.flattenRowsToBlocks();
             if (copyBlocks.isEmpty()) return;
-            TL_iv.RichMessage result = new TL_iv.RichMessage();
+            TLGen_RichMessage result = new TLGen_RichMessage();
             result.blocks = copyBlocks;
             result.photos = listView.collectPhotos();
             result.documents = listView.collectDocuments();

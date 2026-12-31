@@ -1,5 +1,7 @@
 package com.radolyn.ayugram.ui;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -181,11 +183,11 @@ public class AyuArchiveSearchActivity extends BasePreferencesActivity {
         if (dialogId == 0L) {
             return LocaleController.getString(R.string.SavedMessages);
         }
-        TLRPC.User user = dialogId > 0 ? getMessagesController().getUser(dialogId) : null;
+        TLGen_User user = dialogId > 0 ? getMessagesController().getUser(dialogId) : null;
         if (user != null) {
             return UserObject.getUserName(user);
         }
-        TLRPC.Chat chat = dialogId < 0 ? getMessagesController().getChat(-dialogId) : null;
+        TLGen_Chat chat = dialogId < 0 ? getMessagesController().getChat(-dialogId) : null;
         return chat != null ? chat.title : "ID " + dialogId;
     }
 }

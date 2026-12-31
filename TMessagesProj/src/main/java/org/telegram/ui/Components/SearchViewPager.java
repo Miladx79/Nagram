@@ -962,7 +962,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
         }
         parent.showDialog(new ShareAlert(getContext(), null, fmessages, null, null, false, null, null, false, false, false, null, parent.getResourceProvider()) {
             @Override
-            protected void onSend(androidx.collection.LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+            protected void onSend(androidx.collection.LongSparseArray<TLGen_Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
                 // leave selection mode as the stock forward does once the chats are picked
                 selectedFiles.clear();
                 showActionMode(false);

@@ -4691,10 +4691,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         // r5: route like the chat's header (ChatAvatarContainer.openProfile): a bot with a profile page
                         // opens that page, a channel's direct messages open the channel's profile
                         if (dialogId > 0) {
-                            final TLRPC.User user = getMessagesController().getUser(dialogId);
+                            final TLGen_User user = getMessagesController().getUser(dialogId);
                             presentFragment(UserObject.isBotForum(user) ? ProfileActivity.of(dialogId) : BotProfileWidgetActivity.profileOf(currentAccount, dialogId));
                         } else {
-                            TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+                            TLGen_Chat chat = getMessagesController().getChat(-dialogId);
                             long chatId = -dialogId;
                             if (chat != null && chat.monoforum && chat.linked_monoforum_id != 0) {
                                 chatId = chat.linked_monoforum_id;
@@ -7968,15 +7968,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (viewPages == null || viewPages[0] == null) {
             return result;
         }
-        ArrayList<TLRPC.Dialog> dialogs = getDialogsArray(currentAccount, viewPages[0].dialogsType, folderId, dialogsListFrozen);
+        ArrayList<TLGen_Dialog> dialogs = getDialogsArray(currentAccount, viewPages[0].dialogsType, folderId, dialogsListFrozen);
         if (dialogs == null) {
             return result;
         }
         final MessagesController mc = getMessagesController();
         final HashSet<Long> added = new HashSet<>();
         for (int i = 0; i < dialogs.size(); i++) {
-            TLRPC.Dialog dialog = dialogs.get(i);
-            if (dialog == null || dialog instanceof DialogsHeader || dialog instanceof TLRPC.TL_dialogFolder || dialog.id == 0 || DialogObject.isFolderDialogId(dialog.id)) {
+            TLGen_Dialog dialog = dialogs.get(i);
+            if (dialog == null || dialog instanceof DialogsHeader || dialog instanceof TLGen_Dialog_dialogFolder || dialog.id == 0 || DialogObject.isFolderDialogId(dialog.id)) {
                 continue;
             }
             final long did = dialog.id;
@@ -7998,7 +7998,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean canWriteSilently(long dialogId) {
         if (addToGroupAlertString == null && checkCanWrite) {
             if (DialogObject.isChatDialog(dialogId)) {
-                TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+                TLGen_Chat chat = getMessagesController().getChat(-dialogId);
                 if (ChatObject.isChannel(chat) && !chat.megagroup && ((cantSendToChannels || !ChatObject.isCanWriteToChannel(-dialogId, currentAccount)) || hasPoll == 2 || hasPoll == 3)) {
                     return false;
                 }
@@ -8017,7 +8017,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (!DialogObject.isChatDialog(dialogId)) {
             return true;
         }
-        TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
+        TLGen_Chat chat = getMessagesController().getChat(-dialogId);
         return !(chat != null && !ChatObject.hasAdminRights(chat) && chat.slowmode_enabled);
     }
 
@@ -8233,13 +8233,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (viewPages == null || viewPages[0] == null || selectedDialogs == null) {
             return;
         }
-        ArrayList<TLRPC.Dialog> dialogs = getDialogsArray(currentAccount, viewPages[0].dialogsType, folderId, dialogsListFrozen);
+        ArrayList<TLGen_Dialog> dialogs = getDialogsArray(currentAccount, viewPages[0].dialogsType, folderId, dialogsListFrozen);
         if (dialogs == null || dialogs.isEmpty()) {
             return;
         }
         for (int i = 0; i < dialogs.size(); i++) {
-            TLRPC.Dialog dialog = dialogs.get(i);
-            if (dialog == null || dialog instanceof TLRPC.TL_dialogFolder || DialogObject.isFolderDialogId(dialog.id)) {
+            TLGen_Dialog dialog = dialogs.get(i);
+            if (dialog == null || dialog instanceof TLGen_Dialog_dialogFolder || DialogObject.isFolderDialogId(dialog.id)) {
                 continue;
             }
             if (onlySelect && getMessagesController().isForum(dialog.id)) {
@@ -10193,7 +10193,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     // against dialog_filters_chats_limit. Use the account's real Premium flag (not Nagram's local Premium) so the
     // client never lets through a folder the server would reject.
     private int getFilterChatsServerLimit() {
-        TLRPC.User self = getUserConfig().getCurrentUser();
+        TLGen_User self = getUserConfig().getCurrentUser();
         boolean serverPremium = self != null && self.premium;
         return serverPremium ? getMessagesController().config.dialogFiltersChatsLimitPremium.get() : getMessagesController().config.dialogFiltersChatsLimitDefault.get();
     }
@@ -12204,19 +12204,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (dialogsType == DIALOGS_TYPE_BLOCK) {
             return messagesController.dialogsForBlock;
         } else if (dialogsType == DIALOGS_TYPE_SHADOW_BAN) {
-            ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(messagesController.dialogsUsersOnly.size() + messagesController.dialogsChannelsOnly.size());
+            ArrayList<TLGen_Dialog> dialogs = new ArrayList<>(messagesController.dialogsUsersOnly.size() + messagesController.dialogsChannelsOnly.size());
             dialogs.addAll(messagesController.dialogsUsersOnly);
             dialogs.addAll(messagesController.dialogsChannelsOnly);
             messagesController.sortDialogsList(dialogs);
             return dialogs;
         } else if (dialogsType == DIALOGS_TYPE_REGEX_FILTER) {
-            ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>();
+            ArrayList<TLGen_Dialog> dialogs = new ArrayList<>();
             dialogs.addAll(messagesController.dialogsGroupsOnly);
             dialogs.addAll(messagesController.dialogsChannelsOnly);
             int usersSize = messagesController.dialogsUsersOnly.size();
             for (int i = 0; i < usersSize; i++) {
-                TLRPC.Dialog d = messagesController.dialogsUsersOnly.get(i);
-                TLRPC.User user = messagesController.getUser(d.id);
+                TLGen_Dialog d = messagesController.dialogsUsersOnly.get(i);
+                TLGen_User user = messagesController.getUser(d.id);
                 if (user == null) continue;
                 if (UserObject.isUserSelf(user)) continue;
                 if (!user.bot) continue;
@@ -14636,9 +14636,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean proxyShown = proxyVisibleNk && proxyMenuSubItem != null;
         boolean botsVisibleNk = false;
         if (!getMessagesController().config.walletAvailable.get()) {
-            TLRPC.TL_attachMenuBots menuBotsNk = MediaDataController.getInstance(UserConfig.selectedAccount).getAttachMenuBots();
+            TLGen_AttachMenuBots_attachMenuBots menuBotsNk = MediaDataController.getInstance(UserConfig.selectedAccount).getAttachMenuBots();
             if (launchActivity != null && menuBotsNk != null && menuBotsNk.bots != null) {
-                for (TLRPC.TL_attachMenuBot b : menuBotsNk.bots) {
+                for (TLGen_AttachMenuBot b : menuBotsNk.bots) {
                     if (b.show_in_side_menu) {
                         botsVisibleNk = true;
                         break;

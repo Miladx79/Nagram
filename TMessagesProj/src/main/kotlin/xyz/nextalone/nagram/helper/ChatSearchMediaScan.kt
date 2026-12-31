@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.os.SystemClock
 import android.util.LruCache
 import org.telegram.messenger.AndroidUtilities
@@ -25,20 +27,20 @@ class ChatSearchMediaScan internal constructor(
     @JvmField val dialogId: Long,
     private val mergeDialogId: Long,
     private val threadId: Long,
-    private val sender: TLRPC.InputPeer,
+    private val sender: TLGen_InputPeer,
     private val senderId: Long,
-    private val filter: TLRPC.MessagesFilter,
+    private val filter: TLGen_MessagesFilter,
     private val types: Set<ChatSearchFilterHelper.FilterItem>,
     private val reaction: ReactionsLayoutInBubble.VisibleReaction?,
     private val jumpToMessage: Boolean,
     private val cache: PageCache,
 ) {
     internal class PageCache {
-        data class Key(val peerId: Long, val offsetId: Int, val filter: Class<out TLRPC.MessagesFilter>?)
+        data class Key(val peerId: Long, val offsetId: Int, val filter: Class<out TLGen_MessagesFilter>?)
 
         // Sender-only pages use a null filter and can be reused across media selections.
         // Each page contains at most 100 raw messages; eviction only causes a refetch.
-        val pages = LruCache<Key, TLRPC.messages_Messages>(20)
+        val pages = LruCache<Key, TLGen_messages_Messages>(20)
         var nextRequestAt = 0L
     }
 
@@ -117,8 +119,8 @@ class ChatSearchMediaScan internal constructor(
         send(true) { bySender ->
             schedule {
                 send(false) { byMedia ->
-                    val senderCount = if (bySender is TLRPC.TL_messages_messages) bySender.messages.size else bySender.count
-                    val mediaCount = if (byMedia is TLRPC.TL_messages_messages) byMedia.messages.size else byMedia.count
+                    val senderCount = if (bySender is TLGen_messages_Messages_messages) bySender.messages.size else bySender.count
+                    val mediaCount = if (byMedia is TLGen_messages_Messages_messages) byMedia.messages.size else byMedia.count
                     filterBySender = senderCount < mediaCount
                     if (filterBySender) {
                         acceptPage(bySender)
@@ -130,7 +132,7 @@ class ChatSearchMediaScan internal constructor(
         }
     }
 
-    private fun send(bySender: Boolean, onResult: (TLRPC.messages_Messages) -> Unit) {
+    private fun send(bySender: Boolean, onResult: (TLGen_messages_Messages) -> Unit) {
         val key = PageCache.Key(peerId, offsetId, if (bySender) null else filter.javaClass)
         val cached = cache.pages.get(key)
         if (cached != null) {
@@ -143,12 +145,12 @@ class ChatSearchMediaScan internal constructor(
             return
         }
         val messagesController = MessagesController.getInstance(account)
-        val req = TLRPC.TL_messages_search().apply {
+        val req = TLMethod_messages_search().apply {
             peer = messagesController.getInputPeer(peerId)
             q = query
             limit = 100
             offset_id = offsetId
-            filter = if (bySender) TLRPC.TL_inputMessagesFilterEmpty() else this@ChatSearchMediaScan.filter
+            filter = if (bySender) TLGen_MessagesFilter_inputMessagesFilterEmpty() else this@ChatSearchMediaScan.filter
             if (bySender) {
                 from_id = sender
                 flags = flags or 1
@@ -179,7 +181,7 @@ class ChatSearchMediaScan internal constructor(
                 if (cancelled) return@runOnUIThread
                 requestId = 0
                 cache.nextRequestAt = SystemClock.elapsedRealtime() + 500
-                if (error != null || response !is TLRPC.messages_Messages) {
+                if (error != null || response !is TLGen_messages_Messages) {
                     val waitSeconds = parseFloodWaitSeconds(error?.text.orEmpty())
                     if (waitSeconds != null) {
                         val waitMillis = waitSeconds * 1000L
@@ -219,7 +221,7 @@ class ChatSearchMediaScan internal constructor(
         return false
     }
 
-    private fun acceptPage(response: TLRPC.messages_Messages) {
+    private fun acceptPage(response: TLGen_messages_Messages) {
         val messages = response.messages
         if (messages.isEmpty()) {
             if (peerId == dialogId && mergeDialogId != 0L) {
@@ -247,7 +249,7 @@ class ChatSearchMediaScan internal constructor(
         val highlightWords = !trimmedQuery.startsWith("#") && !trimmedQuery.startsWith("$")
         for (message in messages) {
             if (offsetId != 0 && message.id >= offsetId) continue
-            if (message is TLRPC.TL_messageEmpty || message.action is TLRPC.TL_messageActionHistoryClear) continue
+            if (message is TLRPC.TL_messageEmpty || message.action is TLGen_MessageAction_messageActionHistoryClear) continue
             if (message is TLRPC.TL_messageService) continue
             if (MessageObject.getFromChatId(message) != senderId) continue
             val media = MessageObject.getMedia(message)

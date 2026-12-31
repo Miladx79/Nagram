@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.ui.cells;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -94,7 +96,7 @@ public class FiltersChatCell extends FrameLayout {
         }
         String subtitle = subtitleBuilder.toString();
         if (dialogId > 0) {
-            TLRPC.User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(dialogId);
+            TLGen_User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(dialogId);
             if (user != null) {
                 title = ContactsController.formatName(user.first_name, user.last_name);
                 AvatarDrawable avatar = new AvatarDrawable();
@@ -105,7 +107,7 @@ public class FiltersChatCell extends FrameLayout {
                 imageView.setImageDrawable(null);
             }
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-dialogId);
+            TLGen_Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-dialogId);
             if (chat != null) {
                 title = chat.title;
                 AvatarDrawable avatar = new AvatarDrawable();
@@ -127,7 +129,7 @@ public class FiltersChatCell extends FrameLayout {
         needDivider = divider;
         imageView.setRoundRadius(org.telegram.messenger.AndroidUtilities.dp(20));
 
-        TLRPC.User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(userId);
+        TLGen_User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(userId);
         AvatarDrawable avatar = new AvatarDrawable();
         if (user != null) {
             avatar.setInfo(user);
@@ -153,7 +155,7 @@ public class FiltersChatCell extends FrameLayout {
         needDivider = divider;
         String resolvedTitle = title;
         if (dialogId > 0) {
-            TLRPC.User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(dialogId);
+            TLGen_User user = MessagesController.getInstance(UserConfig.selectedAccount).getUser(dialogId);
             if (user != null) {
                 if (TextUtils.isEmpty(resolvedTitle)) {
                     resolvedTitle = ContactsController.formatName(user.first_name, user.last_name);
@@ -169,7 +171,7 @@ public class FiltersChatCell extends FrameLayout {
                 imageView.setImageDrawable(avatar);
             }
         } else {
-            TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-dialogId);
+            TLGen_Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(-dialogId);
             if (chat != null) {
                 if (TextUtils.isEmpty(resolvedTitle)) {
                     resolvedTitle = chat.title;

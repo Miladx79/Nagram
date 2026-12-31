@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.ui;
 
+import org.telegram.tlgen.*;
+
 import android.view.View;
 
 import org.telegram.messenger.ContactsController;
@@ -63,7 +65,7 @@ public class UserPrivacyExceptionsActivity extends UniversalFragment implements 
     }
 
     private String getUserName() {
-        TLRPC.User user = getMessagesController().getUser(userId);
+        TLGen_User user = getMessagesController().getUser(userId);
         return user != null ? UserObject.getUserName(user) : String.valueOf(userId);
     }
 
@@ -121,7 +123,7 @@ public class UserPrivacyExceptionsActivity extends UniversalFragment implements 
         if (isLoading(type)) {
             return LocaleController.getString(R.string.Loading);
         }
-        ArrayList<TLRPC.PrivacyRule> rules = getContactsController().getPrivacyRules(type);
+        ArrayList<TLGen_PrivacyRule> rules = getContactsController().getPrivacyRules(type);
         switch (UserPrivacyExceptionsHelper.getState(rules, userId)) {
             case UserPrivacyExceptionsHelper.STATE_ALLOW:
                 return LocaleController.getString(R.string.UserPrivacyStateAllow);

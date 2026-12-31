@@ -1,5 +1,7 @@
 package com.radolyn.ayugram.proprietary;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 import android.util.Pair;
 import android.util.SparseArray;
@@ -98,13 +100,13 @@ public abstract class AyuHistoryHook {
                 }
             }
 
-            ArrayList<TLRPC.User> fetchedUsers = new ArrayList<>();
-            ArrayList<TLRPC.Chat> fetchedChats = new ArrayList<>();
+            ArrayList<TLGen_User> fetchedUsers = new ArrayList<>();
+            ArrayList<TLGen_Chat> fetchedChats = new ArrayList<>();
             try {
                 if (!usersToLoad.isEmpty()) {
                     ArrayList<Long> missingUserIds = new ArrayList<>();
                     for (Long userId : usersToLoad) {
-                        TLRPC.User user = messagesController.getUser(userId);
+                        TLGen_User user = messagesController.getUser(userId);
                         if (user != null) {
                             fetchedUsers.add(user);
                         } else {
@@ -122,7 +124,7 @@ public abstract class AyuHistoryHook {
                 if (!chatsToLoad.isEmpty()) {
                     ArrayList<Long> missingChatIds = new ArrayList<>();
                     for (Long chatId : chatsToLoad) {
-                        TLRPC.Chat chat = messagesController.getChat(chatId);
+                        TLGen_Chat chat = messagesController.getChat(chatId);
                         if (chat != null) {
                             fetchedChats.add(chat);
                         } else {
@@ -137,12 +139,12 @@ public abstract class AyuHistoryHook {
                 FileLog.e(e);
             }
 
-            LongSparseArray<TLRPC.User> usersById = new LongSparseArray<>();
-            LongSparseArray<TLRPC.Chat> chatsById = new LongSparseArray<>();
-            for (TLRPC.User user : fetchedUsers) {
+            LongSparseArray<TLGen_User> usersById = new LongSparseArray<>();
+            LongSparseArray<TLGen_Chat> chatsById = new LongSparseArray<>();
+            for (TLGen_User user : fetchedUsers) {
                 usersById.put(user.id, user);
             }
-            for (TLRPC.Chat chat : fetchedChats) {
+            for (TLGen_Chat chat : fetchedChats) {
                 chatsById.put(chat.id, chat);
             }
 
@@ -320,7 +322,7 @@ public abstract class AyuHistoryHook {
      * @param type {@code MediaDataController.MEDIA_*}
      */
     public static void injectDeletedMedia(
-            int currentAccount, TLRPC.messages_Messages messagesRes,
+            int currentAccount, TLGen_messages_Messages messagesRes,
             long dialogId, long topicId, int type, int maxId, int minId, boolean topReached
     ) {
         if (messagesRes == null || messagesRes.messages == null) {
@@ -424,7 +426,7 @@ public abstract class AyuHistoryHook {
 
     /** Users and chats the injected messages refer to, so the cells have their sender. */
     private static void appendUsersAndChats(
-            int currentAccount, TLRPC.messages_Messages messagesRes,
+            int currentAccount, TLGen_messages_Messages messagesRes,
             ArrayList<Long> usersToLoad, ArrayList<Long> chatsToLoad
     ) {
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
@@ -439,7 +441,7 @@ public abstract class AyuHistoryHook {
         try {
             for (Long uid : usersToLoad) {
                 if (!existingUsers.add(uid)) continue;
-                TLRPC.User user = messagesController.getUser(uid);
+                TLGen_User user = messagesController.getUser(uid);
                 if (user != null) {
                     messagesRes.users.add(user);
                 }
@@ -450,7 +452,7 @@ public abstract class AyuHistoryHook {
         try {
             for (Long cid : chatsToLoad) {
                 if (!existingChats.add(cid)) continue;
-                TLRPC.Chat chat = messagesController.getChat(cid);
+                TLGen_Chat chat = messagesController.getChat(cid);
                 if (chat != null) {
                     messagesRes.chats.add(chat);
                 }
@@ -466,7 +468,7 @@ public abstract class AyuHistoryHook {
         AyuMessageUtils.map(deletedMessageFull.message, tlMessage, accountId);
         List<DeletedMessageReaction> reactionsList = deletedMessageFull.reactions;
         if (reactionsList != null && !reactionsList.isEmpty()) {
-            tlMessage.reactions = new TLRPC.TL_messageReactions();
+            tlMessage.reactions = new TLGen_MessageReactions();
             int orderIndex = 0;
             for (DeletedMessageReaction deletedMessageReaction : deletedMessageFull.reactions) {
                 TLRPC.TL_reactionCount reactionCount = new TLRPC.TL_reactionCount();
@@ -494,7 +496,7 @@ public abstract class AyuHistoryHook {
         return tlMessage;
     }
 
-    private static MessageObject createMessageObject(int currentAccount, TLRPC.TL_message message, LongSparseArray<TLRPC.User> usersById, LongSparseArray<TLRPC.Chat> chatsById, MessagesController messagesController) {
+    private static MessageObject createMessageObject(int currentAccount, TLRPC.TL_message message, LongSparseArray<TLGen_User> usersById, LongSparseArray<TLGen_Chat> chatsById, MessagesController messagesController) {
         MessageObject messageObj = new MessageObject(currentAccount, message, usersById, chatsById, false, true);
         messageObj.setIsRead();
         messageObj.setContentIsRead();

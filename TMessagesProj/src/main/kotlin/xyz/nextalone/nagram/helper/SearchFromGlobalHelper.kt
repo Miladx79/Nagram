@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.MessagesStorage
@@ -22,7 +24,7 @@ object SearchFromGlobalHelper {
     private var inflightAccount = -1
     @Volatile private var seq = 0
     private var activeAdapter: WeakReference<MentionsAdapter>? = null
-    private val foundUsers = ArrayList<TLRPC.User>()
+    private val foundUsers = ArrayList<TLGen_User>()
 
     @JvmStatic
     fun queryAndMerge(adapter: MentionsAdapter, currentAccount: Int, query: String?) {
@@ -48,7 +50,7 @@ object SearchFromGlobalHelper {
                     }
                 }
             }
-            val req = TLRPC.TL_contacts_search().apply {
+            val req = TLMethod_contacts_search().apply {
                 q = query
                 limit = LIMIT
             }
@@ -56,11 +58,11 @@ object SearchFromGlobalHelper {
                 AndroidUtilities.runOnUIThread {
                     if (mySeq != seq) return@runOnUIThread
                     inflightReqId = 0
-                    if (error != null || response !is TLRPC.TL_contacts_found) return@runOnUIThread
+                    if (error != null || response !is TLGen_contacts_Found) return@runOnUIThread
                     val mc = MessagesController.getInstance(currentAccount)
                     mc.putUsers(response.users, false)
                     mc.putChats(response.chats, false)
-                    val users = ArrayList<TLRPC.User>(response.my_results.size + response.results.size)
+                    val users = ArrayList<TLGen_User>(response.my_results.size + response.results.size)
                     for (peer in response.my_results) {
                         if (peer.user_id == 0L) continue
                         mc.getUser(peer.user_id)?.let { users.add(it) }
@@ -95,7 +97,7 @@ object SearchFromGlobalHelper {
         inflightAccount = -1
     }
 
-    private fun merge(adapter: MentionsAdapter, users: List<TLRPC.User>) {
+    private fun merge(adapter: MentionsAdapter, users: List<TLGen_User>) {
         if (activeAdapter?.get() !== adapter) return
         val foundIds = foundUsers.mapTo(HashSet()) { it.id }
         for (user in users) {
@@ -113,7 +115,7 @@ object SearchFromGlobalHelper {
         val list = adapter.searchResultUsernames ?: return false
         val have = HashSet<Long>()
         for (o in list) {
-            if (o is TLRPC.User) have.add(o.id)
+            if (o is TLGen_User) have.add(o.id)
         }
         var added = false
         for (u in foundUsers) {

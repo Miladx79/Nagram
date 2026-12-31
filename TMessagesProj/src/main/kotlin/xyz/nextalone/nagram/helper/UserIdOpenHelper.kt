@@ -6,6 +6,8 @@
  */
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.os.Bundle
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.MessagesStorage
@@ -34,7 +36,7 @@ object UserIdOpenHelper {
     }
 
     @JvmStatic
-    fun resolveUser(currentAccount: Int, userId: Long): TLRPC.User {
+    fun resolveUser(currentAccount: Int, userId: Long): TLGen_User {
         val controller = MessagesController.getInstance(currentAccount)
         val cached = controller.getUser(userId)
         if (cached != null) return cached
@@ -46,10 +48,10 @@ object UserIdOpenHelper {
             return stored
         }
 
-        val synthetic = TLRPC.TL_user().apply {
+        val synthetic = TLGen_User_user().apply {
             id = userId
             first_name = "ID: $userId"
-            status = TLRPC.TL_userStatusEmpty()
+            status = TLGen_UserStatus_userStatusEmpty()
             access_hash = 0L
         }
         controller.putUser(synthetic, true)

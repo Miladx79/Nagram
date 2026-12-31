@@ -16911,7 +16911,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         boolean ayuDeletedVal = messageObject.isAyuDeleted();
         if (messageObject.scheduled || messageObject.messageOwner.edit_hide) {
             edited = false;
-            ayuDeleted = ayuDeletedVal && !(currentChat instanceof TLRPC.TL_chat && author != null && author.bot); // ensure we're not in PM with bot, as it can screw experience
+            ayuDeleted = ayuDeletedVal && !(currentChat instanceof TLGen_Chat_chat && author != null && author.bot); // ensure we're not in PM with bot, as it can screw experience
         } else if (currentPosition == null || currentMessagesGroup == null || currentMessagesGroup.messages.isEmpty()) {
             edited = (messageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_EDITED) != 0 || messageObject.isEditing();
             ayuDeleted = ayuDeletedVal;

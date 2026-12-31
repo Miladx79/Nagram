@@ -1792,7 +1792,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             fixedText = loadingText;
         }
 
-        final Utilities.Callback2<TLRPC.TL_composedMessageWithAI, TLRPC.TL_error> handleResult = (res, err) -> {
+        final Utilities.Callback2<TLGen_messages_ComposedMessageWithAI, TLRPC.TL_error> handleResult = (res, err) -> {
             requestId = -1;
 
             loading = false;
@@ -1846,7 +1846,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
         };
         if (TelegramAiReplacement.replacesEditor(currentAccount)) {
             final int generation = ++aiReplacementGeneration;
-            final TL_aicompose.AiComposeTone tone = tab == TAB_STYLE ? styleTabs.getSelectedTone()
+            final TLGen_AiComposeTone tone = tab == TAB_STYLE ? styleTabs.getSelectedTone()
                     : tab == TAB_TRANSLATE ? translateToneObj : null;
             aiReplacementCancel = TelegramAiReplacement.compose(req, tone, from_lang,
                     result -> AndroidUtilities.runOnUIThread(() -> {
@@ -1864,7 +1864,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
                     }));
         } else {
             requestId = ConnectionsManager.getInstance(currentAccount).sendRequestTyped(req, AndroidUtilities::runOnUIThread,
-                    (res, err) -> handleResult.run((TLRPC.TL_composedMessageWithAI) res, err));
+                    (res, err) -> handleResult.run((TLGen_messages_ComposedMessageWithAI) res, err));
         }
 
         adapter.update(true);

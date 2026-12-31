@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.app.Activity
 import android.graphics.Canvas
 import android.graphics.PorterDuff
@@ -349,7 +351,7 @@ class ChatPreviewSheet(
 
     private fun isPlain(obj: MessageObject): Boolean {
         val action = obj.messageOwner?.action
-        return action == null || action is TLRPC.TL_messageActionEmpty
+        return action == null || action is TLGen_MessageAction_messageActionEmpty
     }
 
     private fun sortMessages() {
@@ -440,7 +442,7 @@ class ChatPreviewSheet(
         updateSubtitle()
     }
 
-    private fun processNameAndStatus(name: String, user: TLRPC.User?, chat: TLRPC.Chat?) {
+    private fun processNameAndStatus(name: String, user: TLGen_User?, chat: TLGen_Chat?) {
         val spannable = SpannableString("$name  ")
         var hasStatus = false
         if (user != null) {
@@ -498,7 +500,7 @@ class ChatPreviewSheet(
                         val currentTime = ConnectionsManager.getInstance(currentAccount).currentTime
                         val selfId = UserConfig.getInstance(currentAccount).clientUserId
                         val participantsList = info.participants?.participants
-                        if (info is TLRPC.TL_channelFull && info.participants_count > 200) {
+                        if (info is TLGen_ChatFull_channelFull && info.participants_count > 200) {
                             onlineCount = info.online_count
                         } else if (participantsList != null) {
                             for (p in participantsList) {

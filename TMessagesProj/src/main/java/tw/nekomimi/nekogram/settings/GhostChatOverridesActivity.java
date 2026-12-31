@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.settings;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.annotation.SuppressLint;
@@ -112,14 +114,14 @@ public class GhostChatOverridesActivity extends BaseNekoSettingsActivity {
         if (DialogObject.isEncryptedDialog(dialogId)) {
             TLRPC.EncryptedChat encryptedChat = controller.getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
             if (encryptedChat != null) {
-                TLRPC.User user = controller.getUser(encryptedChat.user_id);
+                TLGen_User user = controller.getUser(encryptedChat.user_id);
                 if (user != null) return UserObject.getUserName(user);
             }
         } else if (dialogId > 0) {
-            TLRPC.User user = controller.getUser(dialogId);
+            TLGen_User user = controller.getUser(dialogId);
             if (user != null) return UserObject.getUserName(user);
         } else {
-            TLRPC.Chat chat = controller.getChat(-dialogId);
+            TLGen_Chat chat = controller.getChat(-dialogId);
             if (chat != null && !TextUtils.isEmpty(chat.title)) return chat.title;
         }
         return "ID " + Math.abs(dialogId);

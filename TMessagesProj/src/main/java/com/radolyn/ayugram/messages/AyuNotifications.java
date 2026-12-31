@@ -13,6 +13,8 @@
 
 package com.radolyn.ayugram.messages;
 
+import org.telegram.tlgen.*;
+
 import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 
 import org.telegram.messenger.DialogObject;
@@ -54,7 +56,7 @@ public final class AyuNotifications {
         if (messageObject.isReactionPush || messageObject.isStoryReactionPush || messageObject.isStoryPush || messageObject.isStoryMentionPush) {
             return false;
         }
-        if (messageObject.messageOwner.action != null && !(messageObject.messageOwner.action instanceof org.telegram.tgnet.TLRPC.TL_messageActionEmpty)) {
+        if (messageObject.messageOwner.action != null && !(messageObject.messageOwner.action instanceof org.telegram.tgnet.TLGen_MessageAction_messageActionEmpty)) {
             return false;
         }
         return shouldKeepFor(account, messageObject.getDialogId());

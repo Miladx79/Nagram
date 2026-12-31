@@ -6776,7 +6776,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void onBlockChannelClicked() {
-        TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        TLGen_Chat chat = getMessagesController().getChat(chatId);
         if (chat == null) {
             return;
         }
@@ -6813,7 +6813,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (userId == 0L) {
             return;
         }
-        TLRPC.User user = getMessagesController().getUser(userId);
+        TLGen_User user = getMessagesController().getUser(userId);
         if (user == null || UserObject.isUserSelf(user)) {
             return;
         }
@@ -7820,7 +7820,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     // NagramXF 6b134b76: "Edit My Tag" in the group profile menu (Chat settings > Menu and buttons, off by default)
-    private boolean canEditOwnTag(TLRPC.Chat chat) {
+    private boolean canEditOwnTag(TLGen_Chat chat) {
         return NaConfig.INSTANCE.getEditOwnTagMenu().Bool()
             && chat != null && !isTopic && (!ChatObject.isChannel(chat) || chat.megagroup)
             && !ChatObject.isNotInChat(chat)
@@ -7828,7 +7828,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void openOwnTagEditor() {
-        final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        final TLGen_Chat chat = getMessagesController().getChat(chatId);
         if (loadingOwnTag || isFinished || finishing || getParentActivity() == null || !canEditOwnTag(chat)) {
             return;
         }
@@ -7853,9 +7853,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         loadingOwnTag = true;
         final long requestedChatId = chatId;
-        final TLRPC.TL_channels_getParticipant req = new TLRPC.TL_channels_getParticipant();
+        final TLMethod_channels_getParticipant req = new TLMethod_channels_getParticipant();
         req.channel = getMessagesController().getInputChannel(chatId);
-        req.participant = new TLRPC.TL_inputPeerSelf();
+        req.participant = new TLGen_InputPeer_inputPeerSelf();
         final int reqId = getConnectionsManager().sendRequestTyped(req, AndroidUtilities::runOnUIThread, (response, error) -> {
             loadingOwnTag = false;
             if (isFinished || finishing || isPaused || getParentActivity() == null || chatId != requestedChatId
@@ -7877,9 +7877,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void showOwnTagEditor(TLRPC.ChatParticipant participant) {
-        final TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        final TLGen_Chat chat = getMessagesController().getChat(chatId);
         final long selfId = getUserConfig().getClientUserId();
-        final TLRPC.User self = getUserConfig().getCurrentUser();
+        final TLGen_User self = getUserConfig().getCurrentUser();
         if (isFinished || finishing || isPaused || getParentActivity() == null || self == null
             || participant == null || participant.user_id != selfId || !canEditOwnTag(chat)) {
             return;
@@ -8141,7 +8141,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private String getChatDateRowText(int position) {
         if (currentChat == null) return "";
-        TLRPC.Chat chat = getMessagesController().getChat(chatId);
+        TLGen_Chat chat = getMessagesController().getChat(chatId);
         if (chat == null) chat = currentChat;
         int date = position == chatCreatedRow ? ChatDateHelper.getCreatedDate(currentAccount, chat, null) : ChatDateHelper.getJoinDate(chat);
         return date > 0 ? ChatDateHelper.formatDate(date) : "";
@@ -13857,7 +13857,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             // this person's exceptions in every privacy setting on one screen
             if (userId != 0 && userId != getUserConfig().getClientUserId() && NaConfig.INSTANCE.getProfileManagePrivacy().Bool()) {
-                final TLRPC.User privacyUser = getMessagesController().getUser(userId);
+                final TLGen_User privacyUser = getMessagesController().getUser(userId);
                 if (privacyUser != null && !privacyUser.bot && !UserObject.isDeleted(privacyUser) && !UserObject.isService(userId) && !MessagesController.isSupportUser(privacyUser)) {
                     otherItem.addSubItem(manage_user_privacy, R.drawable.msg_permissions, LocaleController.getString(R.string.ProfileManagePrivacy));
                 }

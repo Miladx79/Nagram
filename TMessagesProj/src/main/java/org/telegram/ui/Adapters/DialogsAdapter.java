@@ -1863,7 +1863,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             final ArrayList<String> naPinnedHashtags = naPinnedHashtags();
             boolean naHashtagsAdded = naPinnedHashtags.isEmpty();
             for (int k = 0; k < array.size(); k++) {
-                if (!naHashtagsAdded && !(array.get(k) instanceof TLRPC.TL_dialogFolder)) {
+                if (!naHashtagsAdded && !(array.get(k) instanceof TLGen_Dialog_dialogFolder)) {
                     naHashtagsAdded = true;
                     for (String tag : naPinnedHashtags) {
                         itemInternals.add(new ItemInternal(VIEW_TYPE_NA_HASHTAG, tag));

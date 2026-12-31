@@ -1,5 +1,7 @@
 package com.exteragram.messenger.ai.ui;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -112,7 +114,7 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
     private final LoadingTextView loadingTextView;
     private final ButtonWithCounterView mainButton;
     private final Markwon markwon;
-    private Utilities.Callback3<String, CharSequence, TL_iv.RichMessage> onInsertPress;
+    private Utilities.Callback3<String, CharSequence, TLGen_RichMessage> onInsertPress;
     private Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress;
     private String prompt;
     private final AnimatedFloat sheetTopAnimated;
@@ -270,20 +272,20 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
 
     public static ResponseAlert showAlert(BaseFragment fragment, Client client, String prompt, boolean useHistory, boolean noForwards,
                                           Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress, Runnable onDismiss,
-                                          Utilities.Callback3<String, CharSequence, TL_iv.RichMessage> onInsertPress) {
+                                          Utilities.Callback3<String, CharSequence, TLGen_RichMessage> onInsertPress) {
         return showAlert(fragment, client, prompt, null, useHistory, noForwards, onLinkPress, onDismiss, onInsertPress);
     }
 
     public static ResponseAlert showAlert(BaseFragment fragment, Client client, String prompt, String imagePath, boolean useHistory, boolean noForwards,
                                           Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress, final Runnable onDismiss,
-                                          Utilities.Callback3<String, CharSequence, TL_iv.RichMessage> onInsertPress) {
+                                          Utilities.Callback3<String, CharSequence, TLGen_RichMessage> onInsertPress) {
         return showAlert(fragment, client, prompt, imagePath, useHistory, noForwards, false, false, onLinkPress, onDismiss, onInsertPress);
     }
 
     public static ResponseAlert showAlert(BaseFragment fragment, Client client, String prompt, String imagePath, boolean useHistory, boolean noForwards,
                                           boolean canOfferWebSearch, boolean allowWebSearch,
                                           Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress, final Runnable onDismiss,
-                                          Utilities.Callback3<String, CharSequence, TL_iv.RichMessage> onInsertPress) {
+                                          Utilities.Callback3<String, CharSequence, TLGen_RichMessage> onInsertPress) {
         ResponseAlert alert = new ResponseAlert(fragment.getContext(), client, prompt, imagePath, useHistory, fragment.getResourceProvider()) {
             @Override
             public void dismiss() {
@@ -359,7 +361,7 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
      * Parses an answer as markdown so the composer can keep its formatting when it is inserted.
      * Returns null when the answer has no renderable blocks.
      */
-    private TL_iv.RichMessage buildRichMessage(CharSequence response) {
+    private TLGen_RichMessage buildRichMessage(CharSequence response) {
         if (TextUtils.isEmpty(response)) {
             return null;
         }
@@ -369,7 +371,7 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
             if (blocks.isEmpty()) {
                 return null;
             }
-            TL_iv.RichMessage rich = new TL_iv.RichMessage();
+            TLGen_RichMessage rich = new TLGen_RichMessage();
             rich.blocks = blocks;
             return rich;
         } catch (Exception e) {
@@ -612,7 +614,7 @@ public abstract class ResponseAlert extends BottomSheet implements NotificationC
         this.onLinkPress = onLinkPress;
     }
 
-    private void setOnInsertPress(Utilities.Callback3<String, CharSequence, TL_iv.RichMessage> onInsertPress) {
+    private void setOnInsertPress(Utilities.Callback3<String, CharSequence, TLGen_RichMessage> onInsertPress) {
         this.onInsertPress = onInsertPress;
     }
 

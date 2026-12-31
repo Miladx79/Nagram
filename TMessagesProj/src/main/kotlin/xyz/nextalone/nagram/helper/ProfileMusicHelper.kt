@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ChatObject
 import org.telegram.messenger.DialogObject
@@ -82,9 +84,9 @@ object ProfileMusicHelper {
         save: Boolean,
         canRefetch: Boolean,
     ) {
-        val req = TLRPC.TL_account_saveMusic().apply {
+        val req = TLMethod_account_saveMusic().apply {
             unsave = !save
-            id = TLRPC.TL_inputDocument().apply {
+            id = TLGen_InputDocument_inputDocument().apply {
                 id = document.id
                 access_hash = document.access_hash
                 file_reference = document.file_reference ?: ByteArray(0)
@@ -124,15 +126,15 @@ object ProfileMusicHelper {
         val controller = MessagesController.getInstance(account)
         val chat = if (DialogObject.isChatDialog(dialogId)) controller.getChat(-dialogId) else null
         val req: TLObject = if (ChatObject.isChannel(chat)) {
-            TLRPC.TL_channels_getMessages().apply {
+            TLMethod_channels_getMessages().apply {
                 channel = controller.getInputChannel(-dialogId)
                 id.add(messageId)
             }
         } else {
-            TLRPC.TL_messages_getMessages().apply { id.add(messageId) }
+            TLMethod_messages_getMessages().apply { id.add(messageId) }
         }
         ConnectionsManager.getInstance(account).sendRequest(req) { response, _ ->
-            val fresh = (response as? TLRPC.messages_Messages)?.messages?.firstOrNull { it.id == messageId }
+            val fresh = (response as? TLGen_messages_Messages)?.messages?.firstOrNull { it.id == messageId }
             AndroidUtilities.runOnUIThread { callback(fresh) }
         }
     }

@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.ui.cells;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -88,12 +90,12 @@ public class DeletedMessagesPreviewCell extends FrameLayout {
             message.date = date;
             message.dialog_id = 1L;
             message.flags = 259;
-            message.from_id = new TLRPC.TL_peerUser();
+            message.from_id = new TLGen_Peer_peerUser();
             message.from_id.user_id = clientUserId;
             message.id = 1;
             message.media = new TLRPC.TL_messageMediaEmpty();
             message.out = false;
-            message.peer_id = new TLRPC.TL_peerUser();
+            message.peer_id = new TLGen_Peer_peerUser();
             message.peer_id.user_id = 0;
             message.ayuDeleted = true;
 

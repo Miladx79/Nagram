@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.os.Bundle
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
@@ -38,16 +40,16 @@ sealed class SearchTopAction {
         override val label: CharSequence
             get() = LocaleController.formatString(
                 R.string.SearchOpenUsername,
-                if (peer is TLRPC.User) UserObject.getUserName(peer) else (peer as TLRPC.Chat).title,
+                if (peer is TLGen_User) UserObject.getUserName(peer) else (peer as TLGen_Chat).title,
             )
         override val iconRes: Int = R.drawable.msg_openprofile
 
         override fun execute(fragment: BaseFragment) {
             val args = Bundle()
-            if (peer is TLRPC.User) {
+            if (peer is TLGen_User) {
                 args.putLong("user_id", peer.id)
             } else {
-                args.putLong("chat_id", (peer as TLRPC.Chat).id)
+                args.putLong("chat_id", (peer as TLGen_Chat).id)
             }
             fragment.presentFragment(ChatActivity(args))
         }
@@ -110,7 +112,7 @@ sealed class SearchTopAction {
                     }
                 } ?: return@postRunnable
                 AndroidUtilities.runOnUIThread {
-                    if (peer is TLRPC.User) controller.putUser(peer, true) else controller.putChat(peer as TLRPC.Chat, true)
+                    if (peer is TLGen_User) controller.putUser(peer, true) else controller.putChat(peer as TLGen_Chat, true)
                     onPeerLoaded.accept(Peer(peer))
                 }
             }

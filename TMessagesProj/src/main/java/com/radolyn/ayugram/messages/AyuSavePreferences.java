@@ -9,6 +9,8 @@
 
 package com.radolyn.ayugram.messages;
 
+import org.telegram.tlgen.*;
+
 
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -91,7 +93,7 @@ public class AyuSavePreferences {
             } else {
                 final MessagesStorage messagesStorage = MessagesStorage.getInstance(accountId);
                 final CountDownLatch countDownLatch = new CountDownLatch(1);
-                final TLRPC.User[] user = {null};
+                final TLGen_User[] user = {null};
                 messagesStorage.getStorageQueue().postRunnable(() -> {
                     user[0] = messagesStorage.getUser(userId);
                     countDownLatch.countDown();

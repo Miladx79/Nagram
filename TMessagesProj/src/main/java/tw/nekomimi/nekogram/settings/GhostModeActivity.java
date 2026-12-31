@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.settings;
 
+import org.telegram.tlgen.*;
+
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.ui.LaunchActivity.getLastFragment;
 
@@ -418,7 +420,7 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
         accountSelectorItems.put(ID_GLOBAL_SETTINGS, globalAccountCell);
 
         for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
-            TLRPC.User currentUser = AccountInstance.getInstance(i).getUserConfig().getCurrentUser();
+            TLGen_User currentUser = AccountInstance.getInstance(i).getUserConfig().getCurrentUser();
             if (currentUser != null) {
                 AccountSelectCell accountCell = new AccountSelectCell(context, false);
                 accountCell.setAccount(i, true);
@@ -470,7 +472,7 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
                 avatarImageView.setImageDrawable(globalAccountCell.getAvatarDrawable());
             }
         } else {
-            TLRPC.User user = UserConfig.getInstance(currentViewingAccount).getCurrentUser();
+            TLGen_User user = UserConfig.getInstance(currentViewingAccount).getCurrentUser();
             if (user != null) {
                 AvatarDrawable avatarDrawable = new AvatarDrawable();
                 avatarDrawable.setInfo(currentViewingAccount, user);

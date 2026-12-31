@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers;
 
+import org.telegram.tlgen.*;
+
 import android.util.LongSparseArray;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -36,12 +38,12 @@ public class ChatDateHelper {
     }
 
     /** True when {@code chat.date} is the date you joined rather than the creation date. */
-    public static boolean isJoinDate(TLRPC.Chat chat) {
+    public static boolean isJoinDate(TLGen_Chat chat) {
         return chat != null && ChatObject.isChannel(chat) && !ChatObject.isNotInChat(chat);
     }
 
     /** The join date in seconds, or 0 when there is none to show. */
-    public static int getJoinDate(TLRPC.Chat chat) {
+    public static int getJoinDate(TLGen_Chat chat) {
         if (chat == null || !isJoinDate(chat)) return 0;
         return chat.date;
     }
@@ -50,7 +52,7 @@ public class ChatDateHelper {
      * The creation date in seconds, 0 when unknown (yet). Starts a one-time fetch when it has to be
      * read from the server; {@code onLoaded} runs on the UI thread once a date was found.
      */
-    public static int getCreatedDate(int account, TLRPC.Chat chat, Runnable onLoaded) {
+    public static int getCreatedDate(int account, TLGen_Chat chat, Runnable onLoaded) {
         if (chat == null) return 0;
         if (!isJoinDate(chat)) {
             return Math.max(chat.date, 0);
@@ -63,18 +65,18 @@ public class ChatDateHelper {
         return 0;
     }
 
-    private static void fetchCreatedDate(int account, TLRPC.Chat chat, Runnable onLoaded) {
+    private static void fetchCreatedDate(int account, TLGen_Chat chat, Runnable onLoaded) {
         final long chatId = chat.id;
         if (!pending.add(chatId)) return;
-        TLRPC.TL_channels_getMessages req = new TLRPC.TL_channels_getMessages();
+        TLMethod_channels_getMessages req = new TLMethod_channels_getMessages();
         req.channel = MessagesController.getInputChannel(chat);
         req.id.add(1);
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
             int date = 0;
-            if (response instanceof TLRPC.messages_Messages) {
-                ArrayList<TLRPC.Message> messages = ((TLRPC.messages_Messages) response).messages;
+            if (response instanceof TLGen_messages_Messages) {
+                ArrayList<TLRPC.Message> messages = ((TLGen_messages_Messages) response).messages;
                 for (TLRPC.Message message : messages) {
-                    if (message instanceof TLRPC.TL_messageService && (message.action instanceof TLRPC.TL_messageActionChannelCreate || message.action instanceof TLRPC.TL_messageActionChannelMigrateFrom)) {
+                    if (message instanceof TLRPC.TL_messageService && (message.action instanceof TLGen_MessageAction_messageActionChannelCreate || message.action instanceof TLGen_MessageAction_messageActionChannelMigrateFrom)) {
                         date = message.date;
                         break;
                     }

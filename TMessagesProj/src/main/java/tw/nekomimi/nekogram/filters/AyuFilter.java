@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.filters;
 
+import org.telegram.tlgen.*;
+
 import android.text.Spannable;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -534,7 +536,7 @@ public class AyuFilter {
         if (viaBotUserId != 0L && isBlockedPeer(msg.currentAccount, viaBotUserId)) {
             return true;
         }
-        TLRPC.MessageFwdHeader fwd = msg.messageOwner.fwd_from;
+        TLGen_MessageFwdHeader fwd = msg.messageOwner.fwd_from;
         if (fwd == null) {
             return false;
         }
@@ -1031,7 +1033,7 @@ public class AyuFilter {
             for (Long did : blockedChannels) {
                 if (did == null) continue;
                 if (did < 0) {
-                    TLRPC.Chat chat = mc.getChat(-did);
+                    TLGen_Chat chat = mc.getChat(-did);
                     if (chat == null) {
                         chat = ms.getChatSync(-did);
                     }
@@ -1180,7 +1182,7 @@ public class AyuFilter {
         saveCustomFilteredUsers(set, data);
     }
 
-    public static void updateCustomFilteredUserFromLocalUser(TLRPC.User user) {
+    public static void updateCustomFilteredUserFromLocalUser(TLGen_User user) {
         if (user == null || user.id <= 0L || !getCustomFilteredUsers().contains(user.id)) {
             return;
         }

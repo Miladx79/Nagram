@@ -1,5 +1,7 @@
 package xyz.nextalone.nagram.helper
 
+import org.telegram.tlgen.*
+
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -12,7 +14,6 @@ import org.telegram.messenger.MessagesStorage
 import org.telegram.messenger.R
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.TLRPC
-import org.telegram.tgnet.TLRPC.MessagesFilter
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Cells.ChatMessageCell
@@ -124,25 +125,25 @@ class ChatSearchFilterHelper(
     private fun isSearchingByUser(): Boolean =
         fragment.searchingUserMessages != null || fragment.searchingChatMessages != null
 
-    fun getFilter(): MessagesFilter = if (isSearchingByUser()) {
-        TLRPC.TL_inputMessagesFilterEmpty()
+    fun getFilter(): TLGen_MessagesFilter = if (isSearchingByUser()) {
+        TLGen_MessagesFilter_inputMessagesFilterEmpty()
     } else selectedFilter()
 
-    private fun selectedFilter(): MessagesFilter = when (selection) {
-        setOf(FilterItem.GIFS) -> TLRPC.TL_inputMessagesFilterGif()
-        setOf(FilterItem.MUSIC) -> TLRPC.TL_inputMessagesFilterMusic()
-        setOf(FilterItem.PHOTOS) -> TLRPC.TL_inputMessagesFilterPhotos()
-        setOf(FilterItem.FILES) -> TLRPC.TL_inputMessagesFilterDocument()
-        setOf(FilterItem.VIDEOS) -> TLRPC.TL_inputMessagesFilterVideo()
-        setOf(FilterItem.VOICE) -> TLRPC.TL_inputMessagesFilterVoice()
-        setOf(FilterItem.ROUND) -> TLRPC.TL_inputMessagesFilterRoundVideo()
-        setOf(FilterItem.POLL) -> TLRPC.TL_inputMessagesFilterPoll()
-        setOf(FilterItem.LINKS) -> TLRPC.TL_inputMessagesFilterUrl()
-        setOf(FilterItem.LOCATION) -> TLRPC.TL_inputMessagesFilterGeo()
-        setOf(FilterItem.MENTIONS) -> TLRPC.TL_inputMessagesFilterMyMentions()
-        setOf(FilterItem.PHOTOS, FilterItem.VIDEOS) -> TLRPC.TL_inputMessagesFilterPhotoVideo()
-        setOf(FilterItem.VOICE, FilterItem.ROUND) -> TLRPC.TL_inputMessagesFilterRoundVoice()
-        else -> TLRPC.TL_inputMessagesFilterEmpty()
+    private fun selectedFilter(): TLGen_MessagesFilter = when (selection) {
+        setOf(FilterItem.GIFS) -> TLGen_MessagesFilter_inputMessagesFilterGif()
+        setOf(FilterItem.MUSIC) -> TLGen_MessagesFilter_inputMessagesFilterMusic()
+        setOf(FilterItem.PHOTOS) -> TLGen_MessagesFilter_inputMessagesFilterPhotos()
+        setOf(FilterItem.FILES) -> TLGen_MessagesFilter_inputMessagesFilterDocument()
+        setOf(FilterItem.VIDEOS) -> TLGen_MessagesFilter_inputMessagesFilterVideo()
+        setOf(FilterItem.VOICE) -> TLGen_MessagesFilter_inputMessagesFilterVoice()
+        setOf(FilterItem.ROUND) -> TLGen_MessagesFilter_inputMessagesFilterRoundVideo()
+        setOf(FilterItem.POLL) -> TLGen_MessagesFilter_inputMessagesFilterPoll()
+        setOf(FilterItem.LINKS) -> TLGen_MessagesFilter_inputMessagesFilterUrl()
+        setOf(FilterItem.LOCATION) -> TLGen_MessagesFilter_inputMessagesFilterGeo()
+        setOf(FilterItem.MENTIONS) -> TLGen_MessagesFilter_inputMessagesFilterMyMentions()
+        setOf(FilterItem.PHOTOS, FilterItem.VIDEOS) -> TLGen_MessagesFilter_inputMessagesFilterPhotoVideo()
+        setOf(FilterItem.VOICE, FilterItem.ROUND) -> TLGen_MessagesFilter_inputMessagesFilterRoundVoice()
+        else -> TLGen_MessagesFilter_inputMessagesFilterEmpty()
     }
 
     private fun toggle(item: FilterItem) {
@@ -313,7 +314,7 @@ class ChatSearchFilterHelper(
         @JvmStatic
         fun createScan(
             query: String, dialogId: Long, mergeDialogId: Long, guid: Int, threadId: Long,
-            user: TLRPC.User?, chat: TLRPC.Chat?, reaction: ReactionsLayoutInBubble.VisibleReaction?,
+            user: TLGen_User?, chat: TLGen_Chat?, reaction: ReactionsLayoutInBubble.VisibleReaction?,
             jumpToMessage: Boolean,
         ): ChatSearchMediaScan? {
             val helper = registry[guid]?.get() ?: return null
@@ -321,7 +322,7 @@ class ChatSearchFilterHelper(
                 helper.clearCache()
                 return null
             }
-            val sender: TLRPC.InputPeer
+            val sender: TLGen_InputPeer
             val senderId: Long
             if (user != null) {
                 sender = MessagesController.getInputPeer(user)
@@ -360,7 +361,7 @@ class ChatSearchFilterHelper(
         /** The type filter for a search of this chat screen; [fallback] (or no filter) for screens without the helper. */
         @JvmStatic
         fun filterForGuid(classGuid: Int, fallback: MessagesFilter?): MessagesFilter =
-            registry[classGuid]?.get()?.getFilter() ?: fallback ?: TLRPC.TL_inputMessagesFilterEmpty()
+            registry[classGuid]?.get()?.getFilter() ?: fallback ?: TLGen_MessagesFilter_inputMessagesFilterEmpty()
 
         @JvmStatic
         fun isOnlyMatchesForGuid(classGuid: Int): Boolean =

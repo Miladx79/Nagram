@@ -1,5 +1,7 @@
 package tw.nekomimi.nekogram.helpers
 
+import org.telegram.tlgen.*
+
 
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ChatObject
@@ -71,7 +73,7 @@ object SelfReactionWipeHelper {
                 nextTarget()
                 return
             }
-            val req = TLRPC.TL_messages_getHistory().apply {
+            val req = TLMethod_messages_getHistory().apply {
                 this.peer = peer
                 offset_id = offsetId
                 limit = PAGE_SIZE
@@ -83,7 +85,7 @@ object SelfReactionWipeHelper {
                         AndroidUtilities.runOnUIThread({ scan(offsetId) }, wait * 1000L)
                         return@runOnUIThread
                     }
-                    if (response !is TLRPC.messages_Messages) {
+                    if (response !is TLGen_messages_Messages) {
                         failed = true
                         FileLog.e("SelfReactionWipeHelper: history failed for $did: ${error?.text}")
                         nextTarget()
@@ -106,8 +108,8 @@ object SelfReactionWipeHelper {
             }
         }
 
-        private fun scanReactions(did: Long, peer: TLRPC.InputPeer, ids: ArrayList<Int>, nextOffset: Int) {
-            val req = TLRPC.TL_messages_getMessagesReactions().apply {
+        private fun scanReactions(did: Long, peer: TLGen_InputPeer, ids: ArrayList<Int>, nextOffset: Int) {
+            val req = TLMethod_messages_getMessagesReactions().apply {
                 this.peer = peer
                 id = ids
             }
@@ -119,14 +121,14 @@ object SelfReactionWipeHelper {
                         return@runOnUIThread
                     }
                     val updates = when (response) {
-                        is TLRPC.TL_updateShort -> listOf(response.update)
-                        is TLRPC.Updates -> response.updates
+                        is TLGen_Updates_updateShort -> listOf(response.update)
+                        is TLGen_Updates -> response.updates
                         else -> {
                             failed = true
                             emptyList()
                         }
                     }
-                    for (update in updates.filterIsInstance<TL_update.TL_updateMessageReactions>()) {
+                    for (update in updates.filterIsInstance<TLGen_Update_updateMessageReactions>()) {
                         if (update.msg_id in ids && hasOwnReaction(update.reactions)) found.add(did to update.msg_id)
                     }
                     continueScan(nextOffset)
@@ -154,19 +156,19 @@ object SelfReactionWipeHelper {
                 remove(index + 1)
                 return
             }
-            val req = TLRPC.TL_messages_sendReaction().apply {
+            val req = TLMethod_messages_sendReaction().apply {
                 this.peer = peer
                 msg_id = msgId
             }
             ConnectionsManager.getInstance(account).sendRequest(req) { response, error ->
-                if (response is TLRPC.Updates) controller.processUpdates(response, false)
+                if (response is TLGen_Updates) controller.processUpdates(response, false)
                 AndroidUtilities.runOnUIThread {
                     val wait = floodWait(error)
                     if (wait > 0) {
                         AndroidUtilities.runOnUIThread({ remove(index) }, wait * 1000L)
                         return@runOnUIThread
                     }
-                    if (response is TLRPC.Updates) removed++ else failed = true
+                    if (response is TLGen_Updates) removed++ else failed = true
                     AndroidUtilities.runOnUIThread({ remove(index + 1) }, REMOVE_DELAY_MS)
                 }
             }
@@ -184,7 +186,7 @@ object SelfReactionWipeHelper {
         }
     }
 
-    private fun hasOwnReaction(reactions: TLRPC.MessageReactions): Boolean =
+    private fun hasOwnReaction(reactions: TLGen_MessageReactions): Boolean =
         reactions.results.any { it.chosen && it.reaction !is TLRPC.TL_reactionPaid }
 
     private fun floodWait(error: TLRPC.TL_error?): Int {

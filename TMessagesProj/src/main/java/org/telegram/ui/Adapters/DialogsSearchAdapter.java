@@ -291,14 +291,14 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     private boolean filter(Object obj) {
         long hiddenCheckDialogId = 0;
-        if (obj instanceof TLRPC.User) {
-            hiddenCheckDialogId = ((TLRPC.User) obj).id;
-        } else if (obj instanceof TLRPC.Chat) {
-            hiddenCheckDialogId = -((TLRPC.Chat) obj).id;
+        if (obj instanceof TLGen_User) {
+            hiddenCheckDialogId = ((TLGen_User) obj).id;
+        } else if (obj instanceof TLGen_Chat) {
+            hiddenCheckDialogId = -((TLGen_Chat) obj).id;
         } else if (obj instanceof MessageObject) {
             hiddenCheckDialogId = ((MessageObject) obj).getDialogId();
-        } else if (obj instanceof TLRPC.Dialog) {
-            hiddenCheckDialogId = ((TLRPC.Dialog) obj).id;
+        } else if (obj instanceof TLGen_Dialog) {
+            hiddenCheckDialogId = ((TLGen_Dialog) obj).id;
         }
         if (hiddenCheckDialogId != 0 && HiddenChatsHelper.isInvisibleDialog(currentAccount, hiddenCheckDialogId)) {
             return false;

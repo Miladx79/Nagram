@@ -1,5 +1,7 @@
 package com.radolyn.ayugram.ui;
 
+import org.telegram.tlgen.*;
+
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -221,11 +223,11 @@ public class AyuArchiveActivity extends BaseFragment {
         if (id == 0L || id == getUserConfig().getClientUserId()) {
             return LocaleController.getString(R.string.SavedMessages);
         }
-        TLRPC.User user = id > 0 ? getMessagesController().getUser(id) : null;
+        TLGen_User user = id > 0 ? getMessagesController().getUser(id) : null;
         if (user != null) {
             return UserObject.getUserName(user);
         }
-        TLRPC.Chat chat = id < 0 ? getMessagesController().getChat(-id) : null;
+        TLGen_Chat chat = id < 0 ? getMessagesController().getChat(-id) : null;
         if (chat != null) {
             return chat.title;
         }
@@ -437,7 +439,7 @@ public class AyuArchiveActivity extends BaseFragment {
         } else if (DialogObject.isUserDialog(did)) {
             args.putLong("user_id", did == 0L ? getUserConfig().getClientUserId() : did);
         } else {
-            TLRPC.Chat chat = getMessagesController().getChat(-did);
+            TLGen_Chat chat = getMessagesController().getChat(-did);
             if (chat != null && chat.migrated_to != null) {
                 args.putLong("migrated_to", did);
                 did = -chat.migrated_to.channel_id;
@@ -527,7 +529,7 @@ public class AyuArchiveActivity extends BaseFragment {
         if (TextUtils.isEmpty(body) || edited) {
             return body;
         }
-        TLRPC.Chat chat = stat.dialogId < 0 ? getMessagesController().getChat(-stat.dialogId) : null;
+        TLGen_Chat chat = stat.dialogId < 0 ? getMessagesController().getChat(-stat.dialogId) : null;
         if (chat == null || ChatObject.isChannelAndNotMegaGroup(chat)) {
             return body;
         }
@@ -536,10 +538,10 @@ public class AyuArchiveActivity extends BaseFragment {
         if (fromId == getUserConfig().getClientUserId()) {
             name = LocaleController.getString(R.string.FromYou);
         } else if (fromId > 0) {
-            TLRPC.User user = getMessagesController().getUser(fromId);
+            TLGen_User user = getMessagesController().getUser(fromId);
             name = user != null ? UserObject.getUserName(user) : "";
         } else if (fromId < 0) {
-            TLRPC.Chat from = getMessagesController().getChat(-fromId);
+            TLGen_Chat from = getMessagesController().getChat(-fromId);
             name = from != null ? from.title : "";
         }
         return TextUtils.isEmpty(name) ? body : name + ": " + body;
@@ -677,10 +679,10 @@ public class AyuArchiveActivity extends BaseFragment {
                 peer = getMessagesController().getChat(-stat.dialogId);
             }
             AvatarDrawable drawable = new AvatarDrawable();
-            if (peer instanceof TLRPC.User) {
-                drawable.setInfo(currentAccount, (TLRPC.User) peer);
-            } else if (peer instanceof TLRPC.Chat) {
-                drawable.setInfo(currentAccount, (TLRPC.Chat) peer);
+            if (peer instanceof TLGen_User) {
+                drawable.setInfo(currentAccount, (TLGen_User) peer);
+            } else if (peer instanceof TLGen_Chat) {
+                drawable.setInfo(currentAccount, (TLGen_Chat) peer);
             } else {
                 drawable.setInfo(stat.dialogId, dialogTitle(stat.dialogId), null);
             }

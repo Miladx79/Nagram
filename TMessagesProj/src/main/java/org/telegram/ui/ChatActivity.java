@@ -8315,8 +8315,8 @@ public class ChatActivity extends BaseFragment implements
             // inline-send-without-via: long-press an inline result to send it as a regular message
             if (position > 0 && currentEncryptedChat == null && !mentionContainer.getAdapter().isBannedInline()) {
                 Object inlineObject = mentionContainer.getAdapter().getItem(position - 1);
-                if (inlineObject instanceof TLRPC.BotInlineResult) {
-                    TLRPC.BotInlineResult result = (TLRPC.BotInlineResult) inlineObject;
+                if (inlineObject instanceof TLGen_BotInlineResult) {
+                    TLGen_BotInlineResult result = (TLGen_BotInlineResult) inlineObject;
                     return xyz.nextalone.nagram.helper.InlineResultHelper.maybeConfirmSendWithoutVia(this, result, mentionContainer.getAdapter().inu_viaRestricted, () -> inu_sendBotInlineResultWithoutVia(result, view));
                 }
             }
@@ -13054,7 +13054,7 @@ public class ChatActivity extends BaseFragment implements
             }
         }
         isSearchingByFromId = true;
-        TLRPC.User user = getMessagesController().getUser(userId);
+        TLGen_User user = getMessagesController().getUser(userId);
         if (user != null) {
             pendingFromId = null;
             setSearchFromIdFilter(user, textQuery);
@@ -13071,9 +13071,9 @@ public class ChatActivity extends BaseFragment implements
             }
             String restText = pendingFromId.textQuery;
             pendingFromId = null;
-            TLRPC.User resolvedUser = resolvedObject instanceof TLRPC.User ? (TLRPC.User) resolvedObject : null;
+            TLGen_User resolvedUser = resolvedObject instanceof TLGen_User ? (TLGen_User) resolvedObject : null;
             if (resolvedUser == null) {
-                resolvedUser = new TLRPC.TL_user();
+                resolvedUser = new TLGen_User_user();
                 resolvedUser.id = userId;
                 resolvedUser.first_name = String.valueOf(userId);
             }
@@ -13103,13 +13103,13 @@ public class ChatActivity extends BaseFragment implements
                 return;
             }
             searchSenderCancel = null;
-            if (object instanceof TLRPC.User) {
-                searchUserMessages((TLRPC.User) object, null);
-            } else if (object instanceof TLRPC.Chat) {
-                searchUserMessages(null, (TLRPC.Chat) object);
+            if (object instanceof TLGen_User) {
+                searchUserMessages((TLGen_User) object, null);
+            } else if (object instanceof TLGen_Chat) {
+                searchUserMessages(null, (TLGen_Chat) object);
             } else if (tw.nekomimi.nekogram.helpers.SearchFromSenderResolver.isUserId(senderQuery)) {
                 // the server may still know this id: search with it as it is
-                TLRPC.User user = new TLRPC.TL_user();
+                TLGen_User user = new TLGen_User_user();
                 user.id = Long.parseLong(senderQuery);
                 user.first_name = senderQuery;
                 searchUserMessages(user, null);
@@ -13119,7 +13119,7 @@ public class ChatActivity extends BaseFragment implements
         });
     }
 
-    private void setSearchFromIdFilter(TLRPC.User user, String textQuery) {
+    private void setSearchFromIdFilter(TLGen_User user, String textQuery) {
         searchingUserMessages = user;
         searchingChatMessages = null;
         searchingForUser = false;
@@ -14363,7 +14363,7 @@ public class ChatActivity extends BaseFragment implements
                         AndroidUtilities.runOnUIThread(() -> {
                             String chatTitle = "";
                             if (did < 0) {
-                                TLRPC.Chat chat = getMessagesController().getChat(-did);
+                                TLGen_Chat chat = getMessagesController().getChat(-did);
                                 if (chat != null) {
                                     chatTitle = chat.title;
                                 }
@@ -14389,7 +14389,7 @@ public class ChatActivity extends BaseFragment implements
             }
 
             @Override
-            protected void onSend(LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+            protected void onSend(LongSparseArray<TLGen_Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
                 createUndoView();
                 if (undoView == null || !showToast) {
                     return;
@@ -14461,7 +14461,7 @@ public class ChatActivity extends BaseFragment implements
             }
 
             @Override
-            protected void onSend(LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+            protected void onSend(LongSparseArray<TLGen_Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
                 // leave selection mode as the stock forward does once the chats are picked (didSelectDialogs)
                 for (int a = 1; a >= 0; a--) {
                     selectedMessagesCanCopyIds[a].clear();
@@ -23007,7 +23007,7 @@ public class ChatActivity extends BaseFragment implements
 
     private static boolean isPinNotice(MessageObject message) {
         return message != null && message.messageOwner instanceof TLRPC.TL_messageService
-                && message.messageOwner.action instanceof TLRPC.TL_messageActionPinMessage;
+                && message.messageOwner.action instanceof TLGen_MessageAction_messageActionPinMessage;
     }
 
     private void updatePinSelection(ChatActionCell cell) {
@@ -24832,11 +24832,11 @@ public class ChatActivity extends BaseFragment implements
                     startId = Math.min(msg1, msg2);
                     endId = Math.max(msg1, msg2);
 
-                    TLRPC.Dialog ayuDialog = getMessagesController().getDialog(ayuDialogId);
+                    TLGen_Dialog ayuDialog = getMessagesController().getDialog(ayuDialogId);
 
                     TLRPC.TL_forumTopic ayuTopic = null;
                     if (isTopic) {
-                        TLRPC.ChatFull chatFull = getCurrentChatInfo();
+                        TLGen_ChatFull chatFull = getCurrentChatInfo();
                         if (chatFull != null) {
                             ayuTopic = getMessagesController().getTopicsController().findTopic(chatFull.id, getTopicId());
                         } else if (currentChat != null) {
@@ -31635,7 +31635,7 @@ public class ChatActivity extends BaseFragment implements
             checkShowBlur(false);
             openAnimationEnded = true;
             if (searchUserOnOpen != null) {
-                TLRPC.User memberSearchUser = searchUserOnOpen;
+                TLGen_User memberSearchUser = searchUserOnOpen;
                 searchUserOnOpen = null;
                 openSearchWithUser(memberSearchUser);
             }
@@ -47689,7 +47689,7 @@ public class ChatActivity extends BaseFragment implements
             if (currentEncryptedChat != null && uid == currentUser.id) {
                 args.putLong("dialog_id", dialog_id);
             }
-            TLRPC.User lastSeenUser = getMessagesController().getUser(uid);
+            TLGen_User lastSeenUser = getMessagesController().getUser(uid);
             if (lastSeenUser != null && !lastSeenUser.bot) {
                 LastSeenHelper.saveLastSeenFromLoadedMessages(uid, getUserConfig().getClientUserId(), messages, chatAdapter);
             }
@@ -50301,12 +50301,12 @@ public class ChatActivity extends BaseFragment implements
                 && !isAiNoForwardsChat(currentChat) && !getMessagesController().isPeerNoForwards(getDialogId());
     }
 
-    private boolean isAiNoForwardsChat(TLRPC.Chat chat) {
+    private boolean isAiNoForwardsChat(TLGen_Chat chat) {
         if (chat == null) {
             return false;
         }
         if (chat.migrated_to != null) {
-            TLRPC.Chat migratedTo = getMessagesController().getChat(chat.migrated_to.channel_id);
+            TLGen_Chat migratedTo = getMessagesController().getChat(chat.migrated_to.channel_id);
             if (migratedTo != null) {
                 return migratedTo.noforwards;
             }

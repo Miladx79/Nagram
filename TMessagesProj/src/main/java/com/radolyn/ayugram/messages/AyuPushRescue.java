@@ -16,6 +16,8 @@
 
 package com.radolyn.ayugram.messages;
 
+import org.telegram.tlgen.*;
+
 import android.text.TextUtils;
 
 import com.radolyn.ayugram.AyuConstants;
@@ -85,7 +87,7 @@ public final class AyuPushRescue {
                 }
                 ArrayList<Integer> notify = new ArrayList<>();
                 for (TLRPC.Message msg : cached) {
-                    if (msg == null || msg.action != null && !(msg.action instanceof TLRPC.TL_messageActionEmpty)) {
+                    if (msg == null || msg.action != null && !(msg.action instanceof TLGen_MessageAction_messageActionEmpty)) {
                         continue;
                     }
                     long topicId = MessageObject.getTopicId(account, msg, controller.isForum(did));
@@ -147,7 +149,7 @@ public final class AyuPushRescue {
                     continue;
                 }
                 // service pushes (pinned, joined, ...) and reactions are not messages of their own
-                if (message.action != null && !(message.action instanceof TLRPC.TL_messageActionEmpty)) {
+                if (message.action != null && !(message.action instanceof TLGen_MessageAction_messageActionEmpty)) {
                     continue;
                 }
                 long uid = cursor.longValue(3);
@@ -161,7 +163,7 @@ public final class AyuPushRescue {
                     continue;
                 }
                 if (message.from_id == null && DialogObject.isUserDialog(uid)) {
-                    message.from_id = new TLRPC.TL_peerUser();
+                    message.from_id = new TLGen_Peer_peerUser();
                     message.from_id.user_id = uid;
                 }
                 rows.add(message);

@@ -1,5 +1,7 @@
 package com.radolyn.ayugram.messages;
 
+import org.telegram.tlgen.*;
+
 import android.content.SharedPreferences;
 
 import org.telegram.messenger.ChatObject;
@@ -36,9 +38,9 @@ public final class KeepRemovedChats {
         return DeletedDialogService.isEnabled();
     }
 
-    private static boolean removed(TLRPC.Chat chat) {
+    private static boolean removed(TLGen_Chat chat) {
         return chat != null && !chat.deactivated && chat.migrated_to == null
-                && (chat instanceof TLRPC.TL_channelForbidden || chat instanceof TLRPC.TL_chatForbidden || chat.kicked);
+                && (chat instanceof TLGen_Chat_channelForbidden || chat instanceof TLGen_Chat_chatForbidden || chat.kicked);
     }
 
     private static synchronized Set<String> kept(int account) {
@@ -60,12 +62,12 @@ public final class KeepRemovedChats {
         editor.putStringSet(KEY, new HashSet<>(set)).apply();
     }
 
-    public static boolean isKept(int account, TLRPC.Chat chat) {
+    public static boolean isKept(int account, TLGen_Chat chat) {
         return enabled() && removed(chat) && kept(account).contains(String.valueOf(-chat.id));
     }
 
     /** The chat removed the user: keep it (returns true) instead of deleting the dialog. */
-    public static synchronized boolean keep(int account, TLRPC.Chat chat) {
+    public static synchronized boolean keep(int account, TLGen_Chat chat) {
         if (!enabled() || !removed(chat)) {
             return false;
         }
@@ -85,7 +87,7 @@ public final class KeepRemovedChats {
     }
 
     /** Same as ChatObject.isNotInChat, except for kept removed chats. */
-    public static boolean notInChat(int account, TLRPC.Chat chat) {
+    public static boolean notInChat(int account, TLGen_Chat chat) {
         return ChatObject.isNotInChat(chat) && !isKept(account, chat);
     }
 
@@ -105,7 +107,7 @@ public final class KeepRemovedChats {
     }
 
     /** The chat came back (rejoined / unbanned): drop the kept mark and the deleted dialog record. */
-    public static void onChatUpdated(int account, TLRPC.Chat chat) {
+    public static void onChatUpdated(int account, TLGen_Chat chat) {
         if (chat == null || removed(chat)) {
             return;
         }
@@ -117,8 +119,8 @@ public final class KeepRemovedChats {
     }
 
     /** ChatActivity chatInfoCantLoad: a kept chat shows a bulletin once instead of the "can't open" dialog. */
-    public static boolean onCantLoad(BaseFragment fragment, TLRPC.Chat chat) {
-        TLRPC.Chat fresh = chat != null ? MessagesController.getInstance(fragment.getCurrentAccount()).getChat(chat.id) : null;
+    public static boolean onCantLoad(BaseFragment fragment, TLGen_Chat chat) {
+        TLGen_Chat fresh = chat != null ? MessagesController.getInstance(fragment.getCurrentAccount()).getChat(chat.id) : null;
         if (fresh == null) {
             fresh = chat;
         }
