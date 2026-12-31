@@ -47,6 +47,7 @@ import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
+import xyz.nextalone.nagram.messageexport.appearance.MessageExportService;
 import org.telegram.ui.Cells.ChatActionCell;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Cells.TextSelectionHelper;
@@ -808,14 +809,16 @@ public final class MessageExportListView extends RecyclerListView {
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         avatarHits.clear();
+        // 13.5.0: service fills take their place on the wallpaper per view (ServiceFill), as ChatActivity sets it
+        MessageExportService.prepare(provider, getMeasuredWidth());
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
-            float top = serviceOrigin + child.getY();
+            float top = MessageExportService.top(provider, serviceOrigin + child.getY());
             if (child instanceof ChatMessageCell cell) {
                 cell.setParentViewSize(getMeasuredWidth() + MessageExportChatContext.getWidthCompensation(cell.getMessageObject()), Math.max(getMeasuredHeight(), AndroidUtilities.displaySize.y));
-                cell.viewTop = top;
+                cell.setServicePosition(top, MessageExportService.height(provider, Math.max(getMeasuredHeight(), AndroidUtilities.displaySize.y)));
             } else if (child instanceof ChatActionCell actionCell) {
-                actionCell.setVisiblePart(top, getMeasuredHeight());
+                actionCell.setVisiblePart(top, MessageExportService.height(provider, getMeasuredHeight()));
             }
         }
         drawGroupBackgrounds(canvas);
@@ -1278,11 +1281,8 @@ public final class MessageExportListView extends RecyclerListView {
                 }
 
                 @Override
-                public void invalidateLite() {
-                    super.invalidateLite();
-                    if (interactive) {
-                        MessageExportListView.this.invalidate();
-                    }
+                public void setServicePosition(int measuredWidth, int backgroundHeight, float x, float viewTop) {
+                    super.setServicePosition(measuredWidth, MessageExportService.height(provider, backgroundHeight), x, MessageExportService.top(provider, viewTop));
                 }
 
                 @Override

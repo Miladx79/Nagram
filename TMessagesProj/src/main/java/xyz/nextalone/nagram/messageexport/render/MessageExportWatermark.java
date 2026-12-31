@@ -27,7 +27,10 @@ import android.text.TextPaint;
 import xyz.nextalone.nagram.messageexport.MessageExportConfig;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.ActionBar.ServiceFill;
+import org.telegram.ui.ActionBar.ServiceType;
 import org.telegram.ui.ActionBar.Theme;
+import xyz.nextalone.nagram.messageexport.appearance.MessageExportService;
 
 // Nagram: exteraGram draws a single wordmark drawable (extera_watermark) in a service pill.
 // Nagram's wordmark drawable (nagram_logo) has empty space on its right and below the baseline,
@@ -63,6 +66,7 @@ public final class MessageExportWatermark {
     private static final int BAR_ALPHA = 0xAD;
 
     private final RectF pill = new RectF();
+    private final ServiceFill serviceFill = new ServiceFill(null);
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG);
     private final Paint markPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint.FontMetrics fontMetrics = new Paint.FontMetrics();
@@ -93,13 +97,17 @@ public final class MessageExportWatermark {
         float left = (width - getPillWidth()) / 2f;
         float top = Math.round(contentBottom) + dp(TOP_GAP);
         if (provider != null && provider.hasGradientService()) {
+            MessageExportService.prepare(provider, width);
             canvas.save();
             canvas.translate(left, top);
-            provider.applyServiceShaderMatrix(width, 0, left, top);
+            serviceFill.setResourcesProvider(provider);
+            serviceFill.setPosition(width, MessageExportService.height(provider, 0), left, MessageExportService.top(provider, top));
             drawPill(canvas, 0, 0, provider);
             canvas.restore();
             pill.offset(left, top);
         } else {
+            serviceFill.setResourcesProvider(provider);
+            serviceFill.setPosition(width, 0, 0, 0);
             drawPill(canvas, left, top, provider);
         }
     }
@@ -110,12 +118,8 @@ public final class MessageExportWatermark {
         float pillHeight = getPillHeight();
         pill.set(left, top, left + getPillWidth(), top + pillHeight);
         float radius = pillHeight / 2f;
-        canvas.drawRoundRect(pill, radius, radius, Theme.getThemePaint(Theme.key_paint_chatActionBackground, provider));
-        boolean gradient = provider != null ? provider.hasGradientService() : Theme.hasGradientService();
-        Paint darken = Theme.getThemePaint(Theme.key_paint_chatActionBackgroundDarken, provider);
-        if (gradient && darken != null && darken.getAlpha() > 0) {
-            canvas.drawRoundRect(pill, radius, radius, darken);
-        }
+        // 13.5.0: the darken layer is baked into the ServiceBackground, the fill carries it
+        canvas.drawRoundRect(pill, radius, radius, serviceFill.getPaint(ServiceType.ACTION, 1f));
 
         float centerY = pill.centerY();
         float markHeight = dpf2(MARK_HEIGHT);
