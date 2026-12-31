@@ -242,6 +242,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell shorterSwipeGesturesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShorterSwipeGestures(), LocaleController.getString(R.string.ShorterSwipeGesturesDesc)));
     private final AbstractConfigCell rearVideoMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.rearVideoMessages));
     private final AbstractConfigCell cameraMirrorFrontAttachRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCameraMirrorFrontAttach(), LocaleController.getString(R.string.CameraMirrorFrontAttachDesc)));
+    private final AbstractConfigCell muteCameraShutterRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMuteCameraShutter(), LocaleController.getString(R.string.MuteCameraShutterDesc)));
     private final AbstractConfigCell roundVideoFlashControlsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRoundVideoFlashControls(), LocaleController.getString(R.string.RoundVideoFlashControlsDesc)));
     private final AbstractConfigCell roundVideoStabilizationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRoundVideoStabilization(), LocaleController.getString(R.string.RoundVideoStabilizationDesc)));
     private final AbstractConfigCell roundVideoMirrorFrontRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRoundVideoMirrorFront(), LocaleController.getString(R.string.RoundVideoMirrorFrontDesc)));

@@ -2764,6 +2764,13 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    // entinyGram bb6be2fc/7f5b2f4c: mute the in-app camera shutter sound where Android allows it
+    val muteCameraShutter =
+        addConfig(
+            "MuteCameraShutter",
+            ConfigItem.configTypeBool,
+            false
+        )
     // mirror the front camera in the round video message recorder
     val roundVideoMirrorFront =
         addConfig(

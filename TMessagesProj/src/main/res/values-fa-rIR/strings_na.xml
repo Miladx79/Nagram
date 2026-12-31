@@ -1075,6 +1075,8 @@
     <string name="VideoOriginalQualityDesc">یک گزینهٔ «اصلی» به انتخاب کیفیت ویدیو اضافه می‌کند: ویدیو بدون فشرده‌سازی دوباره و بدون تغییر فرمت، همان‌طور که هست فرستاده می‌شود. اگر صدا خاموش باشد، فقط صدای ویدیو حذف می‌شود، آن هم بدون انکد دوباره</string>
     <string name="CameraMirrorFrontAttach">قرینه کردن دوربین جلو در دوربین پیوست</string>
     <string name="CameraMirrorFrontAttachDesc">پیش‌نمایش دوربین جلو و عکس یا ویدیوی گرفته‌شده را به‌صورت افقی قرینه می‌کند</string>
+    <string name="MuteCameraShutter">بی‌صدا کردن شاتر دوربین</string>
+    <string name="MuteCameraShutterDesc">صدای شاتر هنگام گرفتن عکس با دوربین داخلی برنامه را قطع می‌کند، در صورتی که دستگاه و منطقه اجازه دهند</string>
     <string name="RoundVideoMirrorFront">قرینه کردن دوربین جلو در ویدیومسیج</string>
     <string name="RoundVideoMirrorFrontDesc">پیش‌نمایش دوربین جلو و ویدیومسیج ضبط‌شده را به‌صورت افقی قرینه می‌کند</string>
     <string name="PlayOriginalVideo">پخش ویدیوها با کیفیت اصلی</string>

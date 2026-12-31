@@ -1081,6 +1081,8 @@
     <string name="VideoOriginalQualityDesc">Adds an “Original” checkbox to the video quality picker: the video is sent as is, without re-encoding or format change. With sound off, only the audio track is removed, also without re-encoding</string>
     <string name="CameraMirrorFrontAttach">Mirror front camera in attach camera</string>
     <string name="CameraMirrorFrontAttachDesc">Horizontally flip the front camera preview and the captured photo or video</string>
+    <string name="MuteCameraShutter">Mute camera shutter</string>
+    <string name="MuteCameraShutterDesc">Silence the shutter sound when taking photos with the in-app camera, where the device and region allow it</string>
     <string name="RoundVideoMirrorFront">Mirror front camera in video messages</string>
     <string name="RoundVideoMirrorFrontDesc">Horizontally flip the front camera preview and the recorded video message</string>
     <string name="PlayOriginalVideo">Play videos in original quality</string>

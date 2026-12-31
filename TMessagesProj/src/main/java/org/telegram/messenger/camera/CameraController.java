@@ -408,6 +408,7 @@ public class CameraController implements MediaRecorder.OnInfoListener {
             final boolean flipFront = session.isFlipFront();
             Camera camera = info.camera;
             try {
+                xyz.nextalone.nagram.helper.CameraShutterHelper.apply(camera);
                 camera.takePicture(null, null, (data, camera1) -> {
                     Bitmap bitmap = null;
                     int orientation = 0;
