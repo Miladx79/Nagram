@@ -19,6 +19,7 @@ import org.telegram.messenger.R
 import org.telegram.messenger.SendMessagesHelper
 import org.telegram.tgnet.ConnectionsManager
 import org.telegram.tgnet.RequestDelegate
+import org.telegram.tgnet.TLMethod
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
 import org.telegram.tgnet.tl.TL_iv
@@ -208,8 +209,10 @@ object RichCopyHelper {
         val asText = { sendRichAsText(account, rich, source, peer, replyTop, notify, scheduleDate, mono) }
         val inputs = {
             ArrayList<TLObject>().apply {
-                request.rich_message.photos?.let { addAll(it) }
-                request.rich_message.documents?.let { addAll(it) }
+                (request.rich_message as? TLGen_InputRichMessage_inputRichMessage)?.let { input ->
+                    input.photos?.let { addAll(it) }
+                    input.documents?.let { addAll(it) }
+                }
             }
         }
         send(account, source, request, inputs, asText)
@@ -257,7 +260,7 @@ object RichCopyHelper {
         val helper = SendMessagesHelper.getInstance(account)
         val refresh = ArrayList<TLObject>()
         val reply = replyTo(account, replyTop, mono)
-        val request: TLObject = if (media.size == 1) {
+        val request: TLMethod<*> = if (media.size == 1) {
             TLRPC.TL_messages_sendMedia().also {
                 it.peer = inputPeer
                 it.media = toInputMedia(media[0], refresh)
@@ -303,7 +306,7 @@ object RichCopyHelper {
     }
 
     /** sends the request, refreshes stale file references once and calls [fallback] when it still fails */
-    private fun send(account: Int, parent: MessageObject, request: TLObject, inputs: () -> List<TLObject>, fallback: () -> Unit) {
+    private fun send(account: Int, parent: MessageObject, request: TLMethod<*>, inputs: () -> List<TLObject>, fallback: () -> Unit) {
         var fallbackDone = false
         var retried = false
         val runFallback = Runnable {
@@ -344,7 +347,7 @@ object RichCopyHelper {
         }
     }
 
-    private fun post(account: Int, request: TLObject, onError: (TLRPC.TL_error?) -> Unit) {
+    private fun post(account: Int, request: TLMethod<*>, onError: (TLRPC.TL_error?) -> Unit) {
         ConnectionsManager.getInstance(account).sendRequest(request, RequestDelegate { response, error ->
             if (error == null && response is TLGen_Updates) {
                 AndroidUtilities.runOnUIThread {

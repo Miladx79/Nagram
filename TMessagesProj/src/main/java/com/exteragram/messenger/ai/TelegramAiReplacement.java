@@ -12,7 +12,6 @@ import org.telegram.messenger.Utilities;
 
 import xyz.nextalone.nagram.NaConfig;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_aicompose;
 
 import java.util.Locale;
 
@@ -134,7 +133,7 @@ public abstract class TelegramAiReplacement {
         return sb.toString().trim();
     }
 
-    private static String styleOf(TLInputAiComposeToneHelper.of inputTone, TLGen_AiComposeTone tone) {
+    private static String styleOf(TLGen_InputAiComposeTone inputTone, TLGen_AiComposeTone tone) {
         if (inputTone instanceof TLGen_InputAiComposeTone_inputAiComposeToneSingleUse) {
             String prompt = ((TLGen_InputAiComposeTone_inputAiComposeToneSingleUse) inputTone).custom_prompt;
             return TextUtils.isEmpty(prompt) ? null : "following this style: " + prompt;

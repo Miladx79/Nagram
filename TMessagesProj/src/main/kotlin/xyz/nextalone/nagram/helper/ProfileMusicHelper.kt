@@ -15,6 +15,7 @@ import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
 import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.ConnectionsManager
+import org.telegram.tgnet.TLMethod
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.BaseFragment
@@ -125,13 +126,13 @@ object ProfileMusicHelper {
     private fun fetchMessage(account: Int, dialogId: Long, messageId: Int, callback: (TLRPC.Message?) -> Unit) {
         val controller = MessagesController.getInstance(account)
         val chat = if (DialogObject.isChatDialog(dialogId)) controller.getChat(-dialogId) else null
-        val req: TLObject = if (ChatObject.isChannel(chat)) {
+        val req: TLMethod<*> = if (ChatObject.isChannel(chat)) {
             TLMethod_channels_getMessages().apply {
                 channel = controller.getInputChannel(-dialogId)
-                id.add(messageId)
+                id.add(MessagesController.getInputMessage(messageId))
             }
         } else {
-            TLMethod_messages_getMessages().apply { id.add(messageId) }
+            TLMethod_messages_getMessages().apply { id.add(MessagesController.getInputMessage(messageId)) }
         }
         ConnectionsManager.getInstance(account).sendRequest(req) { response, _ ->
             val fresh = (response as? TLGen_messages_Messages)?.messages?.firstOrNull { it.id == messageId }

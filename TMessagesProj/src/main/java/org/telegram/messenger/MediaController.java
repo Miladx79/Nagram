@@ -5341,6 +5341,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                     if (saveFileInternal(isMusic ? 3 : 2, composed != null ? composed : sourceFile,
                                             TextUtils.isEmpty(name) ? sourceFile.getName() : name) != null) {
                                         copiedFiles++;
+                                    }
+                                } finally {
+                                    if (composed != null) composed.delete();
                                 }
                                 finishedProgress += 100f / N;
                                 final int progress = (int) finishedProgress;
