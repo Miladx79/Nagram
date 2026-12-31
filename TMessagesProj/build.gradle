@@ -598,6 +598,3 @@ sentry {
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ["-Xmaxerrs", "2000"]
 }
-
-// r28 TEMP (branch only): show every javac error, not the first 100
-tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xmaxerrs', '10000'] }
