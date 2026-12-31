@@ -19,7 +19,7 @@
     <string name="FirstLast">نام، نام خانوادگی</string>
     <string name="LastFirst">نام خانوادگی، نام</string>
     <string name="TypefaceUseDefault">استفاده از فونت پیش‌فرض سیستم</string>
-    <string name="NoQuoteForward">هدایت بدون نقل قول</string>
+    <string name="NoQuoteForward">فوروارد بدون نقل قول</string>
     <string name="Repeat">تکرار</string>
     <string name="AddToSavedMessages">ذخیره پیام</string>
     <string name="CreateMention">ایجاد منشن</string>
@@ -107,9 +107,9 @@
     <string name="DisableProximityEvents">غیرفعال کردن حسگر مجاورت</string>
     <string name="IncreaseVoiceMessageQuality">افزایش کیفیت پیام‌های صوتی</string>
     <string name="SelectBetween">انتخاب از میان</string>
-    <string name="AvatarAsBackground">تصویر پروفایل به‌عنوان پس‌زمینه</string>
-    <string name="BlurAvatarBackground">محو کردن تصویر پروفایل</string>
-    <string name="DarkenAvatarBackground">تیره کردن تصویر پروفایل</string>
+    <string name="AvatarAsBackground">آواتار به‌عنوان پس‌زمینه</string>
+    <string name="BlurAvatarBackground">محو کردن آواتار</string>
+    <string name="DarkenAvatarBackground">تیره کردن آواتار</string>
     <string name="ProviderDeepLTranslate">مترجم DeepL</string>
     <string name="ProviderMicrosoftTranslator">مترجم مایکروسافت</string>
     <string name="ProviderBingTranslator">مترجم Bing</string>

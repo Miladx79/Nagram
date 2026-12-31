@@ -60,6 +60,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck2;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
+import tw.nekomimi.nekogram.NekoConfig;
 import xyz.nextalone.nagram.NaConfig;
 
 public class GhostModeActivity extends BaseNekoXfSettingsActivity {
@@ -175,13 +176,23 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
                         ghostModeNoticeRow.bindCellGroup(cellGroup);
                         boundNewRows.add(ghostModeNoticeRow);
                         cellGroup.rows.addAll(toggleRowIndex + 1, boundNewRows);
-                        addRowsToMap(cellGroup);
                         adapter.notifyItemRangeInserted(toggleRowIndex + 1, visibleCheckBox.size() + 1);
+                        // the notice under the options already closes the section
+                        int dividerIndex = cellGroup.rows.indexOf(ghostEssentialsDividerRow);
+                        if (dividerIndex >= 0) {
+                            cellGroup.rows.remove(dividerIndex);
+                            adapter.notifyItemRemoved(dividerIndex);
+                        }
+                        addRowsToMap(cellGroup);
                     } else {
                         cellGroup.rows.removeAll(getCheckBox());
                         cellGroup.rows.remove(ghostModeNoticeRow);
-                        addRowsToMap(cellGroup);
                         adapter.notifyItemRangeRemoved(toggleRowIndex + 1, visibleCheckBox.size() + 1);
+                        if (!cellGroup.rows.contains(ghostEssentialsDividerRow)) {
+                            cellGroup.rows.add(toggleRowIndex + 1, ghostEssentialsDividerRow);
+                            adapter.notifyItemInserted(toggleRowIndex + 1);
+                        }
+                        addRowsToMap(cellGroup);
                     }
                     adapter.notifyItemChanged(toggleRowIndex);
                 }
@@ -189,31 +200,42 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
 
     private final ArrayList<ConfigCellCheckBox> ghostModeCheckBoxRows = ((ConfigCellTextCheck2) ghostModeToggleRow).getCheckBox();
 
-    private final AbstractConfigCell markReadAfterSendRow = cellGroup.appendCell(new ConfigCellCustom("MarkReadAfterSend", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
-    private final AbstractConfigCell markReadAfterSendNoticeRow = cellGroup.appendCell(new ConfigCellCustom("MarkReadAfterSendNotice", CellGroup.ITEM_TYPE_TEXT, false));
-    private final AbstractConfigCell useScheduledMessagesRow = cellGroup.appendCell(new ConfigCellCustom("UseScheduledMessages", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
-    private final AbstractConfigCell useScheduledMessagesNoticeRow = cellGroup.appendCell(new ConfigCellCustom("UseScheduledMessagesDescription", CellGroup.ITEM_TYPE_TEXT, false));
-    private final AbstractConfigCell sendWithoutSoundRow = cellGroup.appendCell(new ConfigCellCustom("SendWithoutSoundByDefault", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.SilentMessageByDefault));
-    private final AbstractConfigCell sendWithoutSoundNoticeRow = cellGroup.appendCell(new ConfigCellCustom("SendWithoutSoundRowNotice", CellGroup.ITEM_TYPE_TEXT, false));
-    private final AbstractConfigCell suggestGhostBeforeStoryRow = cellGroup.appendCell(new ConfigCellCustom("SuggestGhostModeBeforeViewingStory", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
-    private final AbstractConfigCell suggestGhostBeforeStoryNoticeRow = cellGroup.appendCell(new ConfigCellCustom("SuggestGhostModeBeforeViewingStoryDescription", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell ghostEssentialsDividerRow = cellGroup.appendCell(new ConfigCellDivider());
 
-    // ghost mode extras (entinyGram): local reads, seen mentions, story prompt
-    private final AbstractConfigCell headerGhostReadRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostOverrideReadTitle)));
-    private final AbstractConfigCell ghostMarkReadLocallyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostMarkReadLocally(), getString(R.string.GhostMarkReadLocallyInfo)));
-    private final AbstractConfigCell ghostHideSeenMentionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostHideSeenMentions(), getString(R.string.GhostHideSeenMentionsInfo)));
-    private final AbstractConfigCell ghostStoryAlertRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostStoryAlert(), getString(R.string.GhostStoryAlertInfo)));
-    private final AbstractConfigCell ghostReadFeedbackRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostReadFeedback(), getString(R.string.GhostReadFeedbackInfo)));
-    private final AbstractConfigCell ghostReadDividerRow = cellGroup.appendCell(new ConfigCellDivider());
-    // per-chat overrides (read / typing / live), also in the chat and profile menus
-    private final AbstractConfigCell ghostOverridesRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "GhostOverrides", getString(R.string.GhostOverrides), R.drawable.msg_customize, false, () -> presentFragment(new GhostChatOverridesActivity())));
-    private final AbstractConfigCell ghostOverridesHintRow = cellGroup.appendCell(new ConfigCellCustom("GhostOverridesHint", CellGroup.ITEM_TYPE_TEXT, false));
-    // which chat types the global ghost mode covers (moved here from the AyuGram moments page)
+    // which chat types the global ghost mode covers, and per-chat overrides (read / typing / live), also in the chat and profile menus
     private final AbstractConfigCell headerGhostScopeRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostScope)));
     private final AbstractConfigCell ghostScopeUsersRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeUsers()));
     private final AbstractConfigCell ghostScopeGroupsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeGroups()));
     private final AbstractConfigCell ghostScopeChannelsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostScopeChannels()));
     private final AbstractConfigCell ghostScopeInfoRow = cellGroup.appendCell(new ConfigCellCustom("GhostScopeInfo", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell ghostOverridesRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "GhostOverrides", getString(R.string.GhostOverrides), R.drawable.msg_customize, false, () -> presentFragment(new GhostChatOverridesActivity())));
+    private final AbstractConfigCell ghostOverridesHintRow = cellGroup.appendCell(new ConfigCellCustom("GhostOverridesHint", CellGroup.ITEM_TYPE_TEXT, false));
+
+    // entinyGram GhostModeSettingsActivity: Sending
+    private final AbstractConfigCell headerGhostSendingRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostSendingHeader)));
+    private final AbstractConfigCell useScheduledMessagesRow = cellGroup.appendCell(new ConfigCellCustom("UseScheduledMessages", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell useScheduledMessagesNoticeRow = cellGroup.appendCell(new ConfigCellCustom("UseScheduledMessagesDescription", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell sendWithoutSoundRow = cellGroup.appendCell(new ConfigCellCustom("SendWithoutSoundByDefault", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.SilentMessageByDefault));
+    private final AbstractConfigCell sendWithoutSoundNoticeRow = cellGroup.appendCell(new ConfigCellCustom("SendWithoutSoundRowNotice", CellGroup.ITEM_TYPE_TEXT, false));
+
+    // read receipts (entinyGram ghost extras: local reads, seen mentions) and the chat preview sheet (nothing is marked read)
+    private final AbstractConfigCell headerGhostReadRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostOverrideReadTitle)));
+    private final AbstractConfigCell markReadAfterSendRow = cellGroup.appendCell(new ConfigCellCustom("MarkReadAfterSend", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell markReadAfterSendNoticeRow = cellGroup.appendCell(new ConfigCellCustom("MarkReadAfterSendNotice", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell ghostMarkReadLocallyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostMarkReadLocally(), getString(R.string.GhostMarkReadLocallyInfo)));
+    private final AbstractConfigCell ghostHideSeenMentionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostHideSeenMentions(), getString(R.string.GhostHideSeenMentionsInfo)));
+    private final AbstractConfigCell ghostReadFeedbackRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostReadFeedback(), getString(R.string.GhostReadFeedbackInfo)));
+    private final AbstractConfigCell chatPreviewSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getChatPreviewSheet(), getString(R.string.ChatPreviewSheetDesc)));
+    private final AbstractConfigCell ghostReadDividerRow = cellGroup.appendCell(new ConfigCellDivider());
+
+    // stories: the ghost mode suggestion (NagramXF) and the confirmation before opening (entinyGram), side by side
+    private final AbstractConfigCell headerGhostStoriesRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostStoriesHeader)));
+    private final AbstractConfigCell suggestGhostBeforeStoryRow = cellGroup.appendCell(new ConfigCellCustom("SuggestGhostModeBeforeViewingStory", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell suggestGhostBeforeStoryNoticeRow = cellGroup.appendCell(new ConfigCellCustom("SuggestGhostModeBeforeViewingStoryDescription", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell ghostStoryAlertRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostStoryAlert(), getString(R.string.GhostStoryAlertInfo)));
+    private final AbstractConfigCell ghostStoriesDividerRow = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerGhostLiveRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostLiveHeader)));
     private final AbstractConfigCell ghostLiveAnonymousRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostLiveAnonymous()));
     private final AbstractConfigCell ghostLiveFallbackRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getGhostLiveFallback(),
             new String[]{
@@ -222,10 +244,14 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
                     getString(R.string.GhostLiveFallbackSkip),
             }, null));
     private final AbstractConfigCell ghostLiveInfoRow = cellGroup.appendCell(new ConfigCellCustom("GhostLiveInfo", CellGroup.ITEM_TYPE_TEXT, false));
-    // indicators
+
+    // indicators (entinyGram: Design) and shortcuts
     private final AbstractConfigCell headerGhostIndicatorsRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.GhostIndicatorsHeader)));
+    private final AbstractConfigCell showGhostModeStatusRow = cellGroup.appendCell(new ConfigCellCustom("GhostModeStatusIndicator", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     private final AbstractConfigCell ghostChatHeaderIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostChatHeaderIcon(), getString(R.string.GhostChatHeaderIconInfo)));
     private final AbstractConfigCell ghostChatListIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostChatListIcon(), getString(R.string.GhostChatListIconInfo)));
+    // this fork: quick ghost toggle in the side menu (Nagram XF has no such row)
+    private final AbstractConfigCell showGhostToggleInDrawerRow = cellGroup.appendCell(new ConfigCellCustom("GhostModeInDrawer", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     private final AbstractConfigCell ghostLauncherShortcutRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGhostLauncherShortcut(), getString(R.string.GhostLauncherShortcutInfo)));
     private final AbstractConfigCell ghostExtrasDividerRow = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -592,6 +618,16 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
             currentSettings.suggestGhostModeBeforeViewingStory = v;
             currentSettings.save();
             ((TextCheckCell) view).setChecked(v);
+        } else if (row == showGhostModeStatusRow) {
+            NekoConfig.showGhostModeStatus = !NekoConfig.showGhostModeStatus;
+            NekoConfig.putBoolean("showGhostModeStatus", NekoConfig.showGhostModeStatus);
+            ((TextCheckCell) view).setChecked(NekoConfig.showGhostModeStatus);
+            NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
+        } else if (row == showGhostToggleInDrawerRow) {
+            NekoConfig.showGhostToggleInDrawer = !NekoConfig.showGhostToggleInDrawer;
+            NekoConfig.putBoolean("showGhostToggleInDrawer", NekoConfig.showGhostToggleInDrawer);
+            ((TextCheckCell) view).setChecked(NekoConfig.showGhostToggleInDrawer);
+            NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
         }
     }
 
@@ -699,6 +735,14 @@ public class GhostModeActivity extends BaseNekoXfSettingsActivity {
                 bindInfoCell((TextInfoPrivacyCell) holder.itemView, getString(R.string.GhostScopeInfo));
             } else if (row == ghostLiveInfoRow) {
                 bindInfoCell((TextInfoPrivacyCell) holder.itemView, getString(R.string.GhostLiveInfo));
+            } else if (row == showGhostModeStatusRow) {
+                TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
+                textCheckCell.setEnabled(true, null);
+                textCheckCell.setTextAndCheck(getString(R.string.GhostModeStatusIndicator), NekoConfig.showGhostModeStatus, cellGroup.needSetDivider(row));
+            } else if (row == showGhostToggleInDrawerRow) {
+                TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
+                textCheckCell.setEnabled(true, null);
+                textCheckCell.setTextAndCheck(getString(R.string.GhostModeInDrawer), NekoConfig.showGhostToggleInDrawer, cellGroup.needSetDivider(row));
             }
         }
 

@@ -83,7 +83,7 @@ public class NekoLLMSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell dividerCredential = cellGroup.appendCell(new ConfigCellDivider());
 
     // --- Advanced section ---
-    private final AbstractConfigCell headerAdvanced = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("General", R.string.General)));
+    private final AbstractConfigCell headerAdvanced = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.LlmPromptModelHeader)));
     private final AbstractConfigCell llmTranslationPromptRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getLlmTranslationPrompt(), LocaleController.getString("LLMTranslationPromptNotice", R.string.LLMTranslationPromptNotice) + "\n\n" + LLMTranslator.DEFAULT_USER_PROMPT, null));
     private final AbstractConfigCell llmUseContextRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getLlmUseContext(), LocaleController.getString("LLMUseContextNotice", R.string.LLMUseContextNotice)));
     private final AbstractConfigCell llmContextSizeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getLlmContextSize(),

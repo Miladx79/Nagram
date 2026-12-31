@@ -28,7 +28,7 @@ import tw.nekomimi.nekogram.config.ConfigItem;
 public class ConfigCellSelectBox extends AbstractConfigCell {
     private final ConfigItem bindConfig;
     private final String[] selectList; // split by \n
-    private final String title;
+    private String title;
     private final Runnable onClickCustom;
     private Context ctxCustom;
     private final String key;
@@ -59,6 +59,12 @@ public class ConfigCellSelectBox extends AbstractConfigCell {
      * Shows the row as an sub-page link (SettingsPageActivity.mkSubPageButton(id, iconRes, text)):
      * TextCell with the grey icon on the left and a grey msg_arrowright chevron on the right.
      */
+    /** A shorter title than the config key's string, used where the section header already says the context. */
+    public ConfigCellSelectBox setTitle(String title) {
+        this.title = title;
+        return this;
+    }
+
     public ConfigCellSelectBox setLinkIcon(int iconRes) {
         this.linkIconRes = iconRes;
         return this;

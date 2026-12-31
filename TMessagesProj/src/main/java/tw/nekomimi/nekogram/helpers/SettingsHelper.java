@@ -79,6 +79,13 @@ public class SettingsHelper {
                 case "c":
                     fragment = nekox_fragment = new NekoChatSettingsActivity();
                     break;
+                case "chat_media":
+                case "media":
+                    fragment = nekox_fragment = new NekoChatSettingsActivity(NekoChatSettingsActivity.MODE_MEDIA);
+                    break;
+                case "appearance":
+                    fragment = nekox_fragment = new NekoGeneralSettingsActivity(NekoGeneralSettingsActivity.MODE_APPEARANCE);
+                    break;
                 case "debug":
                 case "d":
                     fragment = nekox_fragment = new NekoDebugSettingsActivity();
@@ -140,11 +147,19 @@ public class SettingsHelper {
                     return;
             }
         }
-        callback.presentFragment(fragment);
         var row = uri.getQueryParameter("r");
         if (TextUtils.isEmpty(row)) {
             row = uri.getQueryParameter("row");
         }
+        // links copied before the N-Settings redesign (round 26) name the page a row used to be on:
+        // open the page that has the row now
+        if (!TextUtils.isEmpty(row) && nekox_fragment != null && !nekox_fragment.getRowMapReverse().containsValue(row)) {
+            BaseNekoXSettingsActivity moved = findPageWithRow(row);
+            if (moved != null) {
+                fragment = nekox_fragment = moved;
+            }
+        }
+        callback.presentFragment(fragment);
         var value = uri.getQueryParameter("v");
         if (TextUtils.isEmpty(value)) {
             value = uri.getQueryParameter("value");
@@ -166,22 +181,43 @@ public class SettingsHelper {
         }
     }
 
+    /** Every N-Settings page whose rows the settings search lists, in N-Settings order. */
+    private static ArrayList<BaseNekoXSettingsActivity> createSearchablePages() {
+        ArrayList<BaseNekoXSettingsActivity> fragments = new ArrayList<>();
+        fragments.add(new NekoGeneralSettingsActivity());
+        fragments.add(new NekoGeneralSettingsActivity(NekoGeneralSettingsActivity.MODE_APPEARANCE));
+        fragments.add(new NekoGeneralSettingsActivity(NekoGeneralSettingsActivity.MODE_TRANSLATOR));
+        fragments.add(new NekoAyuMomentsSettingsActivity());
+        fragments.add(new NekoAyuSpySettingsActivity());
+        fragments.add(new GhostModeActivity());
+        fragments.add(new NekoChatSettingsActivity());
+        fragments.add(new NekoChatSettingsActivity(NekoChatSettingsActivity.MODE_MEDIA));
+        fragments.add(new NekoExperimentalSettingsActivity());
+        fragments.add(new NekoDebugSettingsActivity());
+        fragments.add(new HomeLayoutSettingsActivity());
+        return fragments;
+    }
+
+    private static BaseNekoXSettingsActivity findPageWithRow(String row) {
+        try {
+            for (BaseNekoXSettingsActivity page : createSearchablePages()) {
+                if (page.getRowMapReverse().containsValue(row)) {
+                    return page;
+                }
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return null;
+    }
+
     public interface Callback {
         void presentFragment(BaseFragment fragment);
     }
 
     public static ArrayList<SettingsSearchResult> onCreateSearchArray(Callback callback) {
         ArrayList<SettingsSearchResult> items = new ArrayList<>();
-        ArrayList<BaseNekoXSettingsActivity> fragments = new ArrayList<>();
-        fragments.add(new NekoGeneralSettingsActivity());
-        fragments.add(new NekoGeneralSettingsActivity(true));
-        fragments.add(new NekoAyuMomentsSettingsActivity());
-        fragments.add(new NekoAyuSpySettingsActivity());
-        fragments.add(new GhostModeActivity());
-        fragments.add(new NekoChatSettingsActivity());
-        fragments.add(new NekoExperimentalSettingsActivity());
-        fragments.add(new NekoDebugSettingsActivity());
-        fragments.add(new HomeLayoutSettingsActivity());
+        ArrayList<BaseNekoXSettingsActivity> fragments = createSearchablePages();
         String n_title = LocaleController.getString(R.string.N_Config);
         for (BaseNekoXSettingsActivity fragment: fragments) {
             int uid = fragment.getBaseGuid();
@@ -194,7 +230,9 @@ public class SettingsHelper {
                     continue;
                 }
                 final boolean translatorPage = fragment instanceof NekoGeneralSettingsActivity && ((NekoGeneralSettingsActivity) fragment).isTranslatorOnly();
-                int guid = uid + i + (translatorPage ? 5000 : 0);
+                final boolean appearancePage = fragment instanceof NekoGeneralSettingsActivity && ((NekoGeneralSettingsActivity) fragment).isAppearance();
+                final boolean mediaPage = fragment instanceof NekoChatSettingsActivity && ((NekoChatSettingsActivity) fragment).isMediaPage();
+                int guid = uid + i + (translatorPage ? 5000 : appearancePage ? 7000 : mediaPage ? 6000 : 0);
                 String title = LocaleController.getString(key);
                 if (title == null || title.isEmpty() || title.startsWith("LOC_ERR")) {
                     continue;
@@ -206,7 +244,11 @@ public class SettingsHelper {
                         // release builds, which made a tap on a search result do nothing)
                         BaseNekoXSettingsActivity f;
                         if (translatorPage) {
-                            f = new NekoGeneralSettingsActivity(true);
+                            f = new NekoGeneralSettingsActivity(NekoGeneralSettingsActivity.MODE_TRANSLATOR);
+                        } else if (appearancePage) {
+                            f = new NekoGeneralSettingsActivity(NekoGeneralSettingsActivity.MODE_APPEARANCE);
+                        } else if (mediaPage) {
+                            f = new NekoChatSettingsActivity(NekoChatSettingsActivity.MODE_MEDIA);
                         } else if (fragmentClass == NekoGeneralSettingsActivity.class) {
                             f = new NekoGeneralSettingsActivity();
                         } else if (fragmentClass == NekoChatSettingsActivity.class) {
@@ -234,7 +276,7 @@ public class SettingsHelper {
                     }
                 };
                 SettingsSearchResult result = new SettingsSearchResult(
-                        guid, title, n_title, f_title, drawable, open
+                        guid, title, mediaPage ? LocaleController.getString(R.string.Chat) : n_title, f_title, drawable, open
                 );
                 items.add(result);
             }
@@ -264,7 +306,7 @@ public class SettingsHelper {
             };
             items.add(new SettingsSearchResult(16900 + i, title, n_title, aboutTitle, R.drawable.msg_info, open));
         }
-        // AI Chat page (Nagram XF), also reachable from N-Config > Chat
+        // AI Chat page (Nagram XF), also reachable from N-Config > Translation and AI
         String aiChatTitle = LocaleController.getString(R.string.AIChat);
         if (aiChatTitle != null && !aiChatTitle.isEmpty() && !aiChatTitle.startsWith("LOC_ERR")) {
             items.add(new SettingsSearchResult(16950, aiChatTitle, n_title, null, R.drawable.ai_chat,

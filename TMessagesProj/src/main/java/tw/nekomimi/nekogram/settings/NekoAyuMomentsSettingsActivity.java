@@ -70,7 +70,7 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell spySettingsRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "AyuSpySettings", null, R.drawable.msg_bot, true, () -> presentFragment(new NekoAyuSpySettingsActivity())));
     private final AbstractConfigCell customSectionDividerRow = cellGroup.appendCell(new ConfigCellDivider());
     // ghost mode extras (chat types, live, indicators, shortcut) live on the Ghost Mode page now
-    private final AbstractConfigCell customHeaderRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.AyuMomentsCustomHeader)));
+    private final AbstractConfigCell customHeaderRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.DeletedMessagesAppearanceHeader)));
     private final AbstractConfigCell deletedMessagesPreviewRow = cellGroup.appendCell(new ConfigCellCustom("DeletedMessagesAppearancePreviewRow", ConfigCellCustom.CUSTOM_ITEM_DeletedMessagesAppearanceCard, false));
     private final AbstractConfigCell translucentDeletedMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTranslucentDeletedMessages()));
     private final AbstractConfigCell deletedMarkRow = cellGroup.appendCell(new ConfigCellCustom(NaConfig.INSTANCE.getDeletedIconStyle().getKey(), CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.DeletedMarkText));
@@ -79,11 +79,7 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell dividerCustomExperimentalRow = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell localPremiumRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.localPremium));
     private final AbstractConfigCell disableAdsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableAds));
-    private final AbstractConfigCell showGhostModeStatusRow = cellGroup.appendCell(new ConfigCellCustom("GhostModeStatusIndicator", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
-    // this fork: quick ghost toggle in the side menu (Nagram XF has no such row)
-    private final AbstractConfigCell showGhostToggleInDrawerRow = cellGroup.appendCell(new ConfigCellCustom("GhostModeInDrawer", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
-    // chat preview sheet (long-press a chat avatar, nothing is marked read)
-    private final AbstractConfigCell chatPreviewSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getChatPreviewSheet(), getString(R.string.ChatPreviewSheetDesc)));
+    // the ghost indicators and the chat preview sheet live on the Ghost Mode page (Indicators, Read receipts)
     private final AbstractConfigCell dividerCustomExperimentalBottomRow = cellGroup.appendCell(new ConfigCellDivider());
 
     public NekoAyuMomentsSettingsActivity() {
@@ -164,18 +160,6 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXfSettingsActivity {
         AbstractConfigCell row = cellGroup.rows.get(position);
         if (row == deletedMarkRow) {
             showDeletedMarkDialog();
-            return;
-        } else if (row == showGhostModeStatusRow) {
-            NekoConfig.showGhostModeStatus = !NekoConfig.showGhostModeStatus;
-            NekoConfig.putBoolean("showGhostModeStatus", NekoConfig.showGhostModeStatus);
-            ((TextCheckCell) view).setChecked(NekoConfig.showGhostModeStatus);
-            NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
-            return;
-        } else if (row == showGhostToggleInDrawerRow) {
-            NekoConfig.showGhostToggleInDrawer = !NekoConfig.showGhostToggleInDrawer;
-            NekoConfig.putBoolean("showGhostToggleInDrawer", NekoConfig.showGhostToggleInDrawer);
-            ((TextCheckCell) view).setChecked(NekoConfig.showGhostToggleInDrawer);
-            NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);
             return;
         }
         super.onCustomCellClick(view, position, x, y);
@@ -443,14 +427,6 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXfSettingsActivity {
             } else if (row == deletedMarkColorRow) {
                 DeletedMessagesColorPickerCell colorPickerCell = (DeletedMessagesColorPickerCell) holder.itemView;
                 colorPickerCell.setSelectedColorId(NaConfig.INSTANCE.getDeletedIconColor().Int(), false);
-            } else if (row == showGhostModeStatusRow) {
-                TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
-                textCheckCell.setEnabled(true, null);
-                textCheckCell.setTextAndCheck(getString(R.string.GhostModeStatusIndicator), NekoConfig.showGhostModeStatus, cellGroup.needSetDivider(row));
-            } else if (row == showGhostToggleInDrawerRow) {
-                TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
-                textCheckCell.setEnabled(true, null);
-                textCheckCell.setTextAndCheck(getString(R.string.GhostModeInDrawer), NekoConfig.showGhostToggleInDrawer, cellGroup.needSetDivider(row));
             }
         }
     }

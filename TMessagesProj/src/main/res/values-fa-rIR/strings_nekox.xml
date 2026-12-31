@@ -183,7 +183,7 @@
     <string name="DisableVibration">غیرفعال کردن لرزش</string>
     <string name="IgnoreContentRestrictions">نادیده گرفتن محدودیت‌های محتوا</string>
     <string name="IgnoreContentRestrictionsNotice">محدودیت‌های پخش روی پیام‌ها نادیده گرفته می‌شود.</string>
-    <string name="SendCommentAfterForward">ارسال نظر پس از هدایت</string>
+    <string name="SendCommentAfterForward">ارسال نظر پس از فوروارد</string>
     <string name="UnpinMessageX">برداشتن سنجاق پیام</string>
     <string name="UnpinMessagesAll">برداشتن سنجاق همهٔ پیام‌ها</string>
     <string name="DismissForYourself">پنهان کردن فقط برای خودم</string>

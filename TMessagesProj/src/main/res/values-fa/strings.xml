@@ -843,7 +843,7 @@
     <string name="ExternalStorage">فضای ذخیره‌سازی خارجی</string>
     <string name="SystemRoot">ریشه سیستم</string>
     <string name="SdCard">کارت حافظه</string>
-    <string name="Folder">" پوشه"</string>
+    <string name="Folder">پوشه</string>
     <string name="RecentFiles">فایل‌های اخیر</string>
     <string name="RecentFilesAZ">فایل‌های A-Z</string>
     <string name="NoFilesFound">نتیجه‌ای یافت نشد</string>
@@ -1770,7 +1770,7 @@
     <string name="ColorOrange">نارنجی</string>
     <string name="NotificationsLedInfo">چراغ LED، یک چراغ کوچک بر روی بعضی از دستگاه‌ها است که هنگام دریافت پیام جدید، چشمک می‌زند.</string>
     <string name="PriorityInfo">حتی اگر دستگاه شما بر روی حالت مزاحم نشوید باشد اعلان‌های با اولویت بالا کار خواهند کرد.</string>
-    <string name="General">"عمومی "</string>
+    <string name="General">عمومی</string>
     <string name="NotificationsMuted">بی‌صدا</string>
     <string name="NotificationsUnmuted">صدادار</string>
     <string name="NotificationsOn">فعال</string>
@@ -1998,10 +1998,10 @@
     <string name="EmojiUseDefault">استفاده از اموجی پیش‌فرض سیستم</string>
     <string name="TelegramVersion">تلگرام برای اندروید %1$s</string>
     <string name="DebugMenu">فهرست رفع اشکال</string>
-    <string name="DebugSendLogs">ارسال گزارشات</string>
-    <string name="DebugClearLogs">پاک کردن گزارشات</string>
-    <string name="DebugMenuEnableLogs">فعال کردن گزارشات</string>
-    <string name="DebugMenuDisableLogs">غیرفعال کردن گزارشات</string>
+    <string name="DebugSendLogs">ارسال گزارش‌ها</string>
+    <string name="DebugClearLogs">پاک کردن گزارش‌ها</string>
+    <string name="DebugMenuEnableLogs">فعال کردن گزارش‌ها</string>
+    <string name="DebugMenuDisableLogs">غیرفعال کردن گزارش‌ها</string>
     <string name="DebugMenuImportContacts">وارد کردن مخاطبین</string>
     <string name="DebugMenuReloadContacts">بارگذاری مجدد مخاطبین</string>
     <string name="DebugMenuResetDialogs">بازنشانی گفتگو‌ها</string>
@@ -2025,7 +2025,7 @@
     <string name="DebugMenuDualOnToast">دوربین دوگانه فعال شد؛ مسئولیت استفاده با خودتان است</string>
     <string name="DebugMenuDualOffToast">دکمه دوربین دوگانه پنهان شد</string>
     <string name="DebugMenuUseSystemBoldFont">استفاده از قلم ضخیم سیستم</string>
-    <string name="DebugSendLastLogs">ارسال آخرین گزارشات</string>
+    <string name="DebugSendLastLogs">ارسال آخرین گزارش‌ها</string>
     <string name="FloatingDebugEnable">فعال کردن رفع اشکال شناور</string>
     <string name="CompactMode">حالت فشرده</string>
     <string name="DebugMenuLongPress">برای باز کردن فهرست رفع اشکال، دوباره نگه دارید</string>

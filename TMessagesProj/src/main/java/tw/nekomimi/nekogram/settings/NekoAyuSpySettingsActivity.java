@@ -100,17 +100,9 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
 
     private final CellGroup cellGroup = new CellGroup(this);
 
-    private final AbstractConfigCell headerSpySettings = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.AyuSpySettings)));
-    private final AbstractConfigCell saveLastSeenRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveLocalLastSeen()));
-    private final AbstractConfigCell saveLastSeenInfoRow = cellGroup.appendCell(new ConfigCellCustom("SaveLastSeenInfo", CellGroup.ITEM_TYPE_TEXT, false));
-    private final AbstractConfigCell relativeLastSeenRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRelativeLastSeen(), null, getString(R.string.AyuRelativeLastSeen)));
-    private final AbstractConfigCell saveReadDateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveReadDate()));
-    private final AbstractConfigCell saveReadDateInfoRow = cellGroup.appendCell(new ConfigCellCustom("SaveReadDateInfo", CellGroup.ITEM_TYPE_TEXT, false));
-    // FE005: contact change log (profile ⋮ > Contact changes)
-    private final AbstractConfigCell saveUserInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveUserInfo(), getString(R.string.SaveUserInfoDesc)));
-    private final AbstractConfigCell saveContactPhotosRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveContactPhotos(), getString(R.string.SaveContactPhotosDesc)));
+    // entinyGram AntiDeletionSettingsActivity: Save deleted messages / Edit history / One-time media / Saved data
+    private final AbstractConfigCell headerSpySettings = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.SpyDeletedMessagesHeader)));
     private final AbstractConfigCell enableSaveDeletedMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveDeletedMessages()));
-    private final AbstractConfigCell enableSaveEditsHistoryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveEditsHistory()));
     private final AbstractConfigCell saveExclusionsRow = cellGroup.appendCell(new ConfigCellCustom("AyuSaveExclusions", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.AyuSaveExclusions));
     private final AbstractConfigCell saveDeletedMessageForBotsUserRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveDeletedMessageForBotUser()));
     private final AbstractConfigCell saveDeletedMessageInBotChatRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveDeletedMessageForBot()));
@@ -118,6 +110,14 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell keepDeletedDialogsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepDeletedDialogs(), getString(R.string.KeepDeletedDialogsHint)));
     // Sakura2222/Nagram: cached history of channels / groups that banned or restricted you stays readable
     private final AbstractConfigCell keepBannedChannelHistoryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepBannedChannelHistory(), getString(R.string.KeepBannedChannelHistoryDesc)));
+    private final AbstractConfigCell rescueFromNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRescueFromNotifications(), getString(R.string.RescueFromNotificationsHint)));
+    private final AbstractConfigCell keepDeletedNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepDeletedNotifications(), getString(R.string.KeepDeletedNotificationsHint)));
+    // AyuGram / Nagram XF "Ayu Forward": forward kept deleted messages and messages of chats that restrict forwarding
+    // by sending them again (ToS sensitive, off by default; progress and stop in the target chat's bottom bar)
+    private final AbstractConfigCell ayuForwardRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAyuForward(), getString(R.string.AyuForwardDesc)));
+    private final AbstractConfigCell dividerDeleted = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerShowDeleted = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.SpyShowDeletedHeader)));
     // AyuGram 2026-10 (as ported in Nagram XF): saved deleted messages show up in the chat search and the profile's shared media
     private final AbstractConfigCell showDeletedInChatSearchRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowDeletedInChatSearch()));
     private final AbstractConfigCell showDeletedInSharedMediaRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowDeletedInSharedMedia(), getString(R.string.ShowDeletedInSharedMediaHint)));
@@ -125,14 +125,13 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
     // rescue from push rows, kept notifications of deleted messages (re:extera)
     private final AbstractConfigCell showDeletedReplyQuoteRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowDeletedReplyQuote(), getString(R.string.ShowDeletedReplyQuoteHint)));
     private final AbstractConfigCell showDeletionTimeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowDeletionTime(), getString(R.string.ShowDeletionTimeHint)));
+    private final AbstractConfigCell dividerShowDeleted = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerEditHistory = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.SpyEditHistoryHeader)));
+    private final AbstractConfigCell enableSaveEditsHistoryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveEditsHistory()));
     private final AbstractConfigCell editHistoryDiffRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEditHistoryDiff(), getString(R.string.EditHistoryDiffHint)));
-    private final AbstractConfigCell rescueFromNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRescueFromNotifications(), getString(R.string.RescueFromNotificationsHint)));
-    private final AbstractConfigCell keepDeletedNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepDeletedNotifications(), getString(R.string.KeepDeletedNotificationsHint)));
-    // AyuGram / Nagram XF "Ayu Forward": forward kept deleted messages and messages of chats that restrict forwarding
-    // by sending them again (ToS sensitive, off by default; progress and stop in the target chat's bottom bar)
-    private final AbstractConfigCell ayuForwardRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAyuForward(), getString(R.string.AyuForwardDesc)));
-    // Anti-deletion > One-time media
-    private final AbstractConfigCell dividerOneTime = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell dividerEditHistory = cellGroup.appendCell(new ConfigCellDivider());
+
     private final AbstractConfigCell headerOneTime = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.OneTimeHeader)));
     private final AbstractConfigCell oneTimePeekRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getOneTimePeek(), getString(R.string.OneTimePeekInfo)));
     private final AbstractConfigCell keepViewOnceMediaRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepViewOnceMedia()));
@@ -141,21 +140,36 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell keepSelfDestructTextRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepSelfDestructText()));
     private final AbstractConfigCell autoSaveOneTimeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoSaveOneTime()));
     private final AbstractConfigCell viewOnceShowNormalRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getViewOnceShowNormal()));
+    private final AbstractConfigCell dividerOneTime = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerSavedData = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.SpySavedDataHeader)));
+    private final AbstractConfigCell saveLastSeenRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveLocalLastSeen()));
+    private final AbstractConfigCell saveLastSeenInfoRow = cellGroup.appendCell(new ConfigCellCustom("SaveLastSeenInfo", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell relativeLastSeenRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRelativeLastSeen(), null, getString(R.string.AyuRelativeLastSeen)));
+    private final AbstractConfigCell saveReadDateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveReadDate()));
+    private final AbstractConfigCell saveReadDateInfoRow = cellGroup.appendCell(new ConfigCellCustom("SaveReadDateInfo", CellGroup.ITEM_TYPE_TEXT, false));
+    // FE005: contact change log (profile ⋮ > Contact changes)
+    private final AbstractConfigCell saveUserInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveUserInfo(), getString(R.string.SaveUserInfoDesc)));
+    private final AbstractConfigCell saveContactPhotosRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSaveContactPhotos(), getString(R.string.SaveContactPhotosDesc)));
     private final AbstractConfigCell dividerAttachmentsSection = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerAttachments = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.SpyAttachmentsHeader)));
     private final AbstractConfigCell saveAttachmentsRow = cellGroup.appendCell(new ConfigCellCustom("SaveAttachmentsRow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.MessageSavingSaveMedia));
     // Nagram X Turbo 0b4bfdac (eager part only): download media of deleted messages right away, within the size limits below
     private final AbstractConfigCell saveDeletedMediaEagerDownloadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnableSaveDeletedMediaEagerDownload(), getString(R.string.EnableSaveDeletedMediaEagerDownloadHint)));
     private final AbstractConfigCell attachmentFolderRow = cellGroup.appendCell(new ConfigCellCustom("AttachmentFolderRow", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.AttachmentFolder));
-    private final AbstractConfigCell dividerAttachmentLimit = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell attachmentLimitHeaderRow = cellGroup.appendCell(new ConfigCellCustom("AttachmentFolderSizeLimitHeader", CellGroup.ITEM_TYPE_HEADER, false));
     private final AbstractConfigCell attachmentLimitSliderRow = cellGroup.appendCell(new ConfigCellCustom("AttachmentFolderSizeLimitSlider", ConfigCellCustom.CUSTOM_ITEM_AttachmentSizeLimit, false, R.string.AttachmentFolderSizeLimit));
     private final AbstractConfigCell attachmentLimitInfoRow = cellGroup.appendCell(new ConfigCellCustom("AttachmentFolderSizeLimitInfo", CellGroup.ITEM_TYPE_TEXT, false));
-    private final AbstractConfigCell exportDatabaseRow = cellGroup.appendCell(new ConfigCellCustom("ExportDatabaseRow", CellGroup.ITEM_TYPE_TEXT_CHECK_ICON, true, R.string.ExportMessageDatabase));
-    private final AbstractConfigCell importDatabaseRow = cellGroup.appendCell(new ConfigCellCustom("ImportDatabaseRow", CellGroup.ITEM_TYPE_TEXT_CHECK_ICON, true, R.string.ImportMessageDatabase));
+
+    private final AbstractConfigCell headerDatabase = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.SpyDatabaseHeader)));
     // the "Deleted and edited" archive screen (search, export, selective deletion) and the auto-clear period
     private final AbstractConfigCell archiveRow = cellGroup.appendCell(new ConfigCellCustom("AyuArchiveTitle", CellGroup.ITEM_TYPE_TEXT_CHECK_ICON, true, R.string.AyuArchiveTitle));
     private final AbstractConfigCell archiveTtlRow = cellGroup.appendCell(new ConfigCellCustom("AyuArchiveTtl", CellGroup.ITEM_TYPE_TEXT_CHECK_ICON, true, R.string.AyuArchiveTtl));
+    private final AbstractConfigCell exportDatabaseRow = cellGroup.appendCell(new ConfigCellCustom("ExportDatabaseRow", CellGroup.ITEM_TYPE_TEXT_CHECK_ICON, true, R.string.ExportMessageDatabase));
+    private final AbstractConfigCell importDatabaseRow = cellGroup.appendCell(new ConfigCellCustom("ImportDatabaseRow", CellGroup.ITEM_TYPE_TEXT_CHECK_ICON, true, R.string.ImportMessageDatabase));
     private final AbstractConfigCell dividerStats = cellGroup.appendCell(new ConfigCellDivider());
+
     private final AbstractConfigCell headerStats = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.AyuStatsHeader)));
     private final AbstractConfigCell statsDeletedMessagesRow = cellGroup.appendCell(new ConfigCellCustom("AyuStatsDeletedMessages", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     // this fork: count of saved edits (Nagram XF shows deleted messages, chats, read marks and last seen)
@@ -164,6 +178,7 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
     private final AbstractConfigCell statsReadMarksRow = cellGroup.appendCell(new ConfigCellCustom("AyuStatsReadMarks", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell statsLastSeenRow = cellGroup.appendCell(new ConfigCellCustom("AyuStatsLastSeen", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell dividerClearData = cellGroup.appendCell(new ConfigCellDivider());
+
     private final AbstractConfigCell clearDataRow = cellGroup.appendCell(new ConfigCellCustom("ClearSavedDataRow", CellGroup.ITEM_TYPE_TEXT_CHECK_ICON, true, R.string.ClearSavedMessageData));
 
     public NekoAyuSpySettingsActivity() {
@@ -1072,7 +1087,7 @@ public class NekoAyuSpySettingsActivity extends BaseNekoXfSettingsActivity {
             return;
         }
         if (enabled) {
-            int index = cellGroup.rows.indexOf(enableSaveEditsHistoryRow);
+            int index = cellGroup.rows.indexOf(enableSaveDeletedMessagesRow);
             if (index >= 0 && !cellGroup.rows.contains(saveExclusionsRow)) {
                 cellGroup.rows.add(index + 1, saveExclusionsRow);
                 listAdapter.notifyItemInserted(index + 1);

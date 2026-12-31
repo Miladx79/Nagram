@@ -14,7 +14,7 @@
     <string name="EnableSaveEditsHistory">ذخیره تاریخچه ویرایش پیام‌ها</string>
     <string name="ForwardsRestrictedInfoAyuDeleted">هدایت این پیام مجاز نیست.</string>
     <string name="AyuForward">فوروارد Ayu</string>
-    <string name="AyuForwardDesc">پیام‌هایی که بعد از حذف نگه داشته شده‌اند، و پیام‌های انتخاب‌شده از چت‌هایی که فوروارد را بسته‌اند، دانلود و دوباره به‌صورت پیام جدید فرستاده می‌شوند؛ آلبوم و کپشن حفظ می‌شود. این کار خلاف قوانین تلگرام است، با مسئولیت خودتان استفاده کنید.</string>
+    <string name="AyuForwardDesc">پیام‌هایی که بعد از حذف نگه داشته شده‌اند، و پیام‌های انتخاب‌شده از گفتگوهایی که فوروارد را بسته‌اند، دانلود و دوباره به‌صورت پیام جدید فرستاده می‌شوند؛ آلبوم و کپشن حفظ می‌شود. این کار خلاف قوانین تلگرام است، با مسئولیت خودتان استفاده کنید.</string>
     <string name="ForceForwardStatusPreparingMedia">آماده‌سازی مدیا</string>
     <string name="ForceForwardStatusForwarding">در حال فوروارد %1$d/%2$d</string>
     <string name="ForceForwardStatusHoldToStop">برای توقف بزنید</string>
@@ -24,8 +24,8 @@
     <string name="ForceForwardStopped">فوروارد متوقف شد</string>
     <string name="MessageSavingSaveMedia">ذخیره رسانه‌ها</string>
     <string name="MessageSavingSaveMediaHint">برای گزینه‌های بیشتر ضربه بزنید.</string>
-    <string name="EnableSaveDeletedMediaEagerDownload">دانلود فوری مدیای پیام‌های حذف‌شده</string>
-    <string name="EnableSaveDeletedMediaEagerDownloadHint">وقتی پیامی که عکس یا فایل دارد حذف شود و مدیای آن هنوز دانلود نشده باشد، همان لحظه دانلود و نگه داشته می‌شود. اینترنت مصرف می‌کند: فقط فایل‌هایی که در محدودیت حجم وای‌فای / داده همراه «ذخیره رسانه‌ها» جا می‌شوند؛ در رومینگ یا وقتی دانلود خودکار برای شبکهٔ فعلی خاموش است چیزی دانلود نمی‌شود. خاموش: فقط مدیایی که قبلاً دانلود کرده‌اید یا بعداً باز می‌کنید نگه داشته می‌شود.</string>
+    <string name="EnableSaveDeletedMediaEagerDownload">دانلود فوری رسانهٔ پیام‌های حذف‌شده</string>
+    <string name="EnableSaveDeletedMediaEagerDownloadHint">وقتی پیامی که عکس یا فایل دارد حذف شود و رسانهٔ آن هنوز دانلود نشده باشد، همان لحظه دانلود و نگه داشته می‌شود. اینترنت مصرف می‌کند: فقط فایل‌هایی که در محدودیت حجم وای‌فای / داده همراه «ذخیره رسانه‌ها» جا می‌شوند؛ در رومینگ یا وقتی دانلود خودکار برای شبکهٔ فعلی خاموش است چیزی دانلود نمی‌شود. خاموش: فقط رسانه‌ای که قبلاً دانلود کرده‌اید یا بعداً باز می‌کنید نگه داشته می‌شود.</string>
     <string name="MessageSavingSaveMediaInPrivateChannels">… در کانال‌های خصوصی</string>
     <string name="MessageSavingSaveMediaInPrivateChats">… در گفتگوهای خصوصی</string>
     <string name="MessageSavingSaveMediaInPrivateGroups">… در گروه‌های خصوصی</string>
@@ -35,7 +35,7 @@
     <string name="SaveDeletedExclusionMenu">ذخیره حذف شده‌ها</string>
     <string name="SaveDeletedMessageForBot">ذخیره در گفتگو با ربات‌ها</string>
     <string name="SaveDeletedMessageForBotUser">ذخیره پیام‌های ربات</string>
-    <string name="TranslucentDeletedMessages">کم‌رنگ کردن پیام‌های حذف شده</string>
+    <string name="TranslucentDeletedMessages">کم‌رنگ کردن پیام‌های حذف‌شده</string>
     <string name="UseDeletedIcon">نمایش آیکون به‌جای «حذف شده»</string>
     <string name="ViewDeleted">مشاهده موارد حذف‌شده</string>
     <string name="ExportAyuDB">خروجی پایگاه داده پیام‌ها</string>
@@ -48,8 +48,8 @@
     <string name="MarkReadAfterSend">خوانده‌شدن هنگام تعامل</string>
     <string name="MarkReadAfterSendNotice">وقتی در یک گفتگو پیام می‌فرستید یا واکنش می‌گذارید، پیام‌های آن گفتگو خودکار خوانده‌شده علامت می‌خورند.</string>
     <string name="GhostModeNotice">برای قفل کردن هر گزینه، انگشت‌تان را روی آن نگه دارید؛ گزینه‌های قفل‌شده با روشن و خاموش کردن حالت روح تغییر نمی‌کنند.</string>
-    <string name="GhostModeInDrawer">میانبر در منوی اصلی</string>
-    <string name="GhostModeStatusIndicator">نماد روح کنار عنوان</string>
+    <string name="GhostModeInDrawer">میان‌بر حالت روح در منوی کناری</string>
+    <string name="GhostModeStatusIndicator">آیکون روح کنار عنوان</string>
     <string name="GhostModeEnabled">حالت روح روشن شد</string>
     <string name="GhostModeDisabled">حالت روح خاموش شد</string>
     <string name="EnableGhostMode">روشن کردن حالت روح</string>
@@ -95,8 +95,8 @@
     <string name="AttachmentFolderSizeLimitInfo">وقتی حجم پوشه پیوست‌های ذخیره‌شده از سقف بیشتر شود، قدیمی‌ترین فایل‌ها پاک می‌شوند. متن پیام‌ها باقی می‌ماند.</string>
     <string name="KeepDeletedDialogs">نگه‌داشتن گفتگوهای حذف‌شده</string>
     <string name="KeepDeletedDialogsHint">گفتگوهایی که طرف مقابل حذف کرده و گروه‌ها یا کانال‌هایی که شما را حذف یا مسدود کرده‌اند، با پیام‌های ذخیره‌شده‌شان در فهرست گفتگوها می‌مانند</string>
-    <string name="OneTimeHeader">رسانه یک‌بارمصرف</string>
-    <string name="OneTimePeek">دیده‌شده علامت نخورد</string>
+    <string name="OneTimeHeader">رسانهٔ یک‌بارمصرف</string>
+    <string name="OneTimePeek">بدون علامت دیده‌شدن</string>
     <string name="OneTimePeekInfo">باز کردن رسانه یک‌بارمصرف به فرستنده اطلاع نمی‌دهد. هر زمان خواستید مطلع شود از «علامت‌گذاری به‌عنوان دیده‌شده» در منوی پیام استفاده کنید.</string>
     <string name="OneTimeMarkViewed">علامت‌گذاری به‌عنوان دیده‌شده</string>
     <string name="KeepViewOnceMedia">نگه داشتن رسانه یک‌بار مشاهده</string>
@@ -191,7 +191,7 @@
     <string name="DeletedMarkNothing">هیچ</string>
     <string name="DeletedMarkText">نشان حذف‌شده</string>
     <string name="DeletedMarkTrashBin">سطل زباله</string>
-    <string name="DisableAds">غیرفعال‌سازی تبلیغات</string>
+    <string name="DisableAds">غیرفعال کردن تبلیغات</string>
     <string name="DontReadStoriesPackets">استوری‌ها خوانده نشوند</string>
     <string name="DontSendReadMessagePackets">پیام‌ها خوانده نشوند</string>
     <string name="ExportMessageDatabase">خروجی پایگاه داده</string>

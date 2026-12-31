@@ -69,6 +69,7 @@ import tw.nekomimi.nekogram.utils.PGPUtil;
 
 import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
+import tw.nekomimi.nekogram.helpers.TranscribeHelper;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.config.CellGroup;
 import tw.nekomimi.nekogram.config.cell.AbstractConfigCell;
@@ -82,134 +83,57 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
 
     private ValueAnimator statusBarColorAnimator;
 
+    /** N-Settings > General. */
+    public static final int MODE_GENERAL = 0;
+    /** N-Settings > Translation and AI (translator, AI tools, AI chat, voice-to-text). */
+    public static final int MODE_TRANSLATOR = 1;
+    /** N-Settings > Appearance (NagramXF layout: styles, avatars, chat blur, liquid glass). */
+    public static final int MODE_APPEARANCE = 2;
+
+    // rows of the Translation and AI page and of the Appearance page; every other row belongs to General
+    private final ArrayList<AbstractConfigCell> translatorCells = new ArrayList<>();
+    private final ArrayList<AbstractConfigCell> appearanceCells = new ArrayList<>();
+
+    private AbstractConfigCell tr(AbstractConfigCell cell) {
+        translatorCells.add(cell);
+        return cell;
+    }
+
+    private AbstractConfigCell ap(AbstractConfigCell cell) {
+        appearanceCells.add(cell);
+        return cell;
+    }
+
     private final CellGroup a = cellGroup = new CellGroup(this);
 
-    private final AbstractConfigCell avatarCornersRow = cellGroup.appendCell(new ConfigCellCustom("AvatarCorners", ConfigCellCustom.CUSTOM_ITEM_AvatarCorners, true));
-    private final AbstractConfigCell disableProfileAvatarBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableProfileAvatarBlur()));
-    private final AbstractConfigCell disableGooeyAvatarAnimationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableGooeyAvatarAnimation()));
-    private final AbstractConfigCell hidePhoneRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hidePhone));
-    private final AbstractConfigCell divider0 = cellGroup.appendCell(new ConfigCellDivider());
+    // ---- General page (N-Settings > General)
+    private final AbstractConfigCell header7 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.General)));
+    private final AbstractConfigCell disableUndoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableUndo));
+    private final AbstractConfigCell disableNumberRoundingRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableNumberRounding, "4.8K -> 4777"));
+    private final AbstractConfigCell nameOrderRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.nameOrder, new String[]{
+            LocaleController.getString("LastFirst", R.string.LastFirst),
+            LocaleController.getString("FirstLast", R.string.FirstLast)
+    }, null));
+    private final AbstractConfigCell usePersianCalendarRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.usePersianCalendar, LocaleController.getString("UsePersiancalendarInfo")));
+    private final AbstractConfigCell displayPersianCalendarByLatinRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.displayPersianCalendarByLatin));
+    private final AbstractConfigCell autoPauseVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.autoPauseVideo, LocaleController.getString("AutoPauseVideoAbout")));
+    private final AbstractConfigCell inappCameraRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.inappCamera));
+    private final AbstractConfigCell useSystemUnlockRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemUnlock()));
+    private final AbstractConfigCell customSavePathRow = cellGroup.appendCell(new ConfigCellTextInput(null, NekoConfig.customSavePath,
+            LocaleController.getString("customSavePathHint", R.string.customSavePathHint), null,
+            (input) -> input.matches("^[A-za-z0-9.]{1,255}$") || input.isEmpty() ? input : (String) NekoConfig.customSavePath.defaultValue));
+    private final AbstractConfigCell divider7 = cellGroup.appendCell(new ConfigCellDivider());
 
-    private final AbstractConfigCell headerTranslation = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Translate")));
-    // NagramX-style translator options
-    private final AbstractConfigCell showTranslateRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.showTranslate, null, LocaleController.getString(R.string.ShowTranslateButton)));
-    private final AbstractConfigCell translationProviderRow = cellGroup.appendCell(new ConfigCellCustom("TranslationProvider", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell useTelegramTranslateInChatRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useTelegramTranslateInChat));
-    private final AbstractConfigCell translateToLangRow = cellGroup.appendCell(new ConfigCellCustom("TransToLang", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell translateInputToLangRow = cellGroup.appendCell(new ConfigCellCustom("TransInputToLang", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell doNotTranslateRow = cellGroup.appendCell(new ConfigCellCustom("DoNotTranslate", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell googleCloudTranslateKeyRow = cellGroup.appendCell(new ConfigCellTextDetail(NekoConfig.googleCloudTranslateKey, (view, position) -> {
-        customDialog_BottomInputString(position, NekoConfig.googleCloudTranslateKey, LocaleController.getString("GoogleCloudTransKeyNotice"), LocaleController.getString(R.string.LlmApiKey));
-    }, LocaleController.getString("UsernameEmpty", R.string.UsernameEmpty)));
-    private final AbstractConfigCell deepLxCustomApiRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getDeepLxCustomApi(), "", null));
-    private final AbstractConfigCell deepLApiKeyRow = cellGroup.appendCell(new ConfigCellTextDetail(NaConfig.INSTANCE.getDeepLApiKey(), (view, position) -> {
-        customDialog_BottomInputString(position, NaConfig.INSTANCE.getDeepLApiKey(), LocaleController.getString(R.string.DeepLApiKeyNotice), LocaleController.getString(R.string.LlmApiKey));
-    }, LocaleController.getString("UsernameEmpty", R.string.UsernameEmpty)));
-    private final AbstractConfigCell deepLFreeApiKeyRow = cellGroup.appendCell(new ConfigCellTextDetail(NaConfig.INSTANCE.getDeepLFreeApiKey(), (view, position) -> {
-        customDialog_BottomInputString(position, NaConfig.INSTANCE.getDeepLFreeApiKey(), LocaleController.getString(R.string.DeepLFreeApiKeyNotice), LocaleController.getString(R.string.LlmApiKey));
-    }, LocaleController.getString("UsernameEmpty", R.string.UsernameEmpty)));
-    private final AbstractConfigCell deepLFormalityRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getDeepLFormality(),
-            new String[]{
-                    LocaleController.getString(R.string.DeepLFormalityDefault),
-                    LocaleController.getString(R.string.DeepLFormalityMore),
-                    LocaleController.getString(R.string.DeepLFormalityLess),
-            }, null));
-    private final AbstractConfigCell llmSettingsRow = cellGroup.appendCell(new ConfigCellCustom("LLMSettings", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell hideOriginAfterTranslationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideOriginAfterTranslation()));
-    private final AbstractConfigCell autoTranslateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoTranslate(), LocaleController.getString("AutoTranslateAbout")));
-    private final AbstractConfigCell autoTranslatePollsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoTranslatePolls(), LocaleController.getString(R.string.AutoTranslatePollsAbout)));
-    private final AbstractConfigCell keepFormattingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepFormatting()));
-    private final AbstractConfigCell dividerTranslation = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell headerAiTools = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.PremiumPreviewAIEditor)));
-    private final AbstractConfigCell summarizeTextButtonRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getSummarizeTextButton(),
-            new String[]{
-                    LocaleController.getString(R.string.Default),
-                    LocaleController.getString(R.string.SummarizeTextButtonDisable),
-                    LocaleController.getString(R.string.SummarizeTextButtonAlways),
-            }, null));
-    private final AbstractConfigCell disableAiEditorRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableAiEditor()));
-    private final AbstractConfigCell dividerAiTools = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell headerMap = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramMap)));
-    private final AbstractConfigCell useOSMDroidMapRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useOSMDroidMap));
-    private final AbstractConfigCell mapDriftingFixForGoogleMapsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.mapDriftingFixForGoogleMaps));
-    private final AbstractConfigCell mapPreviewRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.mapPreviewProvider,
-            new String[]{
-                    LocaleController.getString("MapPreviewProviderTelegram", R.string.MapPreviewProviderTelegram),
-                    LocaleController.getString("MapPreviewProviderYandex", R.string.MapPreviewProviderYandex),
-                    LocaleController.getString("MapPreviewProviderNobody", R.string.MapPreviewProviderNobody)
-            }, null));
-    private final AbstractConfigCell dividerMap = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell headerConnection = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.Connection)));
-    private final AbstractConfigCell customIpStrategyRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getCustomIpStrategy(),
-            new String[]{
-                    LocaleController.getString(R.string.Default),
-                    LocaleController.getString(R.string.CustomIpStrategyIPV4),
-                    LocaleController.getString(R.string.CustomIpStrategyIPV6),
-                    LocaleController.getString(R.string.CustomIpStrategyAuto),
-            }, null));
-    private final AbstractConfigCell useSystemDNSRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useSystemDNS));
-    private final AbstractConfigCell disableProxyWhenVpnEnabledRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableProxyWhenVpnEnabled()));
-    private final AbstractConfigCell proxyLinkSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyLinkSheet(), LocaleController.getString(R.string.ProxyLinkSheetDesc)));
-    private final AbstractConfigCell proxyConnectChoiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyConnectChoice(), LocaleController.getString(R.string.ProxyConnectChoiceDesc)));
-    private final AbstractConfigCell proxyCopyShareAllRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyCopyShareAll(), LocaleController.getString(R.string.ProxyCopyShareAllDesc)));
-    private final AbstractConfigCell proxyListToolsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyListTools(), LocaleController.getString(R.string.ProxyListToolsDesc)));
-    private final AbstractConfigCell proxyAggressiveRotationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyAggressiveRotation(), LocaleController.getString(R.string.ProxyAggressiveRotationDesc)));
-    private final AbstractConfigCell proxyServerInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyServerInfo(), LocaleController.getString(R.string.ProxyServerInfoDesc)));
-    private final AbstractConfigCell customDoHRow = cellGroup.appendCell(new ConfigCellTextInput(null, NekoConfig.customDoH, "https://1.0.0.1/dns-query", null));
-//    private final AbstractConfigCell customPublicProxyIPRow = cellGroup.appendCell(new ConfigCellTextDetail(NekoConfig.customPublicProxyIP, (view, position) -> {
-//        customDialog_BottomInputString(position, NekoConfig.customPublicProxyIP, LocaleController.getString("customPublicProxyIPNotice"), "IP");
-//    }, LocaleController.getString("UsernameEmpty", R.string.UsernameEmpty)));
-private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getDefaultHlsVideoQuality(),
-        new String[]{
-                LocaleController.getString(R.string.QualityAuto),
-                LocaleController.getString(R.string.QualityOriginal),
-                LocaleController.getString(R.string.Quality1440),
-                LocaleController.getString(R.string.Quality1080),
-                LocaleController.getString(R.string.Quality720),
-                LocaleController.getString(R.string.Quality144),
-        }, null));
-    private final AbstractConfigCell dividerConnection = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell headerFolder = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Folder")));
-    private final AbstractConfigCell filterTabsPreviewRow = cellGroup.appendCell(new ConfigCellCustom("Folder", ConfigCellCustom.CUSTOM_ITEM_FilterTabsPreview, false));
-    // entinyGram 77e51200 folder groups: the switch, and "Manage folder groups" while it is on
-    private final AbstractConfigCell folderGroupsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderGroups(), LocaleController.getString(R.string.FolderGroupsInfo)));
-    private final AbstractConfigCell folderGroupsManageRow = cellGroup.appendCell(new ConfigCellCustom("FolderGroupsManage", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell hideAllTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideAllTab, LocaleController.getString("HideAllTabAbout")));
-    private final AbstractConfigCell ignoreMutedCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.ignoreMutedCount));
-    private final AbstractConfigCell ignoreFolderCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getIgnoreFolderCount()));
-    private final AbstractConfigCell suggestFolderAfterJoinRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSuggestFolderAfterJoin(), LocaleController.getString(R.string.SuggestFolderAfterJoinInfo)));
-    private final AbstractConfigCell addToFolderInFolderRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAddToFolderInFolder(), LocaleController.getString(R.string.AddToFolderInFolderInfo)));
-    private final AbstractConfigCell tabsTitleTypeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.tabsTitleType,
-            new String[]{
-                    LocaleController.getString("TabTitleTypeText", R.string.TabTitleTypeText),
-                    LocaleController.getString("TabTitleTypeIcon", R.string.TabTitleTypeIcon),
-                    LocaleController.getString("TabTitleTypeMix", R.string.TabTitleTypeMix)
-            }, null));
-    private final AbstractConfigCell tabStyleStrokeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTabStyleStroke()));
-    private final AbstractConfigCell tabStyleRow = cellGroup.appendCell(new ConfigCellSelectBox("TabStyle", NaConfig.INSTANCE.getTabStyle(),
-            new String[]{
-                    LocaleController.getString(R.string.Default),
-                    LocaleController.getString(R.string.TabStylePure),
-                    LocaleController.getString(R.string.TabStylePills),
-            }, null));
-    private final AbstractConfigCell dividerFolder = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell header_notification = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("NekoGeneralNotification")));
-    private final AbstractConfigCell disableNotificationBubblesRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableNotificationBubbles));
-    private final AbstractConfigCell topicNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTopicNotifications(), LocaleController.getString(R.string.TopicNotificationsDesc)));
-    private final AbstractConfigCell silenceNonContactsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSilenceNonContacts(), LocaleController.getString(R.string.SilenceNonContactsDesc)));
-    private final AbstractConfigCell divider_notification = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell header3 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("OpenKayChain")));
-    private final AbstractConfigCell pgpAppRow = cellGroup.appendCell(new ConfigCellCustom("OpenPGPApp", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell keyRow = cellGroup.appendCell(new ConfigCellTextDetail(NekoConfig.openPGPKeyId, (view, position) -> {
-        requestKey(new Intent(OpenPgpApi.ACTION_GET_SIGN_KEY_ID));
-    }, "0"));
-    private final AbstractConfigCell divider3 = cellGroup.appendCell(new ConfigCellDivider());
+    // profile and member list (entinyGram: Interface > Profile > User profile)
+    private final AbstractConfigCell headerProfile = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramProfileHeader)));
+    private final AbstractConfigCell showIdAndDcRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.showIdAndDc));
+    private final AbstractConfigCell showChatJoinDateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowChatJoinDate(), LocaleController.getString(R.string.ShowChatJoinDateNotice)));
+    private final AbstractConfigCell hideLinkedChannelInProfileRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideLinkedChannelInProfile(), LocaleController.getString(R.string.HideLinkedChannelInProfileNotice)));
+    private final AbstractConfigCell openByUserIdRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getOpenByUserId(), LocaleController.getString(R.string.OpenByUserIdInfo)));
+    private final AbstractConfigCell memberMessagesMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMemberMessagesMenu(), LocaleController.getString(R.string.MemberMessagesMenuDesc)));
+    private final AbstractConfigCell editOwnTagMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEditOwnTagMenu(), LocaleController.getString(R.string.EditOwnTagMenuDesc)));
+    private final AbstractConfigCell contactOriginalNameSettingsRow = cellGroup.appendCell(new ConfigCellCustom("ContactOriginalNameSettings", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell dividerProfile = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell header4 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("DialogsSettings")));
     private final AbstractConfigCell sortMenuRow = cellGroup.appendCell(new ConfigCellSelectBox("SortMenu", null, null, () -> {
@@ -223,6 +147,8 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
     }));
     private final AbstractConfigCell mediaPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.mediaPreview));
     private final AbstractConfigCell showUserIconsInChatsListRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowUserIconsInChatsList()));
+    // last message preview under a spoiler
+    private final AbstractConfigCell hideDialogPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideDialogPreview(), LocaleController.getString(R.string.HideDialogPreviewInfo)));
     private final AbstractConfigCell disableCommunityChatGroupingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableCommunityChatGrouping()));
     private final AbstractConfigCell communityAvatarTapActionRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getCommunityAvatarTapAction(),
             new String[]{
@@ -233,96 +159,41 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
     // tap a chat's avatar in the chat list to open the profile (from entinyGram)
     private final AbstractConfigCell dialogAvatarOpensProfileRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDialogAvatarOpensProfile(), LocaleController.getString(R.string.DialogAvatarOpensProfileInfo)));
     private final AbstractConfigCell openArchiveOnPullRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.openArchiveOnPull));
+    private final AbstractConfigCell doNotUnarchiveBySwipeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDoNotUnarchiveBySwipe()));
+    private final AbstractConfigCell disableChatListSwipeGestureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableChatListSwipeGesture()));
+    private final AbstractConfigCell disableBotOpenButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableBotOpenButton()));
     private final AbstractConfigCell hideFilterMuteAllRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideFilterMuteAll()));
-    // last message preview under a spoiler
-    private final AbstractConfigCell hideDialogPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideDialogPreview(), LocaleController.getString(R.string.HideDialogPreviewInfo)));
     private final AbstractConfigCell forumMarkReadFromListRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForumMarkReadFromList(), LocaleController.getString(R.string.ForumMarkReadFromListNotice)));
     private final AbstractConfigCell searchOpenLinkDirectlyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSearchOpenLinkDirectly(), LocaleController.getString(R.string.SearchOpenLinkDirectlyNotice)));
     private final AbstractConfigCell searchFoldDecoratedTextRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSearchFoldDecoratedText(), LocaleController.getString(R.string.SearchFoldDecoratedTextNotice)));
     private final AbstractConfigCell divider4 = cellGroup.appendCell(new ConfigCellDivider());
 
-    private final AbstractConfigCell header5 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramAppearance)));
-    private final AbstractConfigCell typefaceRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.typeface));
-    private final AbstractConfigCell transparentStatusBarRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.transparentStatusBar));
-    private final AbstractConfigCell iconDecorationRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getIconDecoration(), new String[]{
-            LocaleController.getString("DependsOnDate", R.string.DependsOnDate),
-            LocaleController.getString("Christmas", R.string.Christmas),
-            LocaleController.getString("Valentine", R.string.Valentine),
-            LocaleController.getString("HalloWeen", R.string.HalloWeen),
-            LocaleController.getString("DecorationNone", R.string.DecorationNone),
-    }, null));
-    private final AbstractConfigCell chatDecorationRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getChatDecoration(), new String[]{
-            LocaleController.getString("DependsOnDate", R.string.DependsOnDate),
-            LocaleController.getString("Snowflakes", R.string.Snowflakes),
-            LocaleController.getString("DecorationNone", R.string.DecorationNone),
-    }, null));
-    private final AbstractConfigCell notificationIconRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getNotificationIcon(), new String[]{
-            LocaleController.getString("Official", R.string.Official),
-            LocaleController.getString("Nagram", R.string.NekoX),
-            LocaleController.getString("Nekogram", R.string.Nekogram)
-    }, null));
-    private final AbstractConfigCell tabletModeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.tabletMode, new String[]{
-            LocaleController.getString(R.string.TabletModeDefault),
-            LocaleController.getString(R.string.TabletModeBig),
-            LocaleController.getString(R.string.Disable),
-            LocaleController.getString(R.string.TabletModeSmall)
-    }, null));
+    private final AbstractConfigCell headerFolder = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.Folder)));
+    private final AbstractConfigCell filterTabsPreviewRow = cellGroup.appendCell(new ConfigCellCustom("Folder", ConfigCellCustom.CUSTOM_ITEM_FilterTabsPreview, false));
+    private final AbstractConfigCell tabsTitleTypeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.tabsTitleType,
+            new String[]{
+                    LocaleController.getString("TabTitleTypeText", R.string.TabTitleTypeText),
+                    LocaleController.getString("TabTitleTypeIcon", R.string.TabTitleTypeIcon),
+                    LocaleController.getString("TabTitleTypeMix", R.string.TabTitleTypeMix)
+            }, null));
+    private final AbstractConfigCell tabStyleRow = cellGroup.appendCell(new ConfigCellSelectBox("TabStyle", NaConfig.INSTANCE.getTabStyle(),
+            new String[]{
+                    LocaleController.getString(R.string.Default),
+                    LocaleController.getString(R.string.TabStylePure),
+                    LocaleController.getString(R.string.TabStylePills),
+            }, null));
+    private final AbstractConfigCell tabStyleStrokeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTabStyleStroke()));
+    private final AbstractConfigCell hideAllTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideAllTab, LocaleController.getString("HideAllTabAbout")));
+    private final AbstractConfigCell ignoreMutedCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.ignoreMutedCount));
+    private final AbstractConfigCell ignoreFolderCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getIgnoreFolderCount()));
+    // entinyGram 77e51200 folder groups: the switch, and "Manage folder groups" while it is on
+    private final AbstractConfigCell folderGroupsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFolderGroups(), LocaleController.getString(R.string.FolderGroupsInfo)));
+    private final AbstractConfigCell folderGroupsManageRow = cellGroup.appendCell(new ConfigCellCustom("FolderGroupsManage", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell suggestFolderAfterJoinRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSuggestFolderAfterJoin(), LocaleController.getString(R.string.SuggestFolderAfterJoinInfo)));
+    private final AbstractConfigCell addToFolderInFolderRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAddToFolderInFolder(), LocaleController.getString(R.string.AddToFolderInFolderInfo)));
+    private final AbstractConfigCell dividerFolder = cellGroup.appendCell(new ConfigCellDivider());
 
-    private final AbstractConfigCell forceBlurInChatRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.forceBlurInChat));
-    private final AbstractConfigCell header_chatblur = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("ChatBlurAlphaValue")));
-    private final AbstractConfigCell chatBlurAlphaValueRow = cellGroup.appendCell(new ConfigCellCustom("ChatBlurAlphaValue", ConfigCellCustom.CUSTOM_ITEM_CharBlurAlpha, NekoConfig.forceBlurInChat.Bool()));
-
-    private final AbstractConfigCell disablePredictiveBackAnimationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisablePredictiveBackAnimation()));
-    private final AbstractConfigCell switchStyleRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getSwitchStyle(), new String[]{
-            LocaleController.getString(R.string.SwitchStyleTelegram),
-            LocaleController.getString(R.string.SwitchStyleModern)
-    }, null));
-    private final AbstractConfigCell divider5 = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell header6 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("PrivacyTitle")));
-    private final AbstractConfigCell disableSystemAccountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableSystemAccount));
-    private final AbstractConfigCell doNotShareMyPhoneNumberRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDoNotShareMyPhoneNumber()));
-    private final AbstractConfigCell disableSuggestionViewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableSuggestionView()));
-    private final AbstractConfigCell disableAutoWebLoginRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableAutoWebLogin()));
-    private final AbstractConfigCell sentryAnalyticsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSentryAnalytics()));
-    private final AbstractConfigCell keepDraftsLocalRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepDraftsLocal(), LocaleController.getString(R.string.KeepDraftsLocalDesc)));
-    private final AbstractConfigCell disableFeedTelemetryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableFeedTelemetry(), LocaleController.getString(R.string.DisableFeedTelemetryDesc)));
-    private final AbstractConfigCell disableCallDebugUploadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableCallDebugUpload(), LocaleController.getString(R.string.DisableCallDebugUploadDesc)));
-    private final AbstractConfigCell streamerHideOtherPhonesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHideOtherPhones(), LocaleController.getString(R.string.StreamerHideOtherPhonesDesc)));
-    private final AbstractConfigCell streamerHidePhoneInTitlesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHidePhoneInTitles(), LocaleController.getString(R.string.StreamerHidePhoneInTitlesDesc)));
-    private final AbstractConfigCell streamerHideNotificationContentRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHideNotificationContent(), LocaleController.getString(R.string.StreamerHideNotificationContentDesc)));
-    // OctoGram biometric lock for single sections
-    private final AbstractConfigCell biometricOpenArchiveRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenArchive(), LocaleController.getString(R.string.BiometricLockDesc)));
-    private final AbstractConfigCell biometricOpenSecretChatsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenSecretChats()));
-    private final AbstractConfigCell biometricOpenCallsLogRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenCallsLog()));
-    private final AbstractConfigCell biometricOpenSettingsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenSettings()));
-    // NagramXTurbo hidden chats zone (nothing changes until a zone password is set there)
-    private final AbstractConfigCell profileManagePrivacyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProfileManagePrivacy(), LocaleController.getString(R.string.ProfileManagePrivacyNotice)));
-    private final AbstractConfigCell hiddenChatsSettingsRow = cellGroup.appendCell(new ConfigCellCustom("HiddenChatsSettings", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell divider6 = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell header7 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("General")));
-    private final AbstractConfigCell customSavePathRow = cellGroup.appendCell(new ConfigCellTextInput(null, NekoConfig.customSavePath,
-            LocaleController.getString("customSavePathHint", R.string.customSavePathHint), null,
-            (input) -> input.matches("^[A-za-z0-9.]{1,255}$") || input.isEmpty() ? input : (String) NekoConfig.customSavePath.defaultValue));
-    private final AbstractConfigCell useSystemUnlockRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemUnlock()));
-    private final AbstractConfigCell disableUndoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableUndo));
-    private final AbstractConfigCell showIdAndDcRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.showIdAndDc));
-    private final AbstractConfigCell showChatJoinDateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowChatJoinDate(), LocaleController.getString(R.string.ShowChatJoinDateNotice)));
-    private final AbstractConfigCell hideLinkedChannelInProfileRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideLinkedChannelInProfile(), LocaleController.getString(R.string.HideLinkedChannelInProfileNotice)));
-    private final AbstractConfigCell contactOriginalNameSettingsRow = cellGroup.appendCell(new ConfigCellCustom("ContactOriginalNameSettings", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
-    private final AbstractConfigCell inappCameraRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.inappCamera));
-    private final AbstractConfigCell autoPauseVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.autoPauseVideo, LocaleController.getString("AutoPauseVideoAbout")));
-    private final AbstractConfigCell disableNumberRoundingRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableNumberRounding, "4.8K -> 4777"));
-    private final AbstractConfigCell nameOrderRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.nameOrder, new String[]{
-            LocaleController.getString("LastFirst", R.string.LastFirst),
-            LocaleController.getString("FirstLast", R.string.FirstLast)
-    }, null));
-    private final AbstractConfigCell usePersianCalendarRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.usePersianCalendar, LocaleController.getString("UsePersiancalendarInfo")));
-    private final AbstractConfigCell displayPersianCalendarByLatinRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.displayPersianCalendarByLatin));
-    private final AbstractConfigCell divider7 = cellGroup.appendCell(new ConfigCellDivider());
-
-    private final AbstractConfigCell headerPushService = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Notifications", R.string.Notifications)));
+    private final AbstractConfigCell headerPushService = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.Notifications)));
     private final AbstractConfigCell pushServiceTypeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getPushServiceType(), new String[]{
             LocaleController.getString(R.string.PushServiceTypeInApp),
             LocaleController.getString(R.string.PushServiceTypeFCM),
@@ -331,47 +202,234 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
     }, null));
     private final AbstractConfigCell pushServiceTypeInAppDialogRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPushServiceTypeInAppDialog()));
     private final AbstractConfigCell pushServiceTypeUnifiedGatewayRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getPushServiceTypeUnifiedGateway(), null, null, (input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getPushServiceTypeUnifiedGateway().defaultValue : input));
+    private final AbstractConfigCell disableNotificationBubblesRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableNotificationBubbles));
+    private final AbstractConfigCell topicNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTopicNotifications(), LocaleController.getString(R.string.TopicNotificationsDesc)));
+    private final AbstractConfigCell silenceNonContactsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSilenceNonContacts(), LocaleController.getString(R.string.SilenceNonContactsDesc)));
     private final AbstractConfigCell divider8 = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell header6 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.PrivacyTitle)));
+    private final AbstractConfigCell hidePhoneRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hidePhone));
+    private final AbstractConfigCell doNotShareMyPhoneNumberRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDoNotShareMyPhoneNumber()));
+    private final AbstractConfigCell disableSystemAccountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableSystemAccount));
+    private final AbstractConfigCell disableSuggestionViewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableSuggestionView()));
+    private final AbstractConfigCell disableAutoWebLoginRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableAutoWebLogin()));
+    private final AbstractConfigCell profileManagePrivacyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProfileManagePrivacy(), LocaleController.getString(R.string.ProfileManagePrivacyNotice)));
+    private final AbstractConfigCell keepDraftsLocalRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepDraftsLocal(), LocaleController.getString(R.string.KeepDraftsLocalDesc)));
+    private final AbstractConfigCell disableFeedTelemetryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableFeedTelemetry(), LocaleController.getString(R.string.DisableFeedTelemetryDesc)));
+    private final AbstractConfigCell disableCallDebugUploadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableCallDebugUpload(), LocaleController.getString(R.string.DisableCallDebugUploadDesc)));
+    private final AbstractConfigCell sentryAnalyticsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSentryAnalytics()));
+    private final AbstractConfigCell divider6 = cellGroup.appendCell(new ConfigCellDivider());
+
+    // entinyGram: Privacy > Anonymity > Hide numbers and notifications
+    private final AbstractConfigCell headerStreamer = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.StreamerModeHeader)));
+    private final AbstractConfigCell streamerHideOtherPhonesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHideOtherPhones(), LocaleController.getString(R.string.StreamerHideOtherPhonesDesc), LocaleController.getString(R.string.StreamerHideOtherPhonesShort)));
+    private final AbstractConfigCell streamerHidePhoneInTitlesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHidePhoneInTitles(), LocaleController.getString(R.string.StreamerHidePhoneInTitlesDesc), LocaleController.getString(R.string.StreamerHidePhoneInTitlesShort)));
+    private final AbstractConfigCell streamerHideNotificationContentRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStreamerHideNotificationContent(), LocaleController.getString(R.string.StreamerHideNotificationContentDesc), LocaleController.getString(R.string.StreamerHideNotificationContentShort)));
+    private final AbstractConfigCell dividerStreamer = cellGroup.appendCell(new ConfigCellDivider());
+
+    // OctoGram biometric lock for single sections; NagramXTurbo hidden chats zone
+    private final AbstractConfigCell headerLocks = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramLocksHeader)));
+    private final AbstractConfigCell biometricOpenArchiveRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenArchive(), LocaleController.getString(R.string.BiometricLockDesc)));
+    private final AbstractConfigCell biometricOpenSecretChatsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenSecretChats()));
+    private final AbstractConfigCell biometricOpenCallsLogRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenCallsLog()));
+    private final AbstractConfigCell biometricOpenSettingsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBiometricOpenSettings()));
+    // NagramXTurbo hidden chats zone (nothing changes until a zone password is set there)
+    private final AbstractConfigCell hiddenChatsSettingsRow = cellGroup.appendCell(new ConfigCellCustom("HiddenChatsSettings", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell dividerLocks = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerConnection = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.Connection)));
+    private final AbstractConfigCell customIpStrategyRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getCustomIpStrategy(),
+            new String[]{
+                    LocaleController.getString(R.string.Default),
+                    LocaleController.getString(R.string.CustomIpStrategyIPV4),
+                    LocaleController.getString(R.string.CustomIpStrategyIPV6),
+                    LocaleController.getString(R.string.CustomIpStrategyAuto),
+            }, null));
+    private final AbstractConfigCell useSystemDNSRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useSystemDNS));
+    private final AbstractConfigCell customDoHRow = cellGroup.appendCell(new ConfigCellTextInput(null, NekoConfig.customDoH, "https://1.0.0.1/dns-query", null));
+    private final AbstractConfigCell disableProxyWhenVpnEnabledRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableProxyWhenVpnEnabled()));
+private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getDefaultHlsVideoQuality(),
+        new String[]{
+                LocaleController.getString(R.string.QualityAuto),
+                LocaleController.getString(R.string.QualityOriginal),
+                LocaleController.getString(R.string.Quality1440),
+                LocaleController.getString(R.string.Quality1080),
+                LocaleController.getString(R.string.Quality720),
+                LocaleController.getString(R.string.Quality144),
+        }, null));
+    private final AbstractConfigCell dividerConnection = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerProxy = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramProxyHeader)));
+    private final AbstractConfigCell proxyLinkSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyLinkSheet(), LocaleController.getString(R.string.ProxyLinkSheetDesc)));
+    private final AbstractConfigCell proxyConnectChoiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyConnectChoice(), LocaleController.getString(R.string.ProxyConnectChoiceDesc)));
+    private final AbstractConfigCell proxyCopyShareAllRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyCopyShareAll(), LocaleController.getString(R.string.ProxyCopyShareAllDesc)));
+    private final AbstractConfigCell proxyListToolsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyListTools(), LocaleController.getString(R.string.ProxyListToolsDesc)));
+    private final AbstractConfigCell proxyAggressiveRotationRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyAggressiveRotation(), LocaleController.getString(R.string.ProxyAggressiveRotationDesc)));
+    private final AbstractConfigCell proxyServerInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getProxyServerInfo(), LocaleController.getString(R.string.ProxyServerInfoDesc)));
+    private final AbstractConfigCell dividerProxy = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerMap = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramMap)));
+    private final AbstractConfigCell useOSMDroidMapRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useOSMDroidMap));
+    private final AbstractConfigCell mapDriftingFixForGoogleMapsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.mapDriftingFixForGoogleMaps));
+    private final AbstractConfigCell mapPreviewRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.mapPreviewProvider,
+            new String[]{
+                    LocaleController.getString("MapPreviewProviderTelegram", R.string.MapPreviewProviderTelegram),
+                    LocaleController.getString("MapPreviewProviderYandex", R.string.MapPreviewProviderYandex),
+                    LocaleController.getString("MapPreviewProviderNobody", R.string.MapPreviewProviderNobody)
+            }, null));
+    private final AbstractConfigCell dividerMap = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerAutoDownload = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("AutoDownload")));
     private final AbstractConfigCell win32Row = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableAutoDownloadingWin32Executable));
     private final AbstractConfigCell archiveRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableAutoDownloadingArchive));
     private final AbstractConfigCell dividerAutoDownload = cellGroup.appendCell(new ConfigCellDivider());
 
-    // blur
-    private final AbstractConfigCell headerBlur = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.LiteOptionsBlur2)));
-    private final AbstractConfigCell disableGlareEffectsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableGlareEffects()));
-    private final AbstractConfigCell liquidGlassAngleRow = cellGroup.appendCell(new ConfigCellCustom("LiquidGlassAngle", ConfigCellCustom.CUSTOM_ITEM_LiquidGlassAngle, true));
-    private final AbstractConfigCell liquidGlassIntensityRow = cellGroup.appendCell(new ConfigCellCustom("LiquidGlassIntensity", ConfigCellCustom.CUSTOM_ITEM_LiquidGlassIntensity, true));
-    private final AbstractConfigCell materialDesign3ChatHeaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMaterialDesign3ChatHeader(), LocaleController.getString(R.string.MaterialDesign3ChatHeaderDes)));
-    private final AbstractConfigCell dividerBlur = cellGroup.appendCell(new ConfigCellDivider());
+    private final AbstractConfigCell header3 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("OpenKayChain")));
+    private final AbstractConfigCell pgpAppRow = cellGroup.appendCell(new ConfigCellCustom("OpenPGPApp", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell keyRow = cellGroup.appendCell(new ConfigCellTextDetail(NekoConfig.openPGPKeyId, (view, position) -> {
+        requestKey(new Intent(OpenPgpApi.ACTION_GET_SIGN_KEY_ID));
+    }, "0"));
+    private final AbstractConfigCell divider3 = cellGroup.appendCell(new ConfigCellDivider());
+
+    // ---- Translation and AI page (N-Settings > Translation and AI; entinyGram "Translation and AI")
+    private final AbstractConfigCell headerTranslation = tr(cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.TranslatorSettingsTitle))));
+    private final AbstractConfigCell translationProviderRow = tr(cellGroup.appendCell(new ConfigCellCustom("TranslationProvider", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true)));
+    private final AbstractConfigCell translateToLangRow = tr(cellGroup.appendCell(new ConfigCellCustom("TransToLang", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true)));
+    private final AbstractConfigCell translateInputToLangRow = tr(cellGroup.appendCell(new ConfigCellCustom("TransInputToLang", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true)));
+    private final AbstractConfigCell doNotTranslateRow = tr(cellGroup.appendCell(new ConfigCellCustom("DoNotTranslate", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true)));
+    private final AbstractConfigCell googleCloudTranslateKeyRow = tr(cellGroup.appendCell(new ConfigCellTextDetail(NekoConfig.googleCloudTranslateKey, (view, position) -> {
+        customDialog_BottomInputString(position, NekoConfig.googleCloudTranslateKey, LocaleController.getString("GoogleCloudTransKeyNotice"), LocaleController.getString(R.string.LlmApiKey));
+    }, LocaleController.getString("UsernameEmpty", R.string.UsernameEmpty))));
+    private final AbstractConfigCell deepLxCustomApiRow = tr(cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getDeepLxCustomApi(), "", null)));
+    private final AbstractConfigCell deepLApiKeyRow = tr(cellGroup.appendCell(new ConfigCellTextDetail(NaConfig.INSTANCE.getDeepLApiKey(), (view, position) -> {
+        customDialog_BottomInputString(position, NaConfig.INSTANCE.getDeepLApiKey(), LocaleController.getString(R.string.DeepLApiKeyNotice), LocaleController.getString(R.string.LlmApiKey));
+    }, LocaleController.getString("UsernameEmpty", R.string.UsernameEmpty))));
+    private final AbstractConfigCell deepLFreeApiKeyRow = tr(cellGroup.appendCell(new ConfigCellTextDetail(NaConfig.INSTANCE.getDeepLFreeApiKey(), (view, position) -> {
+        customDialog_BottomInputString(position, NaConfig.INSTANCE.getDeepLFreeApiKey(), LocaleController.getString(R.string.DeepLFreeApiKeyNotice), LocaleController.getString(R.string.LlmApiKey));
+    }, LocaleController.getString("UsernameEmpty", R.string.UsernameEmpty))));
+    private final AbstractConfigCell deepLFormalityRow = tr(cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getDeepLFormality(),
+            new String[]{
+                    LocaleController.getString(R.string.DeepLFormalityDefault),
+                    LocaleController.getString(R.string.DeepLFormalityMore),
+                    LocaleController.getString(R.string.DeepLFormalityLess),
+            }, null)));
+    private final AbstractConfigCell llmSettingsRow = tr(cellGroup.appendCell(new ConfigCellCustom("LLMSettings", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true)));
+    private final AbstractConfigCell dividerTranslation = tr(cellGroup.appendCell(new ConfigCellDivider()));
+    private final AbstractConfigCell headerTranslationOptions = tr(cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.TranslationOptionsHeader))));
+    // NagramX-style translator options
+    private final AbstractConfigCell showTranslateRow = tr(cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.showTranslate, null, LocaleController.getString(R.string.ShowTranslateButton))));
+    private final AbstractConfigCell useTelegramTranslateInChatRow = tr(cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useTelegramTranslateInChat)));
+    private final AbstractConfigCell hideOriginAfterTranslationRow = tr(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideOriginAfterTranslation())));
+    private final AbstractConfigCell autoTranslateRow = tr(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoTranslate(), LocaleController.getString("AutoTranslateAbout"))));
+    private final AbstractConfigCell autoTranslatePollsRow = tr(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoTranslatePolls(), LocaleController.getString(R.string.AutoTranslatePollsAbout))));
+    private final AbstractConfigCell keepFormattingRow = tr(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getKeepFormatting())));
+    private final AbstractConfigCell dividerTranslationOptions = tr(cellGroup.appendCell(new ConfigCellDivider()));
+    private final AbstractConfigCell headerAiTools = tr(cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramAiToolsHeader))));
+    private final AbstractConfigCell summarizeTextButtonRow = tr(cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getSummarizeTextButton(),
+            new String[]{
+                    LocaleController.getString(R.string.Default),
+                    LocaleController.getString(R.string.SummarizeTextButtonDisable),
+                    LocaleController.getString(R.string.SummarizeTextButtonAlways),
+            }, null)));
+    private final AbstractConfigCell disableAiEditorRow = tr(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableAiEditor())));
+    private final AbstractConfigCell dividerAiTools = tr(cellGroup.appendCell(new ConfigCellDivider()));
+    // AI Chat (Nagram XF): services, roles, history and web search
+    private final AbstractConfigCell aiChatRow = tr(cellGroup.appendCell(new ConfigCellTextDetailIcon("AIChat", LocaleController.getString(R.string.AIChat), LocaleController.getString(R.string.AIChatInfo), R.drawable.ai_chat, true, () ->
+            presentFragment(new com.exteragram.messenger.ai.ui.activities.AiPreferencesActivity()))));
+    private final AbstractConfigCell dividerAiChat = tr(cellGroup.appendCell(new ConfigCellDivider()));
+    // Voice-to-text with own API (Nagram XF TranscribeHelper)
+    private final AbstractConfigCell headerTranscribe = tr(cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.VoiceToTextHeader))));
+    private final AbstractConfigCell transcribeProviderRow = tr(cellGroup.appendCell(new ConfigCellSelectBox("TranscribeProviderShort", NaConfig.INSTANCE.getTranscribeProvider(), new String[]{
+            LocaleController.getString(R.string.TranscribeProviderAuto),
+            LocaleController.getString(R.string.TelegramPremium),
+            LocaleController.getString(R.string.TranscribeProviderWorkersAI),
+            LocaleController.getString(R.string.TranscribeProviderGemini),
+            LocaleController.getString(R.string.TranscribeProviderOpenAI),
+    }, null)));
+    private final AbstractConfigCell transcribeProviderCfCredentialsRow = tr(cellGroup.appendCell(new ConfigCellCustom("CloudflareCredentials", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true)));
+    private final AbstractConfigCell transcribeProviderGeminiApiKeyRow = tr(cellGroup.appendCell(new ConfigCellCustom("TranscribeProviderGeminiApiKey", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true)));
+    private final AbstractConfigCell transcribeProviderOpenAiRow = tr(cellGroup.appendCell(new ConfigCellCustom("TranscribeProviderOpenAI", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true)));
+    private final AbstractConfigCell dividerTranscribe = tr(cellGroup.appendCell(new ConfigCellDivider()));
+
+    // ---- Appearance page (N-Settings > Appearance; NagramXF NekoAppearanceSettingsActivity)
+    private final AbstractConfigCell header5 = ap(cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramAppearance))));
+    private final AbstractConfigCell typefaceRow = ap(cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.typeface)));
+    private final AbstractConfigCell transparentStatusBarRow = ap(cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.transparentStatusBar)));
+    private final AbstractConfigCell switchStyleRow = ap(cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getSwitchStyle(), new String[]{
+            LocaleController.getString(R.string.SwitchStyleTelegram),
+            LocaleController.getString(R.string.SwitchStyleModern)
+    }, null)));
+    private final AbstractConfigCell notificationIconRow = ap(cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getNotificationIcon(), new String[]{
+            LocaleController.getString("Official", R.string.Official),
+            LocaleController.getString("Nagram", R.string.NekoX),
+            LocaleController.getString("Nekogram", R.string.Nekogram)
+    }, null)));
+    private final AbstractConfigCell tabletModeRow = ap(cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.tabletMode, new String[]{
+            LocaleController.getString(R.string.TabletModeDefault),
+            LocaleController.getString(R.string.TabletModeBig),
+            LocaleController.getString(R.string.Disable),
+            LocaleController.getString(R.string.TabletModeSmall)
+    }, null)));
+    private final AbstractConfigCell iconDecorationRow = ap(cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getIconDecoration(), new String[]{
+            LocaleController.getString("DependsOnDate", R.string.DependsOnDate),
+            LocaleController.getString("Christmas", R.string.Christmas),
+            LocaleController.getString("Valentine", R.string.Valentine),
+            LocaleController.getString("HalloWeen", R.string.HalloWeen),
+            LocaleController.getString("DecorationNone", R.string.DecorationNone),
+    }, null)));
+    private final AbstractConfigCell chatDecorationRow = ap(cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getChatDecoration(), new String[]{
+            LocaleController.getString("DependsOnDate", R.string.DependsOnDate),
+            LocaleController.getString("Snowflakes", R.string.Snowflakes),
+            LocaleController.getString("DecorationNone", R.string.DecorationNone),
+    }, null)));
+    private final AbstractConfigCell disablePredictiveBackAnimationRow = ap(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisablePredictiveBackAnimation())));
+    private final AbstractConfigCell divider5 = ap(cellGroup.appendCell(new ConfigCellDivider()));
+    private final AbstractConfigCell headerAvatars = ap(cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramAvatarsHeader))));
+    private final AbstractConfigCell avatarCornersRow = ap(cellGroup.appendCell(new ConfigCellCustom("AvatarCorners", ConfigCellCustom.CUSTOM_ITEM_AvatarCorners, true)));
+    private final AbstractConfigCell disableProfileAvatarBlurRow = ap(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableProfileAvatarBlur())));
+    private final AbstractConfigCell disableGooeyAvatarAnimationRow = ap(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableGooeyAvatarAnimation())));
+    private final AbstractConfigCell divider0 = ap(cellGroup.appendCell(new ConfigCellDivider()));
+    private final AbstractConfigCell header_chatblur = ap(cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramChatBlurHeader))));
+    private final AbstractConfigCell forceBlurInChatRow = ap(cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.forceBlurInChat)));
+    private final AbstractConfigCell chatBlurAlphaValueRow = ap(cellGroup.appendCell(new ConfigCellCustom("ChatBlurAlphaValue", ConfigCellCustom.CUSTOM_ITEM_CharBlurAlpha, NekoConfig.forceBlurInChat.Bool())));
+    private final AbstractConfigCell dividerChatBlur = ap(cellGroup.appendCell(new ConfigCellDivider()));
+    private final AbstractConfigCell headerBlur = ap(cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramLiquidGlassHeader))));
+    private final AbstractConfigCell disableGlareEffectsRow = ap(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableGlareEffects())));
+    private final AbstractConfigCell liquidGlassAngleRow = ap(cellGroup.appendCell(new ConfigCellCustom("LiquidGlassAngle", ConfigCellCustom.CUSTOM_ITEM_LiquidGlassAngle, true)));
+    private final AbstractConfigCell liquidGlassIntensityRow = ap(cellGroup.appendCell(new ConfigCellCustom("LiquidGlassIntensity", ConfigCellCustom.CUSTOM_ITEM_LiquidGlassIntensity, true)));
+    private final AbstractConfigCell materialDesign3ChatHeaderRow = ap(cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMaterialDesign3ChatHeader(), LocaleController.getString(R.string.MaterialDesign3ChatHeaderDes))));
+    private final AbstractConfigCell dividerBlur = ap(cellGroup.appendCell(new ConfigCellDivider()));
 
     private ChatBlurAlphaSeekBar chatBlurAlphaSeekbar;
     private FilterTabsPreviewCell filterTabsPreviewCell;
     private AvatarCornersPreviewCell avatarCornersPreviewCell;
 
-    // true: "Translator" page (ported from NagramX) that only shows the translation section;
-    // false: General page without the translation section
-    private boolean translatorOnly;
+    private final int mode;
 
     public NekoGeneralSettingsActivity() {
-        this(false);
+        this(MODE_GENERAL);
     }
 
+    /** true: the Translation and AI page; false: General. */
     public NekoGeneralSettingsActivity(boolean translatorOnly) {
-        this.translatorOnly = translatorOnly;
+        this(translatorOnly ? MODE_TRANSLATOR : MODE_GENERAL);
+    }
+
+    public NekoGeneralSettingsActivity(int mode) {
+        this.mode = mode;
         updateRows();
     }
 
-    public boolean isTranslatorOnly() {
-        return translatorOnly;
+    public int getMode() {
+        return mode;
     }
 
-    private java.util.List<AbstractConfigCell> getTranslatorRows() {
-        return java.util.Arrays.asList(headerTranslation, showTranslateRow, translationProviderRow, useTelegramTranslateInChatRow,
-                translateToLangRow, translateInputToLangRow, doNotTranslateRow, googleCloudTranslateKeyRow, deepLxCustomApiRow,
-                deepLApiKeyRow, deepLFreeApiKeyRow, deepLFormalityRow, llmSettingsRow, hideOriginAfterTranslationRow,
-                autoTranslateRow, autoTranslatePollsRow, keepFormattingRow, dividerTranslation);
+    public boolean isTranslatorOnly() {
+        return mode == MODE_TRANSLATOR;
+    }
+
+    public boolean isAppearance() {
+        return mode == MODE_APPEARANCE;
     }
 
     // OctoGram OctoPrivacySettingsUI.checkAvailability: a lock can be turned on only with a fingerprint set up,
@@ -416,11 +474,12 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
     }
 
     private void applyTranslatorFilter() {
-        java.util.List<AbstractConfigCell> translatorRows = getTranslatorRows();
-        if (translatorOnly) {
-            cellGroup.rows.removeIf(row -> !translatorRows.contains(row));
+        if (mode == MODE_TRANSLATOR) {
+            cellGroup.rows.removeIf(row -> !translatorCells.contains(row));
+        } else if (mode == MODE_APPEARANCE) {
+            cellGroup.rows.removeIf(row -> !appearanceCells.contains(row));
         } else {
-            cellGroup.rows.removeIf(translatorRows::contains);
+            cellGroup.rows.removeIf(row -> translatorCells.contains(row) || appearanceCells.contains(row));
         }
     }
 
@@ -456,6 +515,8 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                 ((ConfigCellSelectBox) a).onClick(view);
             } else if (a instanceof ConfigCellTextInput) {
                 ((ConfigCellTextInput) a).onClick();
+            } else if (a instanceof ConfigCellTextDetailIcon) {
+                ((ConfigCellTextDetailIcon) a).onClick();
             } else if (a instanceof ConfigCellTextDetail) {
                 RecyclerListView.OnItemClickListener o = ((ConfigCellTextDetail) a).onItemClickListener;
                 if (o != null) {
@@ -571,13 +632,19 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                     presentFragment(new org.telegram.ui.RestrictedLanguagesSelectActivity());
                 } else if (position == cellGroup.rows.indexOf(nameOrderRow)) {
                     LocaleController.getInstance().recreateFormatters();
+                } else if (position == cellGroup.rows.indexOf(transcribeProviderCfCredentialsRow)) {
+                    TranscribeHelper.showCfCredentialsDialog(this);
+                } else if (position == cellGroup.rows.indexOf(transcribeProviderGeminiApiKeyRow)) {
+                    TranscribeHelper.showGeminiApiKeyDialog(this);
+                } else if (position == cellGroup.rows.indexOf(transcribeProviderOpenAiRow)) {
+                    TranscribeHelper.showOpenAiCredentialsDialog(this);
                 }
             }
         });
         listView.setOnItemLongClickListener((view, position, x, y) -> {
             var holder = listView.findViewHolderForAdapterPosition(position);
             if (holder != null && listAdapter.isEnabled(holder)) {
-                createLongClickDialog(view, NekoGeneralSettingsActivity.this, "general", position);
+                createLongClickDialog(view, NekoGeneralSettingsActivity.this, mode == MODE_TRANSLATOR ? "translator" : mode == MODE_APPEARANCE ? "appearance" : "general", position);
                 return true;
             }
             return false;
@@ -603,6 +670,8 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                         ConnectionsManager.native_setIpStrategy(a, ConnectionsManager.getIpStrategy());
                     }
                 }
+            } else if (key.equals(NaConfig.INSTANCE.getDisableBotOpenButton().getKey())) {
+                tooltip.showWithAction(0, UndoView.ACTION_NEED_RESATRT, null, null);
             } else if (key.equals(NaConfig.INSTANCE.getSwitchStyle().getKey())) {
                 Switch.invalidateAll();
             } else if (key.equals(NekoConfig.inappCamera.getKey())) {
@@ -790,13 +859,18 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
 
     @Override
     public int getDrawable() {
-        return translatorOnly ? R.drawable.msg_translate : R.drawable.msg_theme;
+        if (mode == MODE_TRANSLATOR) return R.drawable.msg_translate;
+        if (mode == MODE_APPEARANCE) return R.drawable.msg_theme;
+        return R.drawable.msg_media;
     }
 
     @Override
     public String getTitle() {
-        if (translatorOnly) {
-            return LocaleController.getString(R.string.TranslatorSettingsTitle);
+        if (mode == MODE_TRANSLATOR) {
+            return LocaleController.getString(R.string.TranslationAndAI);
+        }
+        if (mode == MODE_APPEARANCE) {
+            return LocaleController.getString(R.string.NagramAppearance);
         }
         return LocaleController.getString("General", R.string.General);
     }
@@ -870,6 +944,12 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
                             textCell.setTextAndValue(LocaleController.getString(R.string.FolderGroupsManage), "", divider);
                         } else if (position == cellGroup.rows.indexOf(hiddenChatsSettingsRow)) {
                             textCell.setTextAndValue(LocaleController.getString(R.string.HiddenChatsSettings), "", divider);
+                        } else if (position == cellGroup.rows.indexOf(transcribeProviderCfCredentialsRow)) {
+                            textCell.setTextAndValue(LocaleController.getString(R.string.CloudflareCredentials), "", divider);
+                        } else if (position == cellGroup.rows.indexOf(transcribeProviderGeminiApiKeyRow)) {
+                            textCell.setTextAndValue(LocaleController.getString(R.string.TranscribeProviderGeminiApiKey), "", divider);
+                        } else if (position == cellGroup.rows.indexOf(transcribeProviderOpenAiRow)) {
+                            textCell.setTextAndValue(LocaleController.getString(R.string.TranscribeProviderOpenAI), "", divider);
                         }
                     } else if (holder.itemView instanceof FilterTabsPreviewCell) {
                         ((FilterTabsPreviewCell) holder.itemView).updateTabs(false);
@@ -941,22 +1021,22 @@ private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCel
         cellGroup.rows.remove(googleCloudTranslateKeyRow);
 
         if (isLLMProvider) {
-            int insertIndex = cellGroup.rows.indexOf(translateInputToLangRow) + 1;
+            int insertIndex = cellGroup.rows.indexOf(doNotTranslateRow) + 1;
             cellGroup.rows.add(insertIndex, llmSettingsRow);
         } else if (isDeepLProvider) {
-            int insertIndex = cellGroup.rows.indexOf(translateInputToLangRow) + 1;
+            int insertIndex = cellGroup.rows.indexOf(doNotTranslateRow) + 1;
             cellGroup.rows.add(insertIndex, deepLxCustomApiRow);
             cellGroup.rows.add(insertIndex + 1, deepLFormalityRow);
         } else if (isDeepLOfficialProvider) {
-            int insertIndex = cellGroup.rows.indexOf(translateInputToLangRow) + 1;
+            int insertIndex = cellGroup.rows.indexOf(doNotTranslateRow) + 1;
             cellGroup.rows.add(insertIndex, deepLApiKeyRow);
             cellGroup.rows.add(insertIndex + 1, deepLFormalityRow);
         } else if (isDeepLFreeProvider) {
-            int insertIndex = cellGroup.rows.indexOf(translateInputToLangRow) + 1;
+            int insertIndex = cellGroup.rows.indexOf(doNotTranslateRow) + 1;
             cellGroup.rows.add(insertIndex, deepLFreeApiKeyRow);
             cellGroup.rows.add(insertIndex + 1, deepLFormalityRow);
         } else if (isGoogleCloudProvider) {
-            int insertIndex = cellGroup.rows.indexOf(translateInputToLangRow) + 1;
+            int insertIndex = cellGroup.rows.indexOf(doNotTranslateRow) + 1;
             cellGroup.rows.add(insertIndex, googleCloudTranslateKeyRow);
         }
 

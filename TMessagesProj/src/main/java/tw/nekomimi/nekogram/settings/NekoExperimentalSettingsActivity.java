@@ -93,58 +93,69 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
     private final CellGroup a = cellGroup = new CellGroup(this);
 
-    private final AbstractConfigCell header1 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Experiment")));
-//    private final AbstractConfigCell useSystemEmojiRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useSystemEmoji));
-//    private final AbstractConfigCell useCustomEmojiRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useCustomEmoji));
+    private final AbstractConfigCell header1 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.General)));
+    private final AbstractConfigCell navigationAnimationSpringRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNavigationAnimationSpring()));
     private final AbstractConfigCell localQuoteColorRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseLocalQuoteColor()));
     private final AbstractConfigCell channelAliasRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.channelAlias));
     private final AbstractConfigCell showChannelIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowChannelIcon()));
     private final AbstractConfigCell customCustomChannelLabelRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomChannelLabel(),
             null, null,
             (input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getCustomChannelLabel().defaultValue : input));
-
-//    private final AbstractConfigCell smoothKeyboardRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.smoothKeyboard));
-    private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader));
-    private final AbstractConfigCell fasterUploadsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFasterUploads(), LocaleController.getString(R.string.FasterUploadsDesc)));
-//    private final AbstractConfigCell proxyAutoSwitchRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.proxyAutoSwitch));
-    private final AbstractConfigCell disableFilteringRow = cellGroup.appendCell(new ConfigCellCustom("SensitiveDisableFiltering", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
-    //    private final NekomuraTGCell ignoreContentRestrictionsRow = addNekomuraTGCell(nkmrCells.new NekomuraTGTextCheck(NekoConfig.ignoreContentRestrictions, LocaleController.getString("IgnoreContentRestrictionsNotice")));
-    private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedFavedStickers, LocaleController.getString("UnlimitedFavoredStickersAbout")));
     private final AbstractConfigCell unlimitedPinnedDialogsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedPinnedDialogs, LocaleController.getString("UnlimitedPinnedDialogsAbout")));
-    private final AbstractConfigCell enableStickerPinRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enableStickerPin, LocaleController.getString("EnableStickerPinAbout")));
-    private final AbstractConfigCell useMediaStreamInVoipRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useMediaStreamInVoip));
-    private final AbstractConfigCell hdBluetoothCallAudioRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHdBluetoothCallAudio(), LocaleController.getString(R.string.HdBluetoothCallAudioDesc)));
-    private final AbstractConfigCell bluetoothCallControlsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBluetoothCallControls(), LocaleController.getString(R.string.BluetoothCallControlsDesc)));
-    private final AbstractConfigCell navigationAnimationSpringRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNavigationAnimationSpring()));
-    private final AbstractConfigCell useSystemPhotoPickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemPhotoPicker(), LocaleController.getString(R.string.UseSystemPhotoPickerDesc)));
+    private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedFavedStickers, LocaleController.getString("UnlimitedFavoredStickersAbout")));
     private final AbstractConfigCell unlimitedRecentStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedRecentStickers(), LocaleController.getString(R.string.UnlimitedRecentStickersDesc)));
     private final AbstractConfigCell unlimitedSavedGifsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedSavedGifs(), LocaleController.getString(R.string.UnlimitedSavedGifsDesc)));
+    private final AbstractConfigCell enableStickerPinRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enableStickerPin, LocaleController.getString("EnableStickerPinAbout")));
     private final AbstractConfigCell qrScanFromGalleryRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getQrScanFromGallery(), LocaleController.getString(R.string.QrScanFromGalleryDesc)));
+    private final AbstractConfigCell useSystemPhotoPickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemPhotoPicker(), LocaleController.getString(R.string.UseSystemPhotoPickerDesc)));
+    private final AbstractConfigCell disableSecondAddressRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableSecondAddress()));
     private final AbstractConfigCell divider0 = cellGroup.appendCell(new ConfigCellDivider());
 
-    
-    private final AbstractConfigCell header2 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("N_Config")));
-    private final AbstractConfigCell disableSecondAddressRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableSecondAddress()));
-    private final AbstractConfigCell forceCopyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceCopy()));
-    private final AbstractConfigCell disableFlagSecureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableFlagSecure()));
-    private final AbstractConfigCell bypassGifRestrictionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassGifRestrictions(), LocaleController.getString(R.string.BypassGifRestrictionsInfo)));
+    private final AbstractConfigCell headerConnectionSpeed = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramConnectionSpeedHeader)));
+    private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader));
+    private final AbstractConfigCell fasterUploadsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFasterUploads(), LocaleController.getString(R.string.FasterUploadsDesc)));
+    private final AbstractConfigCell dividerConnectionSpeed = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerMedia = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramExpMediaHeader)));
     private final AbstractConfigCell audioEnhanceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNoiseSuppressAndVoiceEnhance()));
-    private final AbstractConfigCell showRPCErrorRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowRPCError()));
-    private final AbstractConfigCell customArtworkApiRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomArtworkApi(), "", null));
-    private final AbstractConfigCell fakeHighPerformanceDeviceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFakeHighPerformanceDevice()));
-    private final AbstractConfigCell disableEmojiDrawLimitRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableEmojiDrawLimit()));
     private final AbstractConfigCell sendMp4DocumentAsVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSendMp4DocumentAsVideo()));
+    private final AbstractConfigCell enhancedVideoBitrateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnhancedVideoBitrate(), LocaleController.getString(R.string.EnhancedVideoBitrateDesc)));
     private final AbstractConfigCell defaultHlsVideoQualityRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getPlayerDecoder(),
             new String[]{
                     LocaleController.getString(R.string.PlayerDecoderSoftware),
                     LocaleController.getString(R.string.PlayerDecoderHardware),
                     LocaleController.getString(R.string.PlayerDecoderPerferHW),
             }, null));
-    private final AbstractConfigCell enhancedVideoBitrateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnhancedVideoBitrate(), LocaleController.getString(R.string.EnhancedVideoBitrateDesc)));
-    private final AbstractConfigCell hideProxySponsorChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideProxySponsorChannel));
+    private final AbstractConfigCell forceVideoNewRewindMethodRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceVideoNewRewindMethod()));
+    private final AbstractConfigCell customArtworkApiRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomArtworkApi(), "", null));
+    private final AbstractConfigCell useSystemAiServiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemAiService(), LocaleController.getString(R.string.UseSystemAiServiceDesc)));
+    private final AbstractConfigCell dividerMedia = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerCalls = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramCallsHeader)));
+    private final AbstractConfigCell useMediaStreamInVoipRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useMediaStreamInVoip));
+    private final AbstractConfigCell hdBluetoothCallAudioRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHdBluetoothCallAudio(), LocaleController.getString(R.string.HdBluetoothCallAudioDesc)));
+    private final AbstractConfigCell bluetoothCallControlsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBluetoothCallControls(), LocaleController.getString(R.string.BluetoothCallControlsDesc)));
+    private final AbstractConfigCell dividerCalls = cellGroup.appendCell(new ConfigCellDivider());
+
+    // entinyGram: Restrictions bypass > Content protection
+    private final AbstractConfigCell headerRestrictions = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramRestrictionsBypassHeader)));
+    private final AbstractConfigCell forceCopyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceCopy()));
+    private final AbstractConfigCell disableFlagSecureRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableFlagSecure()));
+    private final AbstractConfigCell bypassGifRestrictionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassGifRestrictions(), LocaleController.getString(R.string.BypassGifRestrictionsInfo)));
+    private final AbstractConfigCell disableFilteringRow = cellGroup.appendCell(new ConfigCellCustom("SensitiveDisableFiltering", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell dividerRestrictions = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerAdsBlocked = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramAdsBlockedHeader)));
     private final AbstractConfigCell hideSponsoredMessageRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideSponsoredMessage));
+    private final AbstractConfigCell hideProxySponsorChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideProxySponsorChannel));
     private final AbstractConfigCell ignoreBlockedRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.ignoreBlocked, LocaleController.getString("IgnoreBlockedAbout")));
     private final AbstractConfigCell ignoreBlockedRepliesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getIgnoreBlockedReplies()));
+    private final AbstractConfigCell dividerAdsBlocked = cellGroup.appendCell(new ConfigCellDivider());
+
+    private final AbstractConfigCell headerAdvanced = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramAdvancedHeader)));
+    private final AbstractConfigCell showRPCErrorRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowRPCError()));
+    private final AbstractConfigCell fakeHighPerformanceDeviceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFakeHighPerformanceDevice()));
+    private final AbstractConfigCell disableEmojiDrawLimitRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableEmojiDrawLimit()));
     private final AbstractConfigCell disableChatActionRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableChatAction));
     private final AbstractConfigCell disableChoosingStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableChoosingSticker));
     private final AbstractConfigCell openUrlOutBotWebViewRegexRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getOpenUrlOutBotWebViewRegex(),
@@ -157,12 +168,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     return "";
                 }
             }));
-    private final AbstractConfigCell useSystemAiServiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemAiService(), LocaleController.getString(R.string.UseSystemAiServiceDesc)));
     private final AbstractConfigCell fixUrlPagePreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getFixUrlPagePreview()));
-    // entinyGram: the user's own web preview replacement rules (count of rules, or Off)
-    private final ConfigCellText webPreviewReplacementsRow = (ConfigCellText) cellGroup.appendCell(new ConfigCellText("WebPreviewReplacements", webPreviewReplacementsValue(), () -> presentFragment(new xyz.nextalone.nagram.ui.WebPreviewReplacementsActivity())));
-    private final AbstractConfigCell forceTelegraphInstantViewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceTelegraphInstantView(), LocaleController.getString(R.string.ForceTelegraphInstantViewDesc)));
-    private final AbstractConfigCell forceVideoNewRewindMethodRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceVideoNewRewindMethod()));
     private final AbstractConfigCell useSystemNotificationColorRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemNotificationColor()));
     private final AbstractConfigCell divider1 = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -173,8 +179,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell inlineBotRulesRow = cellGroup.appendCell(new ConfigCellText("InlineBotRulesTitle", () -> presentFragment(new InlineBotRulesSettingActivity())));
     private final AbstractConfigCell dividerInlineBot = cellGroup.appendCell(new ConfigCellDivider());
 
-    // Story
-    private final AbstractConfigCell headerStory = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Story")));
+    private final AbstractConfigCell headerStory = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramStoryHeader)));
     private final AbstractConfigCell disableStoriesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableStories()));
     private final AbstractConfigCell disableSendReadStoriesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableSendReadStories()));
     private final AbstractConfigCell archiveStoriesFromUsersRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getArchiveStoriesFromUsers()));
@@ -405,18 +410,11 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         }
     }
 
-    private static String webPreviewReplacementsValue() {
-        return NaConfig.INSTANCE.getWebPreviewReplacementsEnabled().Bool()
-                ? String.valueOf(xyz.nextalone.nagram.helper.WebPreviewHelper.load().size())
-                : LocaleController.getString(R.string.SlowmodeOff);
-    }
-
     @Override
     public void onResume() {
         super.onResume();
         if (listAdapter != null) {
             checkSensitive();
-            webPreviewReplacementsRow.setValue(webPreviewReplacementsValue());
             listAdapter.notifyDataSetChanged();
         }
     }
@@ -572,10 +570,9 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             cellGroup.rows.remove(disableChatActionRow);
             cellGroup.rows.remove(disableChoosingStickerRow);
 
-            cellGroup.rows.remove(headerStory);
+            // the Story header stays: archive and auto-save rows are still shown under it
             cellGroup.rows.remove(disableStoriesRow);
             cellGroup.rows.remove(disableSendReadStoriesRow);
-            cellGroup.rows.remove(dividerStory);
 
             NekoConfig.enhancedFileLoader.setConfigBool(false);
             ConnectionsManager.updateEnhancedFileLoader();
@@ -587,6 +584,17 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             NaConfig.INSTANCE.getDisableSendReadStories().setConfigBool(false);
         }
 
+        removeEmptySections();
         addRowsToMap();
+    }
+
+    /** A header left without rows (its rows hidden) is removed with the divider after it. */
+    private void removeEmptySections() {
+        for (int i = cellGroup.rows.size() - 2; i >= 0; i--) {
+            if (cellGroup.rows.get(i) instanceof ConfigCellHeader && cellGroup.rows.get(i + 1) instanceof ConfigCellDivider) {
+                cellGroup.rows.remove(i + 1);
+                cellGroup.rows.remove(i);
+            }
+        }
     }
 }
