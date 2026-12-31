@@ -46,7 +46,7 @@ import org.telegram.messenger.support.customtabsclient.shared.ServiceConnection;
 import org.telegram.messenger.support.customtabsclient.shared.ServiceConnectionCallback;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -403,7 +403,7 @@ public class Browser {
 
                     Uri finalUri = uri;
                     final Runnable[] forcedIvCancel = new Runnable[1];
-                    TL_account.getWebPagePreview req = new TL_account.getWebPagePreview();
+                    TLMethod_messages_getWebPagePreview req = new TLMethod_messages_getWebPagePreview();
                     req.message = uri.toString();
                     final int reqId = ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                         final Runnable endLoading = () -> {
@@ -419,14 +419,14 @@ public class Browser {
                             }
                         };
 
-                        TLRPC.WebPage articlePage = null;
-                        if (response instanceof TL_account.webPagePreview) {
-                            final TL_account.webPagePreview preview = (TL_account.webPagePreview) response;
+                        TLGen_WebPage articlePage = null;
+                        if (response instanceof TLGen_messages_WebPagePreview) {
+                            final TLGen_messages_WebPagePreview preview = (TLGen_messages_WebPagePreview) response;
                             MessagesController.getInstance(currentAccount).putUsers(preview.users, false);
                             MessagesController.getInstance(currentAccount).putChats(preview.chats, false);
                             if (preview.media instanceof TLRPC.TL_messageMediaWebPage) {
                                 TLRPC.TL_messageMediaWebPage webPage = (TLRPC.TL_messageMediaWebPage) preview.media;
-                                if (webPage.webpage instanceof TLRPC.TL_webPage && webPage.webpage.cached_page != null) {
+                                if (webPage.webpage instanceof TLGen_WebPage_webPage && webPage.webpage.cached_page != null) {
                                     articlePage = webPage.webpage;
                                 }
                             }

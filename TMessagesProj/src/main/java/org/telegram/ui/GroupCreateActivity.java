@@ -59,6 +59,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import tw.nekomimi.nekogram.helpers.HiddenChatsHelper;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
@@ -132,7 +133,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
     private final long chatId;
     private final long channelId;
-    private TLRPC.ChatFull info;
+    private TLGen_ChatFull info;
 
     private LongSparseArray<TLObject> ignoreUsers;
 
@@ -169,9 +170,9 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
     }
 
     public interface ContactsAddActivityDelegate {
-        void didSelectUsers(ArrayList<TLRPC.User> users, int fwdCount);
+        void didSelectUsers(ArrayList<TLGen_User> users, int fwdCount);
 
-        default void needAddBot(TLRPC.User user) {
+        default void needAddBot(TLGen_User user) {
 
         }
     }
@@ -559,10 +560,10 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 }
                 Object object = cell.getObject();
                 long id;
-                if (object instanceof TLRPC.User) {
-                    id = ((TLRPC.User) object).id;
-                } else if (object instanceof TLRPC.Chat) {
-                    id = -((TLRPC.Chat) object).id;
+                if (object instanceof TLGen_User) {
+                    id = ((TLGen_User) object).id;
+                } else if (object instanceof TLGen_Chat) {
+                    id = -((TLGen_Chat) object).id;
                 } else {
                     return;
                 }
@@ -588,8 +589,8 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                         showDialog(builder.create());
                         return;
                     }
-                    if (object instanceof TLRPC.User) {
-                        TLRPC.User user = (TLRPC.User) object;
+                    if (object instanceof TLGen_User) {
+                        TLGen_User user = (TLGen_User) object;
                         if (addToGroup && user.bot) {
                             if (channelId == 0 && user.bot_nochats) {
                                 try {
@@ -600,7 +601,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                                 return;
                             }
                             if (channelId != 0) {
-                                TLRPC.Chat chat = getMessagesController().getChat(channelId);
+                                TLGen_Chat chat = getMessagesController().getChat(channelId);
                                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                                 if (ChatObject.canAddAdmins(chat)) {
                                     builder.setTitle(getString(R.string.AddBotAdminAlert));
@@ -621,8 +622,8 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                             }
                         }
                         getMessagesController().putUser(user, !searching);
-                    } else if (object instanceof TLRPC.Chat) {
-                        TLRPC.Chat chat = (TLRPC.Chat) object;
+                    } else if (object instanceof TLGen_Chat) {
+                        TLGen_Chat chat = (TLGen_Chat) object;
                         getMessagesController().putChat(chat, !searching);
                     }
                     GroupCreateSpan span = new GroupCreateSpan(searchField.editText.getContext(), object);
@@ -882,7 +883,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         ignoreUsers = users;
     }
 
-    public void setInfo(TLRPC.ChatFull chatFull) {
+    public void setInfo(TLGen_ChatFull chatFull) {
         info = chatFull;
     }
 
@@ -894,10 +895,10 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 GroupCreateUserCell cell = (GroupCreateUserCell) child;
                 Object object = cell.getObject();
                 long id;
-                if (object instanceof TLRPC.User) {
-                    id = ((TLRPC.User) object).id;
-                } else if (object instanceof TLRPC.Chat) {
-                    id = -((TLRPC.Chat) object).id;
+                if (object instanceof TLGen_User) {
+                    id = ((TLGen_User) object).id;
+                } else if (object instanceof TLGen_Chat) {
+                    id = -((TLGen_Chat) object).id;
                 } else if (object instanceof String && "premium".equalsIgnoreCase((String) object)) {
                     cell.setChecked(selectedPremium != null, true);
                     cell.setCheckBoxEnabled(true);
@@ -936,9 +937,9 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
     }
 
     private void onAddToGroupDone(int count) {
-        ArrayList<TLRPC.User> result = new ArrayList<>();
+        ArrayList<TLGen_User> result = new ArrayList<>();
         for (int a = 0; a < selectedContacts.size(); a++) {
-            TLRPC.User user = getMessagesController().getUser(selectedContacts.keyAt(a));
+            TLGen_User user = getMessagesController().getUser(selectedContacts.keyAt(a));
             result.add(user);
         }
         if (delegate2 != null) {
@@ -1015,7 +1016,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             StringBuilder stringBuilder = new StringBuilder();
             for (int a = 0; a < selectedContacts.size(); a++) {
                 long uid = selectedContacts.keyAt(a);
-                TLRPC.User user = getMessagesController().getUser(uid);
+                TLGen_User user = getMessagesController().getUser(uid);
                 if (user == null) {
                     continue;
                 }
@@ -1024,7 +1025,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 }
                 stringBuilder.append("**").append(ContactsController.formatName(user.first_name, user.last_name)).append("**");
             }
-            TLRPC.Chat chat = getMessagesController().getChat(chatId != 0 ? chatId : channelId);
+            TLGen_Chat chat = getMessagesController().getChat(chatId != 0 ? chatId : channelId);
             if (selectedContacts.size() > 5) {
                 SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder(AndroidUtilities.replaceTags(LocaleController.formatPluralString("AddManyMembersAlertNamesText", selectedContacts.size(), chat == null ? "" : chat.title)));
                 String countString = String.format("%d", selectedContacts.size());
@@ -1044,7 +1045,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 cells[0].setBackground(Theme.getSelectorDrawable(false));
                 cells[0].setMultiline(true);
                 if (selectedContacts.size() == 1) {
-                    TLRPC.User user = getMessagesController().getUser(selectedContacts.keyAt(0));
+                    TLGen_User user = getMessagesController().getUser(selectedContacts.keyAt(0));
                     cells[0].setText(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.AddOneMemberForwardMessages, UserObject.getFirstName(user))), "", true, false);
                 } else {
                     cells[0].setText(getString(R.string.AddMembersForwardMessages), "", true, false);
@@ -1060,9 +1061,9 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             showDialog(builder.create());
         } else {
             if (chatType == ChatObject.CHAT_TYPE_CHANNEL) {
-                ArrayList<TLRPC.InputUser> result = new ArrayList<>();
+                ArrayList<TLGen_InputUser> result = new ArrayList<>();
                 for (int a = 0; a < selectedContacts.size(); a++) {
-                    TLRPC.InputUser user = getMessagesController().getInputUser(getMessagesController().getUser(selectedContacts.keyAt(a)));
+                    TLGen_InputUser user = getMessagesController().getInputUser(getMessagesController().getUser(selectedContacts.keyAt(a)));
                     if (user != null) {
                         result.add(user);
                     }
@@ -1151,11 +1152,11 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
     public static class Comparator implements java.util.Comparator<TLObject> {
         private static String getName(TLObject object) {
-            if (object instanceof TLRPC.User) {
-                TLRPC.User user = (TLRPC.User) object;
+            if (object instanceof TLGen_User) {
+                TLGen_User user = (TLGen_User) object;
                 return ContactsController.formatName(user.first_name, user.last_name);
-            } else if (object instanceof TLRPC.Chat) {
-                TLRPC.Chat chat = (TLRPC.Chat) object;
+            } else if (object instanceof TLGen_Chat) {
+                TLGen_Chat chat = (TLGen_Chat) object;
                 return chat.title;
             }
             return "";
@@ -1195,9 +1196,9 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             context = ctx;
 
             final HashSet<Long> addedContacts = new HashSet<>();
-            ArrayList<TLRPC.TL_contact> arrayList = getContactsController().contacts;
+            ArrayList<TLGen_Contact> arrayList = getContactsController().contacts;
             for (int a = 0; a < arrayList.size(); a++) {
-                TLRPC.User user = getMessagesController().getUser(arrayList.get(a).user_id);
+                TLGen_User user = getMessagesController().getUser(arrayList.get(a).user_id);
                 if (user == null || user.self || user.deleted) {
                     continue;
                 }
@@ -1206,7 +1207,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             }
             if (isNeverShare || isAlwaysShare || isCall) {
                 // a copy: the hidden ones must not be removed from MessagesController's own list
-                ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>(getMessagesController().getAllDialogs());
+                ArrayList<TLGen_Dialog> dialogs = new ArrayList<>(getMessagesController().getAllDialogs());
                 for (int i = dialogs.size() - 1; i >= 0; i--) {
                     if (HiddenChatsHelper.isInvisibleDialog(currentAccount, dialogs.get(i).id)) {
                         dialogs.remove(i);
@@ -1214,11 +1215,11 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 }
                 if (isCall) {
                     for (int a = 0, N = dialogs.size(); a < N; a++) {
-                        TLRPC.Dialog dialog = dialogs.get(a);
+                        TLGen_Dialog dialog = dialogs.get(a);
                         if (!DialogObject.isUserDialog(dialog.id) || addedContacts.contains(dialog.id)) {
                             continue;
                         }
-                        TLRPC.User user = getMessagesController().getUser(dialog.id);
+                        TLGen_User user = getMessagesController().getUser(dialog.id);
                         if (user == null || UserObject.isDeleted(user) || UserObject.isUserSelf(user) || UserObject.isBot(user) || UserObject.isService(dialog.id) || MessagesController.isSupportUser(user)) {
                             continue;
                         }
@@ -1227,11 +1228,11 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                     }
                 } else {
                     for (int a = 0, N = dialogs.size(); a < N; a++) {
-                        TLRPC.Dialog dialog = dialogs.get(a);
+                        TLGen_Dialog dialog = dialogs.get(a);
                         if (!DialogObject.isChatDialog(dialog.id)) {
                             continue;
                         }
-                        TLRPC.Chat chat = getMessagesController().getChat(-dialog.id);
+                        TLGen_Chat chat = getMessagesController().getChat(-dialog.id);
                         if (chat == null || chat.migrated_to != null || ChatObject.isChannel(chat) && !chat.megagroup) {
                             continue;
                         }
@@ -1282,12 +1283,12 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             String lastName;
             if (object instanceof Letter) {
                 return ((Letter) object).letter;
-            } else if (object instanceof TLRPC.User) {
-                TLRPC.User user = (TLRPC.User) object;
+            } else if (object instanceof TLGen_User) {
+                TLGen_User user = (TLGen_User) object;
                 firstName = user.first_name;
                 lastName = user.last_name;
             } else {
-                TLRPC.Chat chat = (TLRPC.Chat) object;
+                TLGen_Chat chat = (TLGen_Chat) object;
                 firstName = chat.title;
                 lastName = "";
             }
@@ -1344,10 +1345,10 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 count += contacts.size();
                 if (addToGroup) {
                     if (chatId != 0) {
-                        TLRPC.Chat chat = getMessagesController().getChat(chatId);
+                        TLGen_Chat chat = getMessagesController().getChat(chatId);
                         inviteViaLink = ChatObject.canUserDoAdminAction(chat, ChatObject.ACTION_INVITE) ? 1 : 0;
                     } else if (channelId != 0) {
-                        TLRPC.Chat chat = getMessagesController().getChat(channelId);
+                        TLGen_Chat chat = getMessagesController().getChat(channelId);
                         inviteViaLink = ChatObject.canUserDoAdminAction(chat, ChatObject.ACTION_INVITE) && !ChatObject.isPublic(chat) ? 2 : 0;
                     } else {
                         inviteViaLink = 0;
@@ -1447,10 +1448,10 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                         }
                         if (object != null) {
                             String objectUserName;
-                            if (object instanceof TLRPC.User) {
-                                objectUserName = ((TLRPC.User) object).username;
-                            } else if (object instanceof TLRPC.Chat) {
-                                objectUserName = ChatObject.getPublicUsername((TLRPC.Chat) object);
+                            if (object instanceof TLGen_User) {
+                                objectUserName = ((TLGen_User) object).username;
+                            } else if (object instanceof TLGen_Chat) {
+                                objectUserName = ChatObject.getPublicUsername((TLGen_Chat) object);
                             } else {
                                 return;
                             }
@@ -1501,10 +1502,10 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                     }
                     cell.setObject(object, name, username);
                     long id;
-                    if (object instanceof TLRPC.User) {
-                        id = ((TLRPC.User) object).id;
-                    } else if (object instanceof TLRPC.Chat) {
-                        id = -((TLRPC.Chat) object).id;
+                    if (object instanceof TLGen_User) {
+                        id = ((TLGen_User) object).id;
+                    } else if (object instanceof TLGen_Chat) {
+                        id = -((TLGen_Chat) object).id;
                     } else {
                         id = 0;
                     }
@@ -1586,8 +1587,8 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             if (ignoreUsers != null && holder.itemView instanceof GroupCreateUserCell) {
                 GroupCreateUserCell cell = (GroupCreateUserCell) holder.itemView;
                 Object object = cell.getObject();
-                if (object instanceof TLRPC.User) {
-                    TLRPC.User user = (TLRPC.User) object;
+                if (object instanceof TLGen_User) {
+                    TLGen_User user = (TLGen_User) object;
                     return ignoreUsers.indexOfKey(user.id) < 0;
                 }
             }
@@ -1634,12 +1635,12 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                             String name;
                             String username;
 
-                            if (object instanceof TLRPC.User) {
-                                TLRPC.User user = (TLRPC.User) object;
+                            if (object instanceof TLGen_User) {
+                                TLGen_User user = (TLGen_User) object;
                                 name = ContactsController.formatName(user.first_name, user.last_name).toLowerCase();
                                 username = UserObject.getPublicUsername(user);
-                            } else if (object instanceof TLRPC.Chat) {
-                                TLRPC.Chat chat = (TLRPC.Chat) object;
+                            } else if (object instanceof TLGen_Chat) {
+                                TLGen_Chat chat = (TLGen_Chat) object;
                                 name = chat.title;
                                 username = ChatObject.getPublicUsername(chat);
                             } else {
@@ -1660,11 +1661,11 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
                                 if (found != 0) {
                                     if (found == 1) {
-                                        if (object instanceof TLRPC.User) {
-                                            TLRPC.User user = (TLRPC.User) object;
+                                        if (object instanceof TLGen_User) {
+                                            TLGen_User user = (TLGen_User) object;
                                             resultArrayNames.add(AndroidUtilities.generateSearchName(user.first_name, user.last_name, q));
-                                        } else if (object instanceof TLRPC.Chat) {
-                                            TLRPC.Chat chat = (TLRPC.Chat) object;
+                                        } else if (object instanceof TLGen_Chat) {
+                                            TLGen_Chat chat = (TLGen_Chat) object;
                                             resultArrayNames.add(AndroidUtilities.generateSearchName(chat.title, null, q));
                                         }
                                     } else {
@@ -1737,7 +1738,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         return themeDescriptions;
     }
 
-    private static class Letter extends TLRPC.TL_contact {
+    private static class Letter extends TLGen_Contact {
         public final String letter;
         public Letter(String letter) {
             this.letter = letter;
