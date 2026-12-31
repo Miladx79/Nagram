@@ -360,7 +360,7 @@ class ChatSearchFilterHelper(
 
         /** The type filter for a search of this chat screen; [fallback] (or no filter) for screens without the helper. */
         @JvmStatic
-        fun filterForGuid(classGuid: Int, fallback: MessagesFilter?): MessagesFilter =
+        fun filterForGuid(classGuid: Int, fallback: TLGen_MessagesFilter?): TLGen_MessagesFilter =
             registry[classGuid]?.get()?.getFilter() ?: fallback ?: TLGen_MessagesFilter_inputMessagesFilterEmpty()
 
         @JvmStatic
