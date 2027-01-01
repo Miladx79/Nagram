@@ -251,7 +251,14 @@ public class EditTextBoldCursor extends EditTextEffects {
         }
 
         public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
-            return mWrapped.onPrepareActionMode(mode, menu);
+            boolean result = mWrapped.onPrepareActionMode(mode, menu);
+            // r29: the system adds Select all here; the Text Style page's switches and order cover it too
+            try {
+                tw.nekomimi.nekogram.helpers.MenuOrderLayouts.applyTextStyleOrder(menu);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            return result;
         }
 
         public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
@@ -1386,6 +1393,12 @@ public class EditTextBoldCursor extends EditTextEffects {
                 addUndoRedo(floatingActionMode.getMenu());
             }
             addHyperOsAi(floatingActionMode.getMenu());
+            // r29: switches and order of the Text Style page, now that Undo/Redo and AI are in the menu
+            try {
+                tw.nekomimi.nekogram.helpers.MenuOrderLayouts.applyTextStyleOrder(floatingActionMode.getMenu());
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
             floatingActionMode.invalidate();
             getViewTreeObserver().addOnPreDrawListener(floatingToolbarPreDrawListener);
             invalidate();

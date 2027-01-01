@@ -112,6 +112,134 @@ public class AttachMenuHelper {
         return list;
     }
 
+    // ---- r29: attachment menu tabs (order and switches, like Niagram's "Attachment Menu") ----
+
+    public static final String KEY_FILE = "file";
+    public static final String KEY_MONEY = "money";
+    public static final String KEY_LOCATION = "location";
+    public static final String KEY_ARTICLE = "article";
+    public static final String KEY_POLL = "poll";
+    public static final String KEY_CONTACT = "contact";
+    public static final String KEY_MUSIC = "music";
+    public static final String KEY_CHECKLIST = "checklist";
+    public static final String KEY_REPLIES = "replies";
+    public static final String KEY_BOTS = "bots";
+
+    /** The tabs after Gallery (and the camera tab) in the order of a chat's attach menu on a fresh install. */
+    private static final String[] DEFAULT_BUTTON_ORDER = {
+            KEY_FILE, KEY_MONEY, KEY_LOCATION, KEY_ARTICLE, KEY_POLL, KEY_CONTACT, KEY_MUSIC, KEY_CHECKLIST, KEY_REPLIES, KEY_BOTS,
+    };
+
+    private static ConfigItem hideItem(String key) {
+        NaConfig c = NaConfig.INSTANCE;
+        switch (key) {
+            case KEY_FILE: return c.getAttachHideFile();
+            case KEY_MONEY: return c.getAttachHideWallet();
+            case KEY_LOCATION: return c.getAttachHideLocation();
+            case KEY_ARTICLE: return c.getAttachHideArticle();
+            case KEY_POLL: return c.getAttachHidePoll();
+            case KEY_CONTACT: return c.getAttachHideContact();
+            case KEY_MUSIC: return c.getAttachHideMusic();
+            case KEY_CHECKLIST: return c.getAttachHideTodo();
+            case KEY_REPLIES: return c.getAttachHideQuickReplies();
+            case KEY_BOTS: return c.getAttachHideBots();
+            default: return null;
+        }
+    }
+
+    private static int buttonIcon(String key) {
+        switch (key) {
+            case KEY_FILE: return R.drawable.nk_attach_file;
+            case KEY_MONEY: return R.drawable.msg_gift_premium;
+            case KEY_LOCATION: return R.drawable.msg_location;
+            case KEY_ARTICLE: return R.drawable.msg_edit;
+            case KEY_POLL: return R.drawable.dialog_media_poll_20;
+            case KEY_CONTACT: return R.drawable.msg_contact;
+            case KEY_MUSIC: return R.drawable.nk_attach_music;
+            case KEY_CHECKLIST: return R.drawable.dialog_media_checklist_20;
+            case KEY_REPLIES: return R.drawable.menu_reply;
+            case KEY_BOTS: return R.drawable.msg_bot;
+            default: return 0;
+        }
+    }
+
+    private static int buttonLabel(String key) {
+        switch (key) {
+            case KEY_FILE: return R.string.ChatDocument;
+            case KEY_MONEY: return R.string.WalletAttachMoney;
+            case KEY_LOCATION: return R.string.ChatLocation;
+            case KEY_ARTICLE: return R.string.AttachArticle;
+            case KEY_POLL: return R.string.Poll;
+            case KEY_CONTACT: return R.string.AttachContact;
+            case KEY_MUSIC: return R.string.AttachMusic;
+            case KEY_CHECKLIST: return R.string.Todo;
+            case KEY_REPLIES: return R.string.AttachQuickReplies;
+            case KEY_BOTS: return R.string.AttachMenuBots;
+            default: return 0;
+        }
+    }
+
+    /** Tab keys in the user's order; a key the saved order doesn't know goes to its stock place. */
+    public static ArrayList<String> getButtonOrder() {
+        ArrayList<String> all = new ArrayList<>(java.util.Arrays.asList(DEFAULT_BUTTON_ORDER));
+        ArrayList<String> result = new ArrayList<>();
+        String raw = NaConfig.INSTANCE.getAttachMenuOrder().String();
+        if (raw != null && !raw.isEmpty() && !raw.startsWith("LOC_ERR")) {
+            for (String t : raw.split(",")) {
+                t = t.trim();
+                if (all.contains(t) && !result.contains(t)) result.add(t);
+            }
+        }
+        for (int i = 0; i < all.size(); i++) {
+            String k = all.get(i);
+            if (result.contains(k)) continue;
+            int at = -1;
+            for (int j = i + 1; j < all.size() && at < 0; j++) {
+                at = result.indexOf(all.get(j));
+            }
+            if (at < 0) result.add(k);
+            else result.add(at, k);
+        }
+        return result;
+    }
+
+    /** The page in N-Settings > Chat > Menu and Buttons: drag to reorder, switch to hide (same switches as Media and camera > Attach menu). */
+    public static tw.nekomimi.nekogram.settings.ReorderMenuActivity.Spec buttonsSpec() {
+        return new tw.nekomimi.nekogram.settings.ReorderMenuActivity.Spec() {
+            @Override public CharSequence title() { return LocaleController.getString(R.string.AttachMenuOrder); }
+            @Override public CharSequence description() { return LocaleController.getString(R.string.AttachMenuOrderInfo); }
+            @Override public ArrayList<String> load() { return getButtonOrder(); }
+            @Override public void save(java.util.List<String> entries) {
+                StringBuilder sb = new StringBuilder();
+                for (String k : entries) {
+                    if (hideItem(k) == null) continue;
+                    if (sb.length() > 0) sb.append(',');
+                    sb.append(k);
+                }
+                NaConfig.INSTANCE.getAttachMenuOrder().setConfigString(sb.toString());
+            }
+            @Override public void reset() {
+                NaConfig.INSTANCE.getAttachMenuOrder().setConfigString("");
+                for (String k : DEFAULT_BUTTON_ORDER) {
+                    ConfigItem item = hideItem(k);
+                    if (item != null) item.setConfigBool(false);
+                }
+            }
+            @Override public boolean supportsDividers() { return false; }
+            @Override public int icon(String key) { return buttonIcon(key); }
+            @Override public CharSequence label(String key) {
+                int res = buttonLabel(key);
+                return res != 0 ? LocaleController.getString(res) : key;
+            }
+            @Override public boolean isShown(String key) { return !isHidden(hideItem(key)); }
+            @Override public void setShown(String key, boolean shown) {
+                ConfigItem item = hideItem(key);
+                if (item != null) item.setConfigBool(!shown);
+            }
+            @Override public boolean hasPreview() { return false; }
+        };
+    }
+
     // ---- minimized selection ----
 
     private static final float BADGE_SCALE = 0.62f;

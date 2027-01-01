@@ -8754,7 +8754,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         @Override
         public int getItemCount() {
             int count = buttonsCount;
-            if (editingMessageObject == null && baseFragment instanceof ChatActivity && !isPollAttach) {
+            if (editingMessageObject == null && baseFragment instanceof ChatActivity && !isPollAttach && !AttachMenuHelper.isHidden(NaConfig.INSTANCE.getAttachHideBots())) {
                 count += MediaDataController.getInstance(currentAccount).inlineBots.size();
             }
             return count;
@@ -8833,46 +8833,57 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 final boolean paidUser = user != null && ((ChatActivity) baseFragment).getMessagesController().getSendPaidMessagesStars(user.id) > 0;
                 galleryButton = nextButton(NaConfig.INSTANCE.getAttachHideGallery());
                 if (hasCameraTab()) cameraTabButton = buttonsCount++;
-                documentButton = nextButton(NaConfig.INSTANCE.getAttachHideFile());
-                if (MessagesController.getInstance(currentAccount).config.walletAvailable.get() && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user)) {
-                    moneyButton = nextButton(NaConfig.INSTANCE.getAttachHideWallet());
-                }
+                // r29: the rest in the user's order (N-Settings > Chat > Menu and Buttons > Attachment menu); stock order by default
+                final boolean walletTab = MessagesController.getInstance(currentAccount).config.walletAvailable.get() && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user);
+                final boolean richTab = plainTextEnabled && MessagesController.getInstance(currentAccount).richEditorAvailable();
+                final boolean repliesTab = baseFragment instanceof ChatActivity && ((ChatActivity) baseFragment).getChatMode() == 0 && user != null && !paidUser && !user.bot && QuickRepliesController.getInstance(currentAccount).hasReplies();
+                final boolean botsTab = (photosEnabled || videosEnabled) && !paidUser && (chat == null || !ChatObject.isMonoForum(chat))
+                        && baseFragment instanceof ChatActivity && !((ChatActivity) baseFragment).isInScheduleMode() && !((ChatActivity) baseFragment).isSecretChat() && ((ChatActivity) baseFragment).getChatMode() != ChatActivity.MODE_QUICK_REPLIES;
+                for (String nkKey : tw.nekomimi.nekogram.helpers.AttachMenuHelper.getButtonOrder()) {
+                    switch (nkKey) {
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_FILE:
+                            documentButton = nextButton(NaConfig.INSTANCE.getAttachHideFile());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_MONEY:
+                            if (walletTab) moneyButton = nextButton(NaConfig.INSTANCE.getAttachHideWallet());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_LOCATION:
+                            if (plainTextEnabled) locationButton = nextButton(NaConfig.INSTANCE.getAttachHideLocation());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_ARTICLE:
+                            if (richTab) richButton = nextButton(NaConfig.INSTANCE.getAttachHideArticle());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_POLL:
+                            if (pollsEnabled) pollButton = nextButton(NaConfig.INSTANCE.getAttachHidePoll());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_CONTACT:
+                            if (plainTextEnabled) contactButton = nextButton(NaConfig.INSTANCE.getAttachHideContact());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_MUSIC:
+                            musicButton = nextButton(NaConfig.INSTANCE.getAttachHideMusic());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_CHECKLIST:
+                            if (todoEnabled) todoButton = nextButton(NaConfig.INSTANCE.getAttachHideTodo());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_REPLIES:
+                            if (repliesTab) quickRepliesButton = nextButton(NaConfig.INSTANCE.getAttachHideQuickReplies());
+                            break;
+                        case tw.nekomimi.nekogram.helpers.AttachMenuHelper.KEY_BOTS:
+                            if (botsTab && !AttachMenuHelper.isHidden(NaConfig.INSTANCE.getAttachHideBots())) {
+                                ChatActivity chatActivity = (ChatActivity) baseFragment;
 
-                if (plainTextEnabled) {
-                    locationButton = nextButton(NaConfig.INSTANCE.getAttachHideLocation());
-                }
-                if (plainTextEnabled && MessagesController.getInstance(currentAccount).richEditorAvailable()) {
-                    richButton = nextButton(NaConfig.INSTANCE.getAttachHideArticle());
-                }
+                                attachBotsStartRow = buttonsCount;
+                                attachMenuBots.clear();
+                                for (TLGen_AttachMenuBot bot : MediaDataController.getInstance(currentAccount).getAttachMenuBots().bots) {
+                                    if (bot.show_in_attach_menu && MediaDataController.canShowAttachMenuBot(bot, chatActivity.getCurrentChat() != null ? chatActivity.getCurrentChat() : chatActivity.getCurrentUser())) {
+                                        attachMenuBots.add(bot);
+                                    }
+                                }
 
-                if (pollsEnabled) {
-                    pollButton = nextButton(NaConfig.INSTANCE.getAttachHidePoll());
-                }
-                if (plainTextEnabled) {
-                    contactButton = nextButton(NaConfig.INSTANCE.getAttachHideContact());
-                }
-                musicButton = nextButton(NaConfig.INSTANCE.getAttachHideMusic());
-                if (todoEnabled) {
-                    todoButton = nextButton(NaConfig.INSTANCE.getAttachHideTodo());
-                }
-                if (baseFragment instanceof ChatActivity && ((ChatActivity) baseFragment).getChatMode() == 0 && user != null && !paidUser && !user.bot && QuickRepliesController.getInstance(currentAccount).hasReplies()) {
-                    quickRepliesButton = nextButton(NaConfig.INSTANCE.getAttachHideQuickReplies());
-                }
-
-                if ((photosEnabled || videosEnabled) && !paidUser && (chat == null || !ChatObject.isMonoForum(chat))) {
-                    if (baseFragment instanceof ChatActivity && !((ChatActivity) baseFragment).isInScheduleMode() && !((ChatActivity) baseFragment).isSecretChat() && ((ChatActivity) baseFragment).getChatMode() != ChatActivity.MODE_QUICK_REPLIES) {
-                        ChatActivity chatActivity = (ChatActivity) baseFragment;
-
-                        attachBotsStartRow = buttonsCount;
-                        attachMenuBots.clear();
-                        for (TLGen_AttachMenuBot bot : MediaDataController.getInstance(currentAccount).getAttachMenuBots().bots) {
-                            if (bot.show_in_attach_menu && MediaDataController.canShowAttachMenuBot(bot, chatActivity.getCurrentChat() != null ? chatActivity.getCurrentChat() : chatActivity.getCurrentUser())) {
-                                attachMenuBots.add(bot);
+                                buttonsCount += attachMenuBots.size();
+                                attachBotsEndRow = buttonsCount;
                             }
-                        }
-
-                        buttonsCount += attachMenuBots.size();
-                        attachBotsEndRow = buttonsCount;
+                            break;
                     }
                 }
             }

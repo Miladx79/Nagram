@@ -214,6 +214,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         if (getParentActivity() == null) return;
         presentFragment(new ReorderMenuActivity(tw.nekomimi.nekogram.helpers.MenuOrderLayouts.defaultDeleteMenuSpec()));
     }).setLinkIcon(R.drawable.nk_trash));
+    // r29: attach menu tabs, order and switches (Niagram: Chats > Attachment Menu)
+    private final AbstractConfigCell attachMenuOrderRow = cellGroup.appendCell(new ConfigCellSelectBox("AttachMenuOrder", null, null, () -> {
+        if (getParentActivity() == null) return;
+        presentFragment(new ReorderMenuActivity(tw.nekomimi.nekogram.helpers.AttachMenuHelper.buttonsSpec()));
+    }).setLinkIcon(R.drawable.input_attach));
     private final AbstractConfigCell selectionProcessTextItemsRow = cellGroup.appendCell(new ConfigCellSelectBox("SelectionProcessTextItems", null, null, () -> {
         if (getParentActivity() == null) return;
         presentFragment(new ReorderMenuActivity(tw.nekomimi.nekogram.helpers.ProcessTextHelper.spec()));

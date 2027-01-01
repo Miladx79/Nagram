@@ -1360,6 +1360,21 @@ object NaConfig {
             14,
             false
         )
+    // r29: attach menu bots and inline bots in the attach menu's tab strip
+    val attachHideBots =
+        addConfig(
+            "AttachHideBots",
+            attachMenuHidden,
+            15,
+            false
+        )
+    // r29: order of the attach menu tabs after Gallery (AttachMenuHelper keys), "" = stock order
+    val attachMenuOrder =
+        addConfig(
+            "AttachMenuOrder",
+            ConfigItem.configTypeString,
+            ""
+        )
     // "Discard selection?" in the attach menu offers to minimize it, keeping the picked media
     val attachMinimizeSelection =
         addConfig(
@@ -1948,6 +1963,20 @@ object NaConfig {
     val hiddenMessageMenuOptions =
         addConfig(
             "HiddenMessageMenuOptions",
+            ConfigItem.configTypeString,
+            ""
+        )
+    // r29 (entinyGram): where the quick actions row sits in the message menu, false = bottom
+    val quickActionsTop =
+        addConfig(
+            "QuickActionsTop",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // r29: order of the quick actions row ("-slot_x" = a built-in slot switched off), "" = stock order
+    val quickActionsOrder =
+        addConfig(
+            "QuickActionsOrder",
             ConfigItem.configTypeString,
             ""
         )

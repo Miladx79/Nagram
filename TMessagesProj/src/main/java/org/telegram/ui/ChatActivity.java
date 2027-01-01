@@ -31977,30 +31977,32 @@ public class ChatActivity extends BaseFragment implements
         }
         menu.clear();
         int order = 0;
+        // r29: the items are collected first, then added without the ones switched off and in the order of the Text Style page
+        final ArrayList<Object[]> nkItems = new ArrayList<>();
         if (ApplicationLoader.applicationContext != null) {
             try {
-                menu.add(android.R.id.cut, android.R.id.cut, order++, ApplicationLoader.applicationContext.getString(android.R.string.cut));
-                menu.add(android.R.id.copy, android.R.id.copy, order++, ApplicationLoader.applicationContext.getString(android.R.string.copy));
-                menu.add(android.R.id.paste, android.R.id.paste, order++, ApplicationLoader.applicationContext.getString(android.R.string.paste));
+                nkItems.add(new Object[]{android.R.id.cut, android.R.id.cut, ApplicationLoader.applicationContext.getString(android.R.string.cut)});
+                nkItems.add(new Object[]{android.R.id.copy, android.R.id.copy, ApplicationLoader.applicationContext.getString(android.R.string.copy)});
+                nkItems.add(new Object[]{android.R.id.paste, android.R.id.paste, ApplicationLoader.applicationContext.getString(android.R.string.paste)});
             } catch (Exception ignore) {}
         }
 
-        menu.add(R.id.menu_translate, R.id.menu_translate, order++, LocaleController.getString(R.string.Translate));
+        nkItems.add(new Object[]{R.id.menu_translate, R.id.menu_translate, LocaleController.getString(R.string.Translate)});
         SpannableStringBuilder stringBuilder;
         if (NaConfig.INSTANCE.getShowTextBold().Bool()) {
             stringBuilder = new SpannableStringBuilder(LocaleController.getString(R.string.Bold));
             stringBuilder.setSpan(new TypefaceSpan(AndroidUtilities.bold()), 0, stringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_bold, order++, stringBuilder);
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_bold, stringBuilder});
         }
         if (NaConfig.INSTANCE.getShowTextItalic().Bool()) {
             stringBuilder = new SpannableStringBuilder(LocaleController.getString(R.string.Italic));
             stringBuilder.setSpan(new TypefaceSpan(AndroidUtilities.getTypeface("fonts/ritalic.ttf")), 0, stringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_italic, order++, stringBuilder);
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_italic, stringBuilder});
         }
         if (includeMono && NaConfig.INSTANCE.getShowTextMono().Bool()) {
             stringBuilder = new SpannableStringBuilder(LocaleController.getString(R.string.Mono));
             stringBuilder.setSpan(new TypefaceSpan(Typeface.MONOSPACE), 0, stringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_mono, order++, stringBuilder);
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_mono, stringBuilder});
         }
         if (encryptedChat == null || AndroidUtilities.getPeerLayerVersion(encryptedChat.layer) >= 101) {
             TextStyleSpan.TextStyleRun run;
@@ -32009,42 +32011,47 @@ public class ChatActivity extends BaseFragment implements
                 run = new TextStyleSpan.TextStyleRun();
                 run.flags |= TextStyleSpan.FLAG_STYLE_STRIKE;
                 stringBuilder.setSpan(new TextStyleSpan(run), 0, stringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                menu.add(R.id.menu_groupbolditalic, R.id.menu_strike, order++, stringBuilder);
+                nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_strike, stringBuilder});
             }
             if (NaConfig.INSTANCE.getShowTextUnderline().Bool()) {
                 stringBuilder = new SpannableStringBuilder(LocaleController.getString(R.string.Underline));
                 run = new TextStyleSpan.TextStyleRun();
                 run.flags |= TextStyleSpan.FLAG_STYLE_UNDERLINE;
                 stringBuilder.setSpan(new TextStyleSpan(run), 0, stringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                menu.add(R.id.menu_groupbolditalic, R.id.menu_underline, order++, stringBuilder);
+                nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_underline, stringBuilder});
             }
         }
         // NekoX: Move Spoiler back
         if (chat && NaConfig.INSTANCE.getShowTextQuote().Bool()) {
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_quote, order++, LocaleController.getString(R.string.Quote));
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_quote, LocaleController.getString(R.string.Quote)});
         }
         if (includeSpoilers && NaConfig.INSTANCE.getShowTextSpoiler().Bool()) {
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_spoiler, order++, LocaleController.getString(R.string.Spoiler));
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_spoiler, LocaleController.getString(R.string.Spoiler)});
         }
         if (includeLinks && NaConfig.INSTANCE.getShowTextCreateLink().Bool()) {
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_link, order++, LocaleController.getString(R.string.CreateLink));
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_link, LocaleController.getString(R.string.CreateLink)});
         }
         if (NaConfig.INSTANCE.getShowTextCreateMention().Bool()) {
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_mention, order++, LocaleController.getString(R.string.CreateMention));
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_mention, LocaleController.getString(R.string.CreateMention)});
         }
         if (chat && encryptedChat == null) {
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_date, order++, LocaleController.getString(R.string.FormattedDate));
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_date, LocaleController.getString(R.string.FormattedDate)});
         }
 //        if (MessagesController.getInstance(UserConfig.selectedAccount).getTranslateController().isContextTranslateEnabled()) {
 //            menu.add(R.id.menu_groupbolditalic, R.id.menu_translate, order++, "Translate");
 //        }
         if (NaConfig.INSTANCE.getShowTextRegular().Bool()) {
-            menu.add(R.id.menu_groupbolditalic, R.id.menu_regular, order++, LocaleController.getString(R.string.Regular));
+            nkItems.add(new Object[]{R.id.menu_groupbolditalic, R.id.menu_regular, LocaleController.getString(R.string.Regular)});
         }
         try {
-            tw.nekomimi.nekogram.helpers.MenuOrderLayouts.applyTextStyleOrder(menu);
+            tw.nekomimi.nekogram.helpers.MenuOrderLayouts.addTextStyleItems(menu, nkItems);
         } catch (Exception e) {
             FileLog.e(e);
+            if (menu.findItem(R.id.menu_translate) == null) {
+                for (Object[] it : nkItems) {
+                    menu.add((Integer) it[0], (Integer) it[1], order++, (CharSequence) it[2]);
+                }
+            }
         }
     }
 

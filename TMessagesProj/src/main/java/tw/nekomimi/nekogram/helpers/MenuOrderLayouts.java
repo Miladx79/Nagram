@@ -308,52 +308,147 @@ public final class MenuOrderLayouts {
 
     // ---------------------------------------------------------------- text style (selection) menu
 
+    /** Id of the system AI item of the input field (TextSelectionHelper.HYPEROS_AI). */
+    private static final int TEXT_AI_ID = 6;
+    // r29: items of the input field's selection menu that come before the formatting ones; an order saved
+    // before they were listed keeps them at the top (where they were) instead of putting them before Bold
+    private static final String[] TEXT_LEADING_KEYS = {"cut", "copy", "paste", "undoredo", "select_all", "translate"};
+
+    // r29: every item of the input field's selection menu (ChatActivity.fillActionModeMenu, Undo/Redo and AI of
+    // EditTextBoldCursor, Select all of the system), in the order they open on a fresh install
     private static List<Entry> textStyleEntries() {
         NaConfig c = NaConfig.INSTANCE;
         ArrayList<Entry> l = new ArrayList<>();
+        l.add(e("cut", R.drawable.nk_content_cut, R.string.TextCut, android.R.id.cut));
+        l.add(e("copy", R.drawable.msg_copy, R.string.Copy, android.R.id.copy));
+        l.add(e("paste", R.drawable.nk_content_paste, R.string.Paste, android.R.id.paste));
+        l.add(e("undoredo", R.drawable.baseline_undo_24, R.string.TextUndoRedo, c.getShowTextUndoRedo(), android.R.id.undo, android.R.id.redo));
+        l.add(e("select_all", R.drawable.msg_select, R.string.SelectAll, android.R.id.selectAll));
+        l.add(e("translate", R.drawable.msg_translate, R.string.Translate, R.id.menu_translate));
         l.add(e("bold", R.drawable.formatting_bold, R.string.Bold, c.getShowTextBold(), R.id.menu_bold));
         l.add(e("italic", R.drawable.formatting_italic, R.string.Italic, c.getShowTextItalic(), R.id.menu_italic));
         l.add(e("mono", R.drawable.formatting_code, R.string.Mono, c.getShowTextMono(), R.id.menu_mono));
+        l.add(e("ai", R.drawable.msg_bot, R.string.TextSystemAi, TEXT_AI_ID));
         l.add(e("strike", R.drawable.formatting_strikethrough, R.string.Strike, c.getShowTextStrikethrough(), R.id.menu_strike));
         l.add(e("underline", R.drawable.formatting_underline, R.string.Underline, c.getShowTextUnderline(), R.id.menu_underline));
         l.add(e("quote", R.drawable.formatting_quote, R.string.Quote, c.getShowTextQuote(), R.id.menu_quote));
         l.add(e("spoiler", R.drawable.formatting_spoiler, R.string.Spoiler, c.getShowTextSpoiler(), R.id.menu_spoiler));
         l.add(e("link", R.drawable.msg_link, R.string.CreateLink, c.getShowTextCreateLink(), R.id.menu_link));
         l.add(e("mention", R.drawable.deproko_baseline_mention_24, R.string.CreateMention, c.getShowTextCreateMention(), R.id.menu_mention));
+        l.add(e("date", R.drawable.msg_calendar2, R.string.FormattedDate, R.id.menu_date));
         l.add(e("regular", R.drawable.msg_clear, R.string.Regular, c.getShowTextRegular(), R.id.menu_regular));
-        l.add(e("undoredo", R.drawable.baseline_undo_24, R.string.TextUndoRedo, c.getShowTextUndoRedo()));
         return l;
     }
 
-    /** Re-adds the formatting items of the selection menu in the user's order. */
-    public static void applyTextStyleOrder(Menu menu) {
-        ConfigItem store = NaConfig.INSTANCE.getTextStyleOrder();
-        if (!customized(store) || menu == null) return;
-        HashMap<Integer, Integer> rank = ranks(store, textStyleEntries());
-        ArrayList<MenuItem> known = new ArrayList<>();
-        ArrayList<Integer> orders = new ArrayList<>();
-        for (int i = 0; i < menu.size(); i++) {
-            MenuItem item = menu.getItem(i);
-            if (rank.containsKey(item.getItemId())) {
-                known.add(item);
-                orders.add(item.getOrder());
+    private static ArrayList<String> textStyleOrderedKeys(ConfigItem store, List<String> allKeys) {
+        ArrayList<String> result = orderedKeys(store, allKeys);
+        HashSet<String> saved = new HashSet<>();
+        for (String t : parse(store.String())) saved.add(t.startsWith("-") ? t.substring(1) : t);
+        if (saved.isEmpty()) return result;
+        int at = 0;
+        for (String k : TEXT_LEADING_KEYS) {
+            if (saved.contains(k) || !result.remove(k)) continue;
+            result.add(at++, k);
+        }
+        return result;
+    }
+
+    private static HashMap<Integer, Integer> textStyleRanks(ConfigItem store, List<Entry> list) {
+        HashMap<Integer, Integer> rank = new HashMap<>();
+        ArrayList<String> order = textStyleOrderedKeys(store, keys(list));
+        for (int i = 0; i < order.size(); i++) {
+            Entry x = find(list, order.get(i));
+            if (x == null) continue;
+            for (int id : x.ids) rank.put(id, i);
+        }
+        return rank;
+    }
+
+    /** Ids the user switched off on the Text Style page (items that have no switch of their own). */
+    private static HashSet<Integer> textStyleHiddenIds(ConfigItem store, List<Entry> list) {
+        HashSet<Integer> out = new HashSet<>();
+        HashSet<String> hidden = hiddenKeys(store);
+        for (Entry x : list) {
+            if (x.showGetter == null && hidden.contains(x.key)) {
+                for (int id : x.ids) out.add(id);
             }
         }
-        if (known.size() < 2) return;
+        return out;
+    }
+
+    /**
+     * r29: adds the items ChatActivity.fillActionModeMenu built ({groupId, itemId, title}) to the menu, without
+     * the ones the user switched off and in the user's order. Nothing saved = added as built (stock order).
+     */
+    public static void addTextStyleItems(Menu menu, List<Object[]> built) {
+        ConfigItem store = NaConfig.INSTANCE.getTextStyleOrder();
+        ArrayList<Object[]> items = new ArrayList<>(built);
+        if (customized(store)) {
+            List<Entry> list = textStyleEntries();
+            HashSet<Integer> hidden = textStyleHiddenIds(store, list);
+            for (int i = items.size() - 1; i >= 0; i--) {
+                if (hidden.contains((Integer) items.get(i)[1])) items.remove(i);
+            }
+            HashMap<Integer, Integer> rank = textStyleRanks(store, list);
+            ArrayList<Object[]> copy = new ArrayList<>(items);
+            items.sort((a, b) -> {
+                Integer ra = rank.get((Integer) a[1]);
+                Integer rb = rank.get((Integer) b[1]);
+                int c = Integer.compare(ra != null ? ra : Integer.MAX_VALUE, rb != null ? rb : Integer.MAX_VALUE);
+                return c != 0 ? c : Integer.compare(copy.indexOf(a), copy.indexOf(b));
+            });
+        }
+        int order = 0;
+        for (Object[] it : items) {
+            menu.add((Integer) it[0], (Integer) it[1], order++, (CharSequence) it[2]);
+        }
+    }
+
+    /**
+     * Applies the user's switches and order to the input field's selection menu once every item is in it
+     * (Undo/Redo, AI and the system's Select all are added after fillActionModeMenu). Only for that menu
+     * (it has Translate), and only when the user changed something on the Text Style page.
+     */
+    public static void applyTextStyleOrder(Menu menu) {
+        ConfigItem store = NaConfig.INSTANCE.getTextStyleOrder();
+        if (menu == null || !customized(store) || menu.findItem(R.id.menu_translate) == null) return;
+        List<Entry> list = textStyleEntries();
+        for (int id : textStyleHiddenIds(store, list)) {
+            if (menu.findItem(id) != null) menu.removeItem(id);
+        }
+        HashMap<Integer, Integer> rank = textStyleRanks(store, list);
+        ArrayList<MenuItem> known = new ArrayList<>();
+        for (int i = 0; i < menu.size(); i++) {
+            MenuItem item = menu.getItem(i);
+            if (rank.containsKey(item.getItemId())) known.add(item);
+        }
+        if (known.isEmpty()) return;
         ArrayList<MenuItem> sorted = new ArrayList<>(known);
-        sorted.sort((a, b) -> Integer.compare(rank.get(a.getItemId()), rank.get(b.getItemId())));
-        java.util.Collections.sort(orders);
-        ArrayList<int[]> meta = new ArrayList<>();
-        ArrayList<CharSequence> titles = new ArrayList<>();
+        sorted.sort((a, b) -> {
+            int c = Integer.compare(rank.get(a.getItemId()), rank.get(b.getItemId()));
+            return c != 0 ? c : Integer.compare(known.indexOf(a), known.indexOf(b));
+        });
+        boolean inPlace = true;
+        for (int i = 0; i < sorted.size(); i++) {
+            if (sorted.get(i) != known.get(i) || sorted.get(i).getOrder() != i) {
+                inPlace = false;
+                break;
+            }
+        }
+        if (inPlace) return;
+        ArrayList<Object[]> meta = new ArrayList<>();
         for (MenuItem m : sorted) {
-            meta.add(new int[]{m.getGroupId(), m.getItemId()});
-            titles.add(m.getTitle());
+            meta.add(new Object[]{m.getGroupId(), m.getItemId(), m.getTitle(), m.getIcon(), m.getIntent()});
         }
         for (MenuItem m : known) {
             menu.removeItem(m.getItemId());
         }
         for (int i = 0; i < meta.size(); i++) {
-            menu.add(meta.get(i)[0], meta.get(i)[1], orders.get(i), titles.get(i));
+            Object[] m = meta.get(i);
+            MenuItem added = menu.add((Integer) m[0], (Integer) m[1], i, (CharSequence) m[2]);
+            if (added == null) continue;
+            if (m[3] != null) added.setIcon((android.graphics.drawable.Drawable) m[3]);
+            if (m[4] != null) added.setIntent((android.content.Intent) m[4]);
         }
     }
 
@@ -636,6 +731,35 @@ public final class MenuOrderLayouts {
     }
 
     public static ReorderMenuActivity.Spec textStyleSpec() {
-        return simpleSpec(R.string.TextStyle, NaConfig.INSTANCE.getTextStyleOrder(), MenuOrderLayouts::textStyleEntries, false);
+        // r29: the page lists the whole menu of the input field, so its order keeps the leading items on top
+        ConfigItem store = NaConfig.INSTANCE.getTextStyleOrder();
+        ReorderMenuActivity.Spec base = simpleSpec(R.string.TextStyle, R.string.TextStyleOrderInfo, store, MenuOrderLayouts::textStyleEntries, false);
+        return new ReorderMenuActivity.Spec() {
+            final ArrayList<String> shownOrder = new ArrayList<>();
+            @Override public CharSequence title() { return base.title(); }
+            @Override public CharSequence description() { return base.description(); }
+            @Override public ArrayList<String> load() {
+                base.load();
+                shownOrder.clear();
+                shownOrder.addAll(textStyleOrderedKeys(store, keys(textStyleEntries())));
+                return new ArrayList<>(shownOrder);
+            }
+            @Override public void save(List<String> order) {
+                shownOrder.clear();
+                shownOrder.addAll(order);
+                base.save(order);
+            }
+            @Override public void reset() { base.reset(); }
+            @Override public boolean supportsDividers() { return false; }
+            @Override public int icon(String key) { return base.icon(key); }
+            @Override public CharSequence label(String key) { return base.label(key); }
+            @Override public boolean isShown(String key) { return base.isShown(key); }
+            @Override public void setShown(String key, boolean shown) {
+                // an item without a switch of its own is saved in the order string: save the order the page shows with it
+                Entry x = find(textStyleEntries(), key);
+                if (x != null && x.showGetter == null) base.save(shownOrder);
+                base.setShown(key, shown);
+            }
+        };
     }
 }
