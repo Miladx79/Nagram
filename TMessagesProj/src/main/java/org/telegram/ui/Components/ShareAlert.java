@@ -2814,6 +2814,8 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         ShareAlert next = new ShareAlert(getContext(), parentFragment, sendingMessageObjects, null, null, false, null, null, false, false, false, null, resourcesProvider);
         next.nkOrigin = nkOrigin != null ? nkOrigin : this;
         next.nkForcedShowSendersName = nkForcedShowSendersName;
+        // r33: the caller's delegate (didShare / didCopy) goes with the reopened sheet
+        next.delegate = delegate;
         if (next.nkPro != null) {
             next.nkPro.stripLinks = stripLinks;
             next.nkPro.noPreview = noPreview;
@@ -4767,6 +4769,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
          */
         private void nkKeepPinnedOnTop() {
             nkPinned.clear();
+            if ("recent".equals(nkDestTab)) {
+                return; // r33: the Recent tab keeps its own ranking (most forwarded first), pins don't move it
+            }
             final MessagesController.DialogFilter filter = nkSelectedFilter;
             final long self = UserConfig.getInstance(currentAccount).clientUserId;
             int head = 0;

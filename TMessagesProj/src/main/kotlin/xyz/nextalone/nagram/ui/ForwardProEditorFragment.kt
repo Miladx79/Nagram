@@ -204,7 +204,30 @@ class ForwardProEditorFragment(
         }
     }
 
-    private fun isDirty() = items.indices.any { texts[it] != items[it].initial } || media != initialMediaKeys
+    private fun isDirty() = items.indices.any { !sameText(texts[it], items[it].initial) } || media != initialMediaKeys
+
+    /**
+     * r33: texts are compared by what would be sent (text + entities), not by span objects: the editor adds its own
+     * spans (emoji, spell check), so an untouched message counted as edited and went out as a copy without its
+     * "forwarded from" header.
+     */
+    private fun sameText(a: CharSequence, b: CharSequence): Boolean {
+        if (a === b) return true
+        if (a.toString() != b.toString()) return false
+        return entityBytes(a).contentEquals(entityBytes(b))
+    }
+
+    private fun entityBytes(text: CharSequence): ByteArray {
+        val entities = ForwardProHelper.readContent(currentAccount, text).entities
+        if (entities.isEmpty()) return ByteArray(0)
+        val data = SerializedData()
+        try {
+            for (entity in entities) entity.serializeToStream(data)
+            return data.toByteArray()
+        } finally {
+            data.cleanup()
+        }
+    }
 
     private fun confirmDiscard() {
         val ctx = parentActivity ?: return
@@ -297,7 +320,7 @@ class ForwardProEditorFragment(
         if (pendingResult != null || hasEmptyText()) return
         val result = LinkedHashMap<Int, CharSequence>()
         for (i in items.indices) {
-            if (items[i].editable && texts[i] != items[i].original) {
+            if (items[i].editable && !sameText(texts[i], items[i].original)) {
                 result[items[i].resultKey] = SpannableStringBuilder(texts[i])
             }
         }
@@ -338,7 +361,7 @@ class ForwardProEditorFragment(
         }
     }
 
-    private fun circle(context: Context, icon: Int, size: Int = 56): ImageView = ImageView(context).apply {
+    private fun circle(context: Context, icon: Int, size: Int = HEADER_BUTTON): ImageView = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER
         setImageResource(icon)
         colorFilter = PorterDuffColorFilter(Theme.getColor(Theme.key_chat_messagePanelIcons, resourceProvider), PorterDuff.Mode.SRC_IN)
@@ -352,16 +375,18 @@ class ForwardProEditorFragment(
             contentDescription = LocaleController.getString(R.string.Back)
             setOnClickListener { if (onBackPressed(true)) finishFragment() }
         }
-        bar.addView(back, LayoutHelper.createFrameRelatively(56f, 56f, Gravity.START or Gravity.CENTER_VERTICAL, 8f, 0f, 0f, 0f))
+        // r33: same sizes as the chat screen's header (back button, chat photo + name pill, menu button): 46dp glass
+        // buttons 6dp from the edge, a 46dp pill 6dp beside them, title 17.5dp / subtitle 13.5dp
+        bar.addView(back, LayoutHelper.createFrameRelatively(HEADER_BUTTON.toFloat(), HEADER_BUTTON.toFloat(), Gravity.START or Gravity.CENTER_VERTICAL, HEADER_GAP, 0f, 0f, 0f))
 
         val title = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = LayoutHelper.getAbsoluteGravityStart() or Gravity.CENTER_VERTICAL
-            setPadding(dp(16f), 0, dp(16f), 0)
-            background = Theme.createRoundRectDrawable(dp(28f), Theme.getColor(Theme.key_chat_messagePanelBackground, resourceProvider))
+            setPadding(dp(14f), 0, dp(14f), 0)
+            background = Theme.createRoundRectDrawable(dp(HEADER_BUTTON / 2f), Theme.getColor(Theme.key_chat_messagePanelBackground, resourceProvider))
         }
         title.addView(TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17.5f)
             typeface = AndroidUtilities.bold()
             setTextColor(Theme.getColor(Theme.key_chat_messagePanelText, resourceProvider))
             maxLines = 1
@@ -371,7 +396,7 @@ class ForwardProEditorFragment(
         })
         if (multi) {
             title.addView(TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f)
                 setTextColor(Theme.getColor(Theme.key_chat_messagePanelHint, resourceProvider))
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -379,14 +404,15 @@ class ForwardProEditorFragment(
                 text = LocaleController.formatPluralString("messages", items.size)
             })
         }
-        bar.addView(title, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT.toFloat(), 56f, Gravity.START or Gravity.CENTER_VERTICAL, 72f, 0f, 72f, 0f))
+        val side = HEADER_GAP * 2 + HEADER_BUTTON
+        bar.addView(title, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT.toFloat(), HEADER_BUTTON.toFloat(), Gravity.START or Gravity.CENTER_VERTICAL, side, 0f, side, 0f))
 
         val action = circle(context, if (expanded) R.drawable.msg_views else R.drawable.msg_send).apply {
             contentDescription = LocaleController.getString(R.string.Done)
             setOnClickListener { if (expanded) apply() else done() }
         }
         trailing = action
-        bar.addView(action, LayoutHelper.createFrameRelatively(56f, 56f, Gravity.END or Gravity.CENTER_VERTICAL, 0f, 0f, 8f, 0f))
+        bar.addView(action, LayoutHelper.createFrameRelatively(HEADER_BUTTON.toFloat(), HEADER_BUTTON.toFloat(), Gravity.END or Gravity.CENTER_VERTICAL, 0f, 0f, HEADER_GAP, 0f))
         return bar
     }
 
@@ -794,7 +820,16 @@ class ForwardProEditorFragment(
         val entities = MediaDataController.getInstance(currentAccount).getEntities(holder, true)
         copy.message = holder[0].toString()
         copy.entities = entities ?: ArrayList()
-        return MessageObject(currentAccount, copy, true, false)
+        // r33: the TL copy loses the local fields (the file's local path is only serialized for own outgoing messages,
+        // dialog_id never) and was built without checking the media on disk, so a downloaded photo / video / file showed
+        // as not downloaded in the preview and the cell started loading it again. Keep them and check the disk.
+        copy.attachPath = owner.attachPath
+        copy.dialog_id = owner.dialog_id
+        if (copy.params == null && owner.params != null) copy.params = HashMap(owner.params)
+        return MessageObject(currentAccount, copy, true, true).apply {
+            if (source.mediaExists) mediaExists = true
+            if (source.attachPathExists) attachPathExists = true
+        }
     }
 
     private fun drawWallpaper(canvas: Canvas, width: Int, height: Int) {
@@ -825,5 +860,7 @@ class ForwardProEditorFragment(
 
     companion object {
         private const val REQUEST_PICK = 31031
+        private const val HEADER_BUTTON = 46
+        private const val HEADER_GAP = 6f
     }
 }
