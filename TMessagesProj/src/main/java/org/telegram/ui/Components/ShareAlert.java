@@ -1825,7 +1825,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         writeButton.setOnClickListener(v -> {
             if (NaConfig.INSTANCE.getShareAlertForwardToggles().Bool()) {
                 if (sendingMessageObjects != null) {
-                    showSendersName = nkForcedShowSendersName != null ? nkForcedShowSendersName : !nkHideSenderSetting();
+                    showSendersName = nkForcedShowSendersName != null ? nkForcedShowSendersName : !(nkHideSenderSetting() || nkPro != null && nkHideCaptionSetting());
                 }
                 sendInternal(isForwardNotifyEffective());
             } else {
