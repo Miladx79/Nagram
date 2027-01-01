@@ -480,6 +480,8 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkactionbarbtn_selectBetween = 2001;
     private final static int nkactionbarbtn_action_mode_other = 2002;
     private final static int nkactionbarbtn_save_downloads = 2050; // test24: selection bar "Save to downloads" icon
+    private final static int nkactionbarbtn_native_forward = 2052; // r29: Telegram's own "Forward to..." next to Forward Pro
+    public final static int nkbtn_native_forward = 2152; // r29: message menu "Forward to..." (Telegram's own chat picker)
 
     private final static int nkheaderbtn_show_pinned = 2003;
     private final static int nkheaderbtn_zibi = 2004;
@@ -4396,14 +4398,15 @@ public class ChatActivity extends BaseFragment implements
                         return;
                     }
                     createDeleteMessagesAlert(null, null);
-                } else if (id == forward) {
+                } else if (id == forward || id == nkactionbarbtn_native_forward) {
                     noForwardQuote = id == nkbtn_forward_noquote;
                     noForwardCaption = false;
                     if (messagePreviewParams != null) {
                         messagePreviewParams.setHideForwardSendersName(noForwardQuote);
                         messagePreviewParams.hideCaption = noForwardCaption;
                     }
-                    if (!nkForwardSelectedViaShareSheet()) {
+                    // r29: the native button always opens Telegram's "Forward to..." screen
+                    if (id == nkactionbarbtn_native_forward || !nkForwardSelectedViaShareSheet()) {
                         openForward(true);
                     }
                 } else if (id == share) {
@@ -11889,6 +11892,8 @@ public class ChatActivity extends BaseFragment implements
 
         if (currentEncryptedChat == null && getDialogId() != UserObject.VERIFY && !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool()) {
             actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
+            // r29: Telegram's own "Forward to..." next to Forward Pro (only while Forward opens the share sheet)
+            actionModeViews.add(actionMode.addItemWithWidth(nkactionbarbtn_native_forward, R.drawable.msg_forward_send, dp(48), LocaleController.getString(R.string.NativeForward)));
         }
 
         // test25: default order Forward, Delete, Save to downloads (Save took Delete's place next to ⋮); all three reorderable
@@ -11897,6 +11902,7 @@ public class ChatActivity extends BaseFragment implements
         // test24: the ⋮ "Save to downloads" as an icon
         actionModeViews.add(actionMode.addItemWithWidth(nkactionbarbtn_save_downloads, R.drawable.msg_download, dp(48), LocaleController.getString(R.string.SaveToDownloads)));
         applyActionBarButtonOrder(actionMode);
+        nkPlaceNativeForward(actionMode);
         actionModeViews.add(actionModeOtherItem = actionMode.addItemWithWidth(nkactionbarbtn_action_mode_other, R.drawable.ic_ab_other, dp(48), LocaleController.getString(R.string.MessageMenu)));
 
         boolean noforward = getMessagesController().isChatNoForwards(currentChat);
@@ -11940,6 +11946,7 @@ public class ChatActivity extends BaseFragment implements
         actionMode.setItemVisibility(copy, !isPeerNoForwardsWithOverride() && (selectedMessagesCanCopyIds[0].size() + selectedMessagesCanCopyIds[1].size() != 0) && !NaConfig.INSTANCE.getDisableActionBarButtonCopy().Bool() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(combine_message, selectedMessagesCanCopyIds[0].size() + selectedMessagesCanCopyIds[1].size() != 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(forward, !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool() ? View.VISIBLE : View.GONE);
+        actionMode.setItemVisibility(nkactionbarbtn_native_forward, nkShowNativeForwardButton() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(delete, cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(tag_message, getUserConfig().isPremium() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(share, View.GONE);
@@ -11979,6 +11986,34 @@ public class ChatActivity extends BaseFragment implements
      * test24: puts the reorderable selection bar buttons (Settings > Chat > Action bar buttons) in the user's order.
      * They keep the slots they had (other buttons such as Combine, Tag and ⋮ stay where they were).
      */
+    /**
+     * r29: the selection bar shows Telegram's own "Forward to..." button only when it differs from Forward:
+     * Forward opens the share sheet (Forward Pro), the setting is on, and Forward itself is shown.
+     */
+    private boolean nkShowNativeForwardButton() {
+        return NaConfig.INSTANCE.getNativeForwardButton().Bool() && tw.nekomimi.nekogram.helpers.ForwardShareSheetHelper.isEnabled()
+                && !NaConfig.INSTANCE.getDisableActionBarButtonForward().Bool() && chatMode != MODE_SCHEDULED
+                && currentEncryptedChat == null && getDialogId() != UserObject.VERIFY;
+    }
+
+    /** r29: keeps the native forward button right after Forward, whatever the user's button order. */
+    private void nkPlaceNativeForward(ActionBarMenu actionMode) {
+        try {
+            View nativeItem = actionMode.getItem(nkactionbarbtn_native_forward);
+            View forwardView = actionMode.getItem(forward);
+            if (nativeItem == null || forwardView == null || nativeItem.getParent() != actionMode || forwardView.getParent() != actionMode) return;
+            int at = actionMode.indexOfChild(forwardView) + 1;
+            if (actionMode.indexOfChild(nativeItem) == at) return;
+            LayoutTransition transition = actionMode.getLayoutTransition();
+            actionMode.setLayoutTransition(null);
+            actionMode.removeView(nativeItem);
+            actionMode.addView(nativeItem, Math.min(actionMode.indexOfChild(forwardView) + 1, actionMode.getChildCount()));
+            actionMode.setLayoutTransition(transition);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     private void applyActionBarButtonOrder(ActionBarMenu actionMode) {
         try {
             ArrayList<String> order = tw.nekomimi.nekogram.helpers.MenuOrderLayouts.actionBarButtonOrder();
@@ -14269,6 +14304,24 @@ public class ChatActivity extends BaseFragment implements
         updatePinnedMessageView(true);
         updateVisibleRows();
         updateSelectedMessageReactions();
+    }
+
+    /** r29: whether the message menu Forward would open the share sheet for this message (same checks as below, no side effects). */
+    private boolean nkMenuForwardUsesShareSheet(MessageObject message, MessageObject.GroupedMessages group) {
+        if (!NaConfig.INSTANCE.getForwardViaShareSheet().Bool() || message == null) {
+            return false;
+        }
+        if (chatMode == MODE_SCHEDULED || nkMenuForwardNeedsStock(message) || message.isInvoice() || message.isPoll() || message.isTodo()) {
+            return false;
+        }
+        if (group != null) {
+            for (MessageObject m : group.messages) {
+                if (nkMenuForwardNeedsStock(m)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /** Nagram: message menu Forward / NoQuote forward opens the share sheet instead of the chat picker (N-Settings > Chat). */
@@ -22738,6 +22791,12 @@ public class ChatActivity extends BaseFragment implements
                 }
                 if (forwardItem != null) {
                     forwardItem.setVisibility(hasSendError || !showForward ? View.GONE : View.VISIBLE);
+                }
+                ActionBarMenuItem nkNativeForwardItem = actionBar.createActionMode().getItem(nkactionbarbtn_native_forward);
+                if (nkNativeForwardItem != null) {
+                    nkNativeForwardItem.setVisibility(hasSendError || !nkShowNativeForwardButton() ? View.GONE : View.VISIBLE);
+                    nkNativeForwardItem.setEnabled(cantForwardMessagesCount == 0 || noforwards);
+                    nkNativeForwardItem.setAlpha(cantForwardMessagesCount == 0 || canForwardProtected ? 1.0f : 0.5f);
                 }
                 // test24: the icon replaces the ⋮ item while it is shown (switched off in Action bar buttons -> ⋮ item again)
                 boolean showSaveIcon = canShowSaveToDownloadsButton();
@@ -37999,8 +38058,20 @@ public class ChatActivity extends BaseFragment implements
         return messageObject;
     }
 
+    /** r29: the message menu's "Forward to..." runs the stock Forward, past the share sheet. */
+    private boolean nkNativeForwardPressed;
+
     private void processSelectedOption(int option) {
         if (selectedObject == null || getParentActivity() == null) {
+            return;
+        }
+        if (option == nkbtn_native_forward) {
+            nkNativeForwardPressed = true;
+            try {
+                processSelectedOption(OPTION_FORWARD);
+            } finally {
+                nkNativeForwardPressed = false;
+            }
             return;
         }
         boolean preserveDim = false;
@@ -38196,9 +38267,10 @@ public class ChatActivity extends BaseFragment implements
                     selectedObjectGroup = null;
                     return;
                 }
-                if (nkForwardViaShareSheet(false)) {
+                if (!nkNativeForwardPressed && nkForwardViaShareSheet(false)) {
                     break;
                 }
+                nkNativeForwardPressed = false;
                 noForwardQuote = false; //fuck
                 noForwardCaption = false;
                 if (messagePreviewParams != null) {
@@ -52694,6 +52766,12 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Forward));
                     options.add(OPTION_FORWARD);
                     icons.add(R.drawable.msg_forward);
+                    // r29: Telegram's own "Forward to..." only where Forward opens the share sheet (Forward Pro)
+                    if (NaConfig.INSTANCE.getNativeForwardButton().Bool() && nkMenuForwardUsesShareSheet(selectedObject, selectedObjectGroup)) {
+                        items.add(LocaleController.getString(R.string.NativeForward));
+                        options.add(nkbtn_native_forward);
+                        icons.add(R.drawable.msg_forward_send);
+                    }
                 }
                 if (chatMode != MODE_SCHEDULED && !selectedObject.needDrawBluredPreview() && !selectedObject.isLiveLocation() && selectedObject.type != 16) {
                     if ((isAyuDeleted ? NoQuoteForwardHelper.canForwardAyuDeleted(selectedObject) : !noforward || NoQuoteForwardHelper.isCopyProtectedEnabled()) && NaConfig.INSTANCE.getShowNoQuoteForward().Bool()) {
