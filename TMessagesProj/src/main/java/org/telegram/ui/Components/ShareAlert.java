@@ -3808,13 +3808,14 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         }
 
         CharSequence[] text = new CharSequence[] { commentTextView.getText() };
-        ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(text, true);
+        ArrayList<TLRPC.MessageEntity> nkEntities = MediaDataController.getInstance(currentAccount).getEntities(text, true);
         if (nkPro != null && sendingMessageObjects != null && nkPro.stripLinks && text[0] != null) {
             // r31: Remove links also cleans the comment
-            ForwardProHelper.Content cleaned = ForwardProHelper.withoutLinks(new ForwardProHelper.Content(text[0].toString(), entities));
+            ForwardProHelper.Content cleaned = ForwardProHelper.withoutLinks(new ForwardProHelper.Content(text[0].toString(), nkEntities));
             text[0] = cleaned.text;
-            entities = cleaned.entities;
+            nkEntities = cleaned.entities;
         }
+        final ArrayList<TLRPC.MessageEntity> entities = nkEntities;
         final boolean nkCommentPreview = !(nkPro != null && sendingMessageObjects != null && (nkPro.stripLinks || nkPro.noPreview));
         final int nkDate = nkScheduleDate;
         final boolean nkAfter = NekoConfig.sendCommentAfterForward.Bool();
