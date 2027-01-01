@@ -43,6 +43,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.DecelerateInterpolator;
@@ -2567,18 +2568,49 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
             if (!isDismissed() && owner.getParentActivity() != null && owner.getVisibleDialog() == null) {
                 owner.setVisibleDialog(this);
-                show();
+                nkSetHiddenForEditor(false);
             } else if (owner.getVisibleDialog() != this) {
+                nkSetHiddenForEditor(false);
                 dismiss();
             }
             return kotlin.Unit.INSTANCE;
         });
         fragment.setCurrentAccount(currentAccount);
         owner.setVisibleDialog(null);
-        hide();
+        nkSetHiddenForEditor(true);
         if (!owner.presentFragment(fragment)) {
             owner.setVisibleDialog(this);
-            show();
+            nkSetHiddenForEditor(false);
+        }
+    }
+
+    private boolean nkHiddenForEditor;
+    private int nkHiddenWindowFlags;
+
+    /**
+     * r32: while the editor is open the sheet's window stays as it is, only invisible and out of the way (no touches, no
+     * focus, so the keyboard and Back go to the editor). Dialog.hide()/show() made its views invisible and visible again,
+     * and the bottom bar (comment field, pencil, send) came back broken.
+     */
+    private void nkSetHiddenForEditor(boolean hidden) {
+        if (nkHiddenForEditor == hidden) return;
+        final Window window = getWindow();
+        if (window == null) return;
+        nkHiddenForEditor = hidden;
+        final WindowManager.LayoutParams params = window.getAttributes();
+        final int mask = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
+        if (hidden) {
+            nkHiddenWindowFlags = params.flags & mask;
+            params.flags = (params.flags & ~mask) | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+            params.alpha = 0f;
+        } else {
+            params.flags = (params.flags & ~mask) | nkHiddenWindowFlags;
+            params.alpha = 1f;
+        }
+        window.setAttributes(params);
+        if (!hidden && containerView != null) {
+            containerView.requestLayout();
+            containerView.invalidate();
         }
     }
 
@@ -4708,6 +4740,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 dialogsMap.clear();
                 for (TLGen_Dialog d : dialogs) dialogsMap.put(d.id, d);
             }
+            nkKeepPinnedOnTop();
             if (parentFragment != null) {
                 switch (parentFragment.shareAlertDebugMode) {
                     case ChatActivity.DEBUG_SHARE_ALERT_MODE_LESS:
@@ -4723,6 +4756,37 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 }
             }
             notifyDataSetChanged();
+        }
+
+        /** r32: the chats pinned in the current tab (the folder's own pins in a folder, else the chat list's pins). */
+        private final java.util.HashSet<Long> nkPinned = new java.util.HashSet<>();
+
+        /**
+         * r32: pinned chats stay on top in their pinned order, as in the chat list and its folder tabs; the rest keeps
+         * the tab's order. The story cell and Saved Messages stay in front.
+         */
+        private void nkKeepPinnedOnTop() {
+            nkPinned.clear();
+            final MessagesController.DialogFilter filter = nkSelectedFilter;
+            final long self = UserConfig.getInstance(currentAccount).clientUserId;
+            int head = 0;
+            while (head < dialogs.size() && (dialogs.get(head) instanceof MyStoryDialog || dialogs.get(head).id == self)) head++;
+            final ArrayList<TLGen_Dialog> pinned = new ArrayList<>();
+            for (int i = dialogs.size() - 1; i >= head; i--) {
+                final TLGen_Dialog d = dialogs.get(i);
+                final boolean isPinned = filter != null ? filter.pinnedDialogs.indexOfKey(d.id) >= 0 : d.pinned && d.folder_id == 0;
+                if (isPinned) {
+                    pinned.add(dialogs.remove(i));
+                    nkPinned.add(d.id);
+                }
+            }
+            if (pinned.isEmpty()) return;
+            if (filter != null) {
+                Collections.sort(pinned, (a, b) -> Integer.compare(filter.pinnedDialogs.get(a.id, Integer.MAX_VALUE), filter.pinnedDialogs.get(b.id, Integer.MAX_VALUE)));
+            } else {
+                Collections.sort(pinned, (a, b) -> Integer.compare(b.pinnedNum, a.pinnedNum));
+            }
+            dialogs.addAll(head, pinned);
         }
 
         @Override
@@ -4787,6 +4851,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
                 cell.setTopic(selectedDialogTopics.get(dialog), MessagesController.getInstance(currentAccount).isMonoForum(dialog.id), false);
                 cell.setDialog(dialog.id, selectedDialogs.indexOfKey(dialog.id) >= 0, null);
+                cell.nkSetPinned(nkPinned.contains(dialog.id));
             }
         }
 

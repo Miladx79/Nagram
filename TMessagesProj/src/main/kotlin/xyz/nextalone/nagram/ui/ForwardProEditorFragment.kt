@@ -30,6 +30,7 @@ import android.widget.TextView
 import android.widget.Toast
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
+import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.FileLoader
 import org.telegram.messenger.FileLog
 import org.telegram.messenger.LocaleController
@@ -38,7 +39,6 @@ import org.telegram.messenger.MediaDataController
 import org.telegram.messenger.MessageObject
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.R
-import org.telegram.messenger.SendMessagesHelper
 import org.telegram.messenger.Utilities
 import org.telegram.messenger.VideoEditedInfo
 import org.telegram.tgnet.SerializedData
@@ -106,7 +106,38 @@ class ForwardProEditorFragment(
         actionBar.setAddToContainer(false)
         hasOwnBackground = true
 
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, AndroidUtilities.statusBarHeight, 0, 0)
+        }
         val root = object : FrameLayout(context) {
+            // r32: the panel sits on the bottom edge like the chat's input field: only what the navigation bar or the
+            // keyboard really covers of this screen is kept free (the fixed nav bar padding left a gap where the screen
+            // already ends above the navigation bar)
+            private val frame = android.graphics.Rect()
+            private val location = IntArray(2)
+            private val layoutListener = android.view.ViewTreeObserver.OnGlobalLayoutListener { updateBottomInset() }
+
+            private fun updateBottomInset() {
+                if (height == 0) return
+                getWindowVisibleDisplayFrame(frame)
+                getLocationOnScreen(location)
+                val covered = (location[1] + height - frame.bottom).coerceIn(0, height / 2)
+                if (column.paddingBottom != covered) {
+                    column.setPadding(0, column.paddingTop, 0, covered)
+                }
+            }
+
+            override fun onAttachedToWindow() {
+                super.onAttachedToWindow()
+                viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
+            }
+
+            override fun onDetachedFromWindow() {
+                viewTreeObserver.removeOnGlobalLayoutListener(layoutListener)
+                super.onDetachedFromWindow()
+            }
+
             override fun dispatchDraw(canvas: Canvas) {
                 drawWallpaper(canvas, measuredWidth, measuredHeight)
                 super.dispatchDraw(canvas)
@@ -114,10 +145,6 @@ class ForwardProEditorFragment(
         }
         root.setWillNotDraw(false)
 
-        val column = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, AndroidUtilities.statusBarHeight, 0, AndroidUtilities.navigationBarHeight)
-        }
         column.addView(createTopBar(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56))
 
         val holder = FrameLayout(context)
@@ -480,8 +507,9 @@ class ForwardProEditorFragment(
         val item = items.getOrNull(index) ?: return
         if (!ForwardProHelper.mediaReplaceable(item.carrier)) return
         val options = ItemOptions.makeOptions(this, anchor)
-        options.add(R.drawable.msg_gallery, LocaleController.getString(R.string.ForwardProReplaceMediaGallery)) { pick(index, false) }
-        options.add(R.drawable.msg_sendfile, LocaleController.getString(R.string.ForwardProReplaceMediaFile)) { pick(index, true) }
+        // r32: the picker opens once the menu (and its dim) has closed
+        options.add(R.drawable.msg_gallery, LocaleController.getString(R.string.ForwardProReplaceMediaGallery)) { AndroidUtilities.runOnUIThread({ pick(index, false) }, 200) }
+        options.add(R.drawable.msg_sendfile, LocaleController.getString(R.string.ForwardProReplaceMediaFile)) { AndroidUtilities.runOnUIThread({ pick(index, true) }, 200) }
         val current = media[index]
         if (current?.kind == MediaReplacement.KIND_PHOTO || current == null && item.carrier.isPhoto) {
             options.add(R.drawable.msg_photoeditor, LocaleController.getString(R.string.ForwardProEditPhoto)) { editPhoto(index) }
@@ -520,33 +548,35 @@ class ForwardProEditorFragment(
         val index = pickingFor
         if (index !in items.indices) return
         val ctx = parentActivity ?: return
-        val mime = ctx.contentResolver.getType(uri) ?: ""
-        val name = displayName(uri)
-        val ext = name?.substringAfterLast('.', "")?.takeIf { it.isNotEmpty() && it.length <= 8 }
-            ?: android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"
+        val resolver = ctx.contentResolver
         val asFile = pickingFile
+        // r32: only the uri is kept (name and type read off the UI thread); the file is read when it is sent, where the
+        // message shows its upload progress, as Telegram's attach does. Nothing is copied or decoded here.
         Utilities.globalQueue.postRunnable {
-            val path = try {
-                MediaController.copyFileToCache(uri, ext)
+            val mime = try {
+                resolver.getType(uri)
             } catch (e: Throwable) {
-                FileLog.e(e); null
-            }
+                null
+            } ?: ""
+            val name = displayName(resolver, uri)
+            val ext = name?.substringAfterLast('.', "")?.takeIf { it.isNotEmpty() && it.length <= 8 }
+                ?: android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"
             AndroidUtilities.runOnUIThread {
-                if (path == null || parentActivity == null || fragmentView == null) return@runOnUIThread
+                if (parentActivity == null || fragmentView == null) return@runOnUIThread
                 val kind = when {
                     asFile -> MediaReplacement.KIND_FILE
                     mime.startsWith("video/") -> MediaReplacement.KIND_VIDEO
                     else -> MediaReplacement.KIND_PHOTO
                 }
-                media[index] = MediaReplacement(path, kind, name)
+                media[index] = MediaReplacement(null, kind, name, uri.toString(), ext)
                 showPreview()
                 Toast.makeText(ctx, LocaleController.getString(R.string.ForwardProMediaCopyNotice), Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    private fun displayName(uri: Uri): String? = try {
-        parentActivity?.contentResolver?.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+    private fun displayName(resolver: android.content.ContentResolver, uri: Uri): String? = try {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
     } catch (e: Throwable) {
@@ -569,8 +599,28 @@ class ForwardProEditorFragment(
 
     private fun editPhoto(index: Int) {
         val item = items.getOrNull(index) ?: return
-        val activity = parentActivity ?: return
+        val picked = media[index]?.takeIf { it.kind == MediaReplacement.KIND_PHOTO && it.path == null && it.uri != null }
+        if (picked != null) {
+            // r32: a picked photo is read off the UI thread
+            Utilities.globalQueue.postRunnable {
+                val file = tw.nekomimi.nekogram.helpers.NoQuoteForwardHelper.resolveReplacementFile(picked)
+                AndroidUtilities.runOnUIThread {
+                    if (parentActivity == null || fragmentView == null || media[index] !== picked) return@runOnUIThread
+                    if (file == null) {
+                        Toast.makeText(parentActivity, LocaleController.getString(R.string.UnknownError), Toast.LENGTH_SHORT).show()
+                        return@runOnUIThread
+                    }
+                    openPhotoEditor(index, file.absolutePath)
+                }
+            }
+            return
+        }
         val path = media[index]?.takeIf { it.kind == MediaReplacement.KIND_PHOTO }?.path ?: sourceFile(item.carrier)?.absolutePath
+        openPhotoEditor(index, path)
+    }
+
+    private fun openPhotoEditor(index: Int, path: String?) {
+        val activity = parentActivity ?: return
         if (path == null) {
             Toast.makeText(activity, LocaleController.getString(R.string.PleaseDownload), Toast.LENGTH_SHORT).show()
             return
@@ -625,25 +675,31 @@ class ForwardProEditorFragment(
             background = Theme.createRoundRectDrawable(dp(8f), Theme.getColor(Theme.key_chat_messagePanelHint, resourceProvider) and 0x30ffffff)
             clipToOutline = true
         }
-        val bitmap: Bitmap? = try {
-            when (replacement.kind) {
-                MediaReplacement.KIND_PHOTO -> BitmapFactory.Options().let { o ->
-                    o.inJustDecodeBounds = true
-                    BitmapFactory.decodeFile(replacement.path, o)
-                    o.inSampleSize = max(1, max(o.outWidth, o.outHeight) / dp(96f))
-                    o.inJustDecodeBounds = false
-                    BitmapFactory.decodeFile(replacement.path, o)
-                }
-                MediaReplacement.KIND_VIDEO -> SendMessagesHelper.createVideoThumbnailAtTime(replacement.path, 0)
-                else -> null
-            }
-        } catch (e: Throwable) {
-            null
-        }
-        if (bitmap != null) thumb.setImageBitmap(bitmap) else {
+        fun showIcon() {
             thumb.scaleType = ImageView.ScaleType.CENTER
             thumb.setImageResource(R.drawable.msg_sendfile)
             thumb.colorFilter = PorterDuffColorFilter(Theme.getColor(Theme.key_chat_messagePanelIcons, resourceProvider), PorterDuff.Mode.SRC_IN)
+        }
+        fun showBitmap(bitmap: Bitmap) {
+            thumb.colorFilter = null
+            thumb.scaleType = ImageView.ScaleType.CENTER_CROP
+            thumb.setImageBitmap(bitmap)
+        }
+        // r32: the thumbnail is decoded off the UI thread, once per replacement (a big video froze the editor)
+        when {
+            replacement.kind == MediaReplacement.KIND_FILE -> showIcon()
+            thumbs.containsKey(replacement) -> thumbs[replacement]?.let { showBitmap(it) } ?: showIcon()
+            else -> {
+                showIcon()
+                val resolver = ctx.contentResolver
+                Utilities.globalQueue.postRunnable {
+                    val bitmap = loadThumb(resolver, replacement)
+                    AndroidUtilities.runOnUIThread {
+                        thumbs[replacement] = bitmap
+                        if (bitmap != null && thumb.isAttachedToWindow) showBitmap(bitmap)
+                    }
+                }
+            }
         }
         row.addView(thumb, LayoutHelper.createLinear(48, 48))
         row.addView(TextView(ctx).apply {
@@ -655,6 +711,46 @@ class ForwardProEditorFragment(
                 (replacement.name?.let { "\n$it" } ?: if (replacement.kind == MediaReplacement.KIND_PHOTO) "\n" + LocaleController.getString(R.string.ForwardProEditPhoto) else "")
         }, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 10, 0, 0, 0))
         return row
+    }
+
+    private val thumbs = HashMap<MediaReplacement, Bitmap?>()
+
+    /** Background thread. */
+    private fun loadThumb(resolver: android.content.ContentResolver, replacement: MediaReplacement): Bitmap? {
+        val size = dp(96f)
+        try {
+            val uri = replacement.uri?.let { Uri.parse(it) }
+            if (uri != null && android.os.Build.VERSION.SDK_INT >= 29) {
+                try {
+                    return resolver.loadThumbnail(uri, android.util.Size(size, size), null)
+                } catch (ignored: Throwable) {
+                }
+            }
+            if (replacement.kind == MediaReplacement.KIND_VIDEO) {
+                val retriever = android.media.MediaMetadataRetriever()
+                try {
+                    if (uri != null) retriever.setDataSource(ApplicationLoader.applicationContext, uri) else retriever.setDataSource(replacement.path)
+                    val frame = retriever.getFrameAtTime(0) ?: return null
+                    val scale = size.toFloat() / max(frame.width, frame.height)
+                    return if (scale < 1f) Bitmap.createScaledBitmap(frame, max(1, (frame.width * scale).toInt()), max(1, (frame.height * scale).toInt()), true) else frame
+                } finally {
+                    try {
+                        retriever.release()
+                    } catch (ignored: Throwable) {
+                    }
+                }
+            }
+            val o = BitmapFactory.Options()
+            o.inJustDecodeBounds = true
+            if (uri != null) resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) } else BitmapFactory.decodeFile(replacement.path, o)
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null
+            o.inSampleSize = max(1, max(o.outWidth, o.outHeight) / size)
+            o.inJustDecodeBounds = false
+            return if (uri != null) resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) } else BitmapFactory.decodeFile(replacement.path, o)
+        } catch (e: Throwable) {
+            FileLog.e(e)
+            return null
+        }
     }
 
     private fun showPreview() {

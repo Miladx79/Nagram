@@ -57,7 +57,7 @@
     <string name="ApplySuggestion">باشه، اعمال کن</string>
     <string name="DoNotRemindAgain">دیگر یادآوری نشود</string>
     <string name="RemoveTitleEmoji">حذف ایموجی از عنوان</string>
-    <string name="NekoXProxy">پروکسی عمومی NekoX</string>
+    <string name="NekoXProxy">پروکسی عمومی</string>
     <string name="PublicPrefix">عمومی</string>
     <string name="DisableChatAction">ارسال نکردن وضعیت تایپ من</string>
     <string name="FakeScreenshot">وانمود به گرفتن اسکرین‌شات</string>
@@ -86,8 +86,8 @@
     <string name="SortByUser">مرتب‌سازی بر اساس کاربر</string>
     <string name="SortByContacts">مرتب‌سازی بر اساس مخاطبان</string>
     <string name="NekoXPushService">سرویس اعلان Nagram</string>
-    <string name="EnablePushAlert">لطفاً «سرویس اعلان NekoX» را فعال کنید</string>
-    <string name="DisablePushAlert">لطفاً «سرویس اعلان NekoX» را غیرفعال کنید</string>
+    <string name="EnablePushAlert">لطفاً «سرویس اعلان Nagram» را فعال کنید</string>
+    <string name="DisablePushAlert">لطفاً «سرویس اعلان Nagram» را غیرفعال کنید</string>
     <string name="DisableUndo">غیرفعال کردن واگرد</string>
     <string name="DisableSystemAccount">غیرفعال کردن حساب سیستم</string>
     <string name="FilterMenu">منوی فیلتر گفتگوها</string>
@@ -273,7 +273,7 @@
     <string name="ConfirmSettings">تأییدها</string>
     <string name="InteractionSettings">تعامل</string>
     <string name="localPremium">پریمیوم محلی</string>
-    <string name="nekoxPremiumGiftRemoved">هدیهٔ پریمیوم در NekoX حذف شده است.</string>
+    <string name="nekoxPremiumGiftRemoved">هدیهٔ پریمیوم در Nagram حذف شده است.</string>
     <string name="ReactionSettings">واکنش</string>
     <string name="doubleTapAndReactions">دو ضربه</string>
     <string name="doubleTapShowReactionsMenu">نمایش منوی واکنش‌ها</string>

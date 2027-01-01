@@ -28,7 +28,7 @@
     <string name="TransparentStatusBar">Transparent status bar</string>
     <string name="EnableResidentNotification">Show a resident notification</string>
     <string name="DisableResidentNotification">Disable resident notification</string>
-    <string name="NekogramRunning">Nekogram is running</string>
+    <string name="NekogramRunning">Nagram is running</string>
     <string name="EventType">Sidebar icon set</string>
     <string name="ChristmasHat">Show santa hat every day</string>
     <string name="ActionBarDecoration">Title bar decoration</string>
@@ -127,7 +127,7 @@
     <string name="disableSwipeToNextChannel">Disable swipe to next channel</string>
     <string name="disableChoosingSticker">Send typing instead of choosing sticker</string>
     <string name="disableRemoteEmojiInteractions">Disable emoji interactions from remote</string>
-    <string name="enablePublicProxy">NekoX Public Proxy</string>
+    <string name="enablePublicProxy">Public Proxy</string>
     <string name="autoUpdateSubInfo">Update proxies automatically</string>
     <string name="hideSendAsChannel">Hide send as channel</string>
     <string name="showSpoilersDirectly">Display Spoiler messages directly</string>

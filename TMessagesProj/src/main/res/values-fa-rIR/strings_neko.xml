@@ -28,7 +28,7 @@
     <string name="TransparentStatusBar">نوار وضعیت شفاف</string>
     <string name="EnableResidentNotification">نمایش اعلان دائمی</string>
     <string name="DisableResidentNotification">غیرفعال کردن اعلان دائمی</string>
-    <string name="NekogramRunning">Nekogram در حال اجراست</string>
+    <string name="NekogramRunning">Nagram در حال اجراست</string>
     <string name="EventType">مجموعه آیکون‌های نوار کناری</string>
     <string name="ChristmasHat">نمایش کلاه بابانوئل در همهٔ روزها</string>
     <string name="ActionBarDecoration">تزئین نوار عنوان</string>
@@ -127,7 +127,7 @@
     <string name="disableSwipeToNextChannel">غیرفعال کردن کشیدن برای رفتن به کانال بعدی</string>
     <string name="disableChoosingSticker">ارسال «در حال نوشتن…» به‌جای «در حال انتخاب استیکر…»</string>
     <string name="disableRemoteEmojiInteractions">غیرفعال کردن تعامل‌های ایموجی از طرف مقابل</string>
-    <string name="enablePublicProxy">پروکسی عمومی NekoX</string>
+    <string name="enablePublicProxy">پروکسی عمومی</string>
     <string name="autoUpdateSubInfo">به‌روزرسانی خودکار پروکسی‌ها</string>
     <string name="hideSendAsChannel">پنهان کردن «ارسال به‌عنوان کانال»</string>
     <string name="showSpoilersDirectly">نمایش مستقیم پیام‌های اسپویلر</string>

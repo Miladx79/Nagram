@@ -112,6 +112,16 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
         return imageView;
     }
 
+    private boolean nkPinned;
+
+    /** r32: a pin on the avatar for a chat pinned in the current tab, as the chat list shows it. */
+    public void nkSetPinned(boolean pinned) {
+        if (nkPinned != pinned) {
+            nkPinned = pinned;
+            invalidate();
+        }
+    }
+
     /** r31: Forward Pro account switch shows another account's chats. */
     public void nkSetAccount(int account) {
         currentAccount = account;
@@ -378,6 +388,16 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         boolean result = super.drawChild(canvas, child, drawingTime);
+        if (child == imageView && currentType != TYPE_CREATE && nkPinned && Theme.dialogs_pinnedDrawable != null) {
+            final float cx = imageView.getLeft() + dp(7);
+            final float cy = imageView.getTop() + dp(7);
+            Theme.dialogs_onlineCirclePaint.setColor(getThemedColor(Theme.key_dialogBackground));
+            canvas.drawCircle(cx, cy, dp(9.5f), Theme.dialogs_onlineCirclePaint);
+            final android.graphics.drawable.Drawable pin = Theme.dialogs_pinnedDrawable;
+            final int pw = (int) (pin.getIntrinsicWidth() * 0.8f), ph = (int) (pin.getIntrinsicHeight() * 0.8f);
+            pin.setBounds((int) (cx - pw / 2f), (int) (cy - ph / 2f), (int) (cx + pw / 2f), (int) (cy + ph / 2f));
+            pin.draw(canvas);
+        }
         if (child == imageView && currentType != TYPE_CREATE) {
             if (user != null && !MessagesController.isSupportUser(user)) {
                 long newTime = SystemClock.elapsedRealtime();

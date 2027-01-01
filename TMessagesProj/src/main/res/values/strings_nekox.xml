@@ -58,7 +58,7 @@
     <string name="ApplySuggestion">OK, Apply it</string>
     <string name="DoNotRemindAgain">Don\'t remind again</string>
     <string name="RemoveTitleEmoji">Remove emoji in title</string>
-    <string name="NekoXProxy">NekoX Public Proxy</string>
+    <string name="NekoXProxy">Public Proxy</string>
     <string name="PublicPrefix">Public</string>
     <string name="DisableChatAction">Don\'t send my input status</string>
     <string name="FakeScreenshot">Pretend screenshot</string>
@@ -87,8 +87,8 @@
     <string name="SortByUser">Sort By User</string>
     <string name="SortByContacts">Sort By Contacts</string>
     <string name="NekoXPushService">Nagram Push Service</string>
-    <string name="EnablePushAlert">Please enable "NekoX Push Service"</string>
-    <string name="DisablePushAlert">Please disable "NekoX Push Service"</string>
+    <string name="EnablePushAlert">Please enable "Nagram Push Service"</string>
+    <string name="DisablePushAlert">Please disable "Nagram Push Service"</string>
     <string name="DisableUndo">Disable Undo</string>
     <string name="DisableSystemAccount">Disable System Account</string>
     <string name="FilterMenu">Dialogs Filter Menu</string>
@@ -276,7 +276,7 @@
     <string name="ConfirmSettings">Confirmation</string>
     <string name="InteractionSettings">Interaction</string>
     <string name="localPremium">Local Premium</string>
-    <string name="nekoxPremiumGiftRemoved">Premium Gift is removed in NekoX.</string>
+    <string name="nekoxPremiumGiftRemoved">Premium Gift is removed in Nagram.</string>
     <string name="ReactionSettings">Reaction</string>
     <string name="doubleTapAndReactions">Double tap</string>
     <string name="doubleTapShowReactionsMenu">Show reactions menu</string>

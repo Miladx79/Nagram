@@ -56,7 +56,7 @@
     <string name="CodeSyntaxHighlight">رنگ‌بندی نحو کد</string>
     <string name="CreateMono">ایجاد متن تک‌فاصله</string>
     <string name="CreateMonoLanguage">زبان کد</string>
-    <string name="CodeSyntaxHighlightDetails">با سپاس از prismjs و Nekogram</string>
+    <string name="CodeSyntaxHighlightDetails">با سپاس از prismjs</string>
     <string name="UseSystemUnlock">استفاده از رابط سیستم برای باز کردن قفل با کد عبور</string>
     <string name="CopyPhoto">کپی عکس</string>
     <string name="CopyVideoFrame">کپی فریم</string>
@@ -140,7 +140,7 @@
     <string name="IconDecoration">تزئین آیکون</string>
     <string name="NotificationIcon">آیکون اعلان</string>
     <string name="Official">رسمی</string>
-    <string name="Nekogram">Nekogram</string>
+    <string name="Nekogram">گربه</string>
     <string name="HalloWeen">هالووین</string>
     <string name="ShowOnlineStatus">نمایش وضعیت آنلاین</string>
     <string name="ShowOnlineStatusNotice">نمایش وضعیت آنلاین دیگران کنار آواتارشان در گروه‌ها</string>

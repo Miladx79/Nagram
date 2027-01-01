@@ -11,6 +11,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BaseController;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.ForwardResultCollector;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.ImageLocation;
@@ -409,8 +410,27 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
             ForwardProHelper.MediaReplacement replacement = task.pro != null ? task.pro.media.get(messageObject) : null;
             if (replacement != null) {
                 // r31: media picked or edited in the Forward Pro editor
-                File file = new File(replacement.path);
-                files[a] = isUsableFile(file) ? file : null;
+                File file = replacement.path != null ? new File(replacement.path) : null;
+                if (isUsableFile(file) || replacement.uri == null) {
+                    files[a] = isUsableFile(file) ? file : null;
+                    continue;
+                }
+                // r32: a picked file is read here, off the UI thread, not in the editor; the message then shows its upload progress
+                waiting[0]++;
+                if (task.progress != null && !task.progress.preparing) {
+                    task.progress.preparing = true;
+                    notifyProgress(currentAccount, task.peer);
+                }
+                final int fileIndex = a;
+                Utilities.globalQueue.postRunnable(() -> {
+                    final File resolved = resolveReplacementFile(replacement);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        files[fileIndex] = resolved;
+                        if (--waiting[0] == 0) {
+                            onFilesReady.run();
+                        }
+                    });
+                });
                 continue;
             }
             if (!needsLocalCopy(messageObject)) {
@@ -835,6 +855,36 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
                 finishDownload(key, null);
             }
         }
+    }
+
+    /**
+     * r32: the file of a picked uri: its own path when it can be read (no copy, as Telegram's attach does), otherwise a
+     * copy in the cache. Background thread.
+     */
+    public static File resolveReplacementFile(ForwardProHelper.MediaReplacement replacement) {
+        if (replacement == null) return null;
+        if (replacement.path != null) {
+            File file = new File(replacement.path);
+            if (isUsableFile(file)) return file;
+        }
+        if (replacement.uri == null) return null;
+        try {
+            android.net.Uri uri = android.net.Uri.parse(replacement.uri);
+            String path = AndroidUtilities.getPath(uri);
+            if (path != null && !AndroidUtilities.isInternalUri(android.net.Uri.fromFile(new File(path)))) {
+                File file = new File(path);
+                if (isUsableFile(file) && file.canRead()) return file;
+            }
+            String ext = !TextUtils.isEmpty(replacement.ext) ? replacement.ext : "bin";
+            String copy = MediaController.copyFileToCache(uri, ext);
+            if (copy != null) {
+                File file = new File(copy);
+                if (isUsableFile(file)) return file;
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return null;
     }
 
     /** r31: a photo, video or file picked / edited in the Forward Pro editor, uploaded as a new file. Background thread. */

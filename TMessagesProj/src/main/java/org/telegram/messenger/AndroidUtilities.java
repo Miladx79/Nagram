@@ -6145,10 +6145,17 @@ public class AndroidUtilities {
                 if (PipCoordinator.isFloatingWindow(view) || (exclude != null && exclude.contains(view))) {
                     continue;
                 }
+                // r32: a window that is not on screen (a hidden dialog, or one kept invisible meanwhile) is not in the picture
+                if (view.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
 
                 ViewGroup.LayoutParams layoutParams = view.getLayoutParams();
                 if (layoutParams instanceof WindowManager.LayoutParams) {
                     WindowManager.LayoutParams params = (WindowManager.LayoutParams) layoutParams;
+                    if (params.alpha <= 0f) {
+                        continue;
+                    }
                     if ((params.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) {
                         canvas.drawColor(ColorUtils.setAlphaComponent(0xFF000000, (int) (0xFF * params.dimAmount)));
                     }

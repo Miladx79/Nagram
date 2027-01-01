@@ -56,14 +56,25 @@ public final class ForwardProHelper {
         public static final int KIND_PHOTO = 0;
         public static final int KIND_VIDEO = 1;
         public static final int KIND_FILE = 2;
+        /** A local file (an edited photo); null for a picked file that is read only when it is sent. */
         public final String path;
         public final int kind;
         public final String name;
+        /** r32: the picked content uri: nothing is copied or decoded in the editor, the send reads it (like Telegram's attach). */
+        public final String uri;
+        /** Extension for the copy, when the uri has no file path. */
+        public final String ext;
 
         public MediaReplacement(String path, int kind, String name) {
+            this(path, kind, name, null, null);
+        }
+
+        public MediaReplacement(String path, int kind, String name, String uri, String ext) {
             this.path = path;
             this.kind = kind;
             this.name = name;
+            this.uri = uri;
+            this.ext = ext;
         }
     }
 
