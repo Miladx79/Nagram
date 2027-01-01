@@ -1,0 +1,733 @@
+package xyz.nextalone.nagram.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.text.Editable
+import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import org.telegram.messenger.AndroidUtilities
+import org.telegram.messenger.AndroidUtilities.dp
+import org.telegram.messenger.FileLoader
+import org.telegram.messenger.FileLog
+import org.telegram.messenger.LocaleController
+import org.telegram.messenger.MediaController
+import org.telegram.messenger.MediaDataController
+import org.telegram.messenger.MessageObject
+import org.telegram.messenger.MessagesController
+import org.telegram.messenger.R
+import org.telegram.messenger.SendMessagesHelper
+import org.telegram.messenger.Utilities
+import org.telegram.messenger.VideoEditedInfo
+import org.telegram.tgnet.SerializedData
+import org.telegram.tgnet.TLRPC
+import org.telegram.ui.ActionBar.AlertDialog
+import org.telegram.ui.ActionBar.BaseFragment
+import org.telegram.ui.ActionBar.Theme
+import org.telegram.ui.Cells.ChatMessageCell
+import org.telegram.ui.Components.EditTextCaption
+import org.telegram.ui.Components.ItemOptions
+import org.telegram.ui.Components.LayoutHelper
+import org.telegram.ui.PhotoViewer
+import tw.nekomimi.nekogram.helpers.ForwardProHelper
+import tw.nekomimi.nekogram.helpers.ForwardProHelper.MediaReplacement
+import xyz.nextalone.nagram.NaConfig
+import java.io.File
+import kotlin.math.ceil
+import kotlin.math.max
+
+/**
+ * r31: entinyGram's full-screen Forward Pro editor (src/fork/ui/MessageEditorFragment.kt): a stock bubble preview on the
+ * wallpaper, tap a message to edit its text or caption, reset, remove links, replace text in all selected messages,
+ * editor height from the settings. Ours on top: replace the media of a photo / video / file message (gallery or file
+ * picker) and edit a photo in Telegram's photo editor (crop, draw, filters). Everything changed goes out as a copy.
+ */
+class ForwardProEditorFragment(
+    private val items: List<Item>,
+    initialMedia: Map<Int, MediaReplacement>,
+    private val maxEditorLines: Int,
+    private val onResult: (Result?) -> Unit,
+) : BaseFragment() {
+
+    class Item(
+        val carrier: MessageObject,
+        val editable: Boolean,
+        val original: CharSequence,
+        val initial: CharSequence,
+        val isMedia: Boolean,
+        val resultKey: Int,
+    )
+
+    class Result(val texts: Map<Int, CharSequence>, val media: Map<Int, MediaReplacement>)
+
+    private val multi = items.size > 1
+    private val texts = items.map { it.initial }.toMutableList()
+    private val media = HashMap<Int, MediaReplacement>().apply {
+        items.forEachIndexed { i, item -> initialMedia[item.resultKey]?.let { put(i, it) } }
+    }
+    private val initialMediaKeys = HashMap(media)
+    private var selected = items.indexOfFirst { it.editable }.coerceAtLeast(0)
+    private var finished = false
+    private var pendingResult: Result? = null
+    private var expanded = !multi
+    private var editor: EditTextCaption? = null
+    private var previewHolder: FrameLayout? = null
+    private var panel: View? = null
+    private var strip: View? = null
+    private var trailing: ImageView? = null
+    private var label: TextView? = null
+    private var mediaTool: ImageView? = null
+    private var pickingFor = -1
+    private var pickingFile = false
+
+    override fun createView(context: Context): View {
+        actionBar.setAddToContainer(false)
+        hasOwnBackground = true
+
+        val root = object : FrameLayout(context) {
+            override fun dispatchDraw(canvas: Canvas) {
+                drawWallpaper(canvas, measuredWidth, measuredHeight)
+                super.dispatchDraw(canvas)
+            }
+        }
+        root.setWillNotDraw(false)
+
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, AndroidUtilities.statusBarHeight, 0, AndroidUtilities.navigationBarHeight)
+        }
+        column.addView(createTopBar(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56))
+
+        val holder = FrameLayout(context)
+        previewHolder = holder
+        val scroll = ScrollView(context).apply {
+            isFillViewport = true
+            addView(holder, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        column.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f))
+        showPreview()
+
+        val panelView = createPanel(context)
+        panel = panelView
+        panelView.visibility = if (expanded) View.VISIBLE else View.GONE
+        column.addView(panelView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 8f, 4f, 8f, 8f))
+
+        val stripView = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f)
+            setTextColor(Theme.getColor(Theme.key_chat_messagePanelHint, resourceProvider))
+            gravity = Gravity.CENTER
+            background = Theme.createRoundRectDrawable(dp(28f), Theme.getColor(Theme.key_chat_messagePanelBackground, resourceProvider))
+            text = LocaleController.getString(R.string.ForwardProEditorTapToEdit)
+            visibility = if (expanded) View.GONE else View.VISIBLE
+            setOnClickListener { select(selected) }
+        }
+        strip = stripView
+        column.addView(stripView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56, 8f, 4f, 8f, 8f))
+
+        root.addView(column, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat()))
+        fragmentView = root
+        updateMediaTool()
+        return root
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AndroidUtilities.requestAdjustResize(parentActivity, classGuid)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        AndroidUtilities.removeAdjustResize(parentActivity, classGuid)
+    }
+
+    override fun onBackPressed(invoked: Boolean): Boolean {
+        if (!isDirty()) return true
+        if (invoked) confirmDiscard()
+        return false
+    }
+
+    override fun onFragmentDestroy() {
+        super.onFragmentDestroy()
+        if (!finished) {
+            finished = true
+            val result = pendingResult
+            AndroidUtilities.runOnUIThread { onResult(result) }
+        }
+    }
+
+    private fun isDirty() = items.indices.any { texts[it] != items[it].initial } || media != initialMediaKeys
+
+    private fun confirmDiscard() {
+        val ctx = parentActivity ?: return
+        AlertDialog.Builder(ctx, resourceProvider)
+            .setTitle(LocaleController.getString(R.string.DiscardChanges))
+            .setMessage(LocaleController.getString(R.string.AreYouSure))
+            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+            .setPositiveButton(LocaleController.getString(R.string.Discard)) { _, _ -> finishFragment() }
+            .show()
+    }
+
+    private fun replaceText() {
+        val ctx = parentActivity ?: return
+        val fields = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20f), 0, dp(20f), 0)
+        }
+        fun field(label: Int) = android.widget.EditText(ctx).apply {
+            hint = LocaleController.getString(label)
+            setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourceProvider))
+            setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, resourceProvider))
+            fields.addView(this)
+        }
+        val find = field(R.string.ForwardProBulkFind)
+        val replacement = field(R.string.ForwardProBulkWith)
+        AlertDialog.Builder(ctx, resourceProvider)
+            .setTitle(LocaleController.getString(R.string.ForwardProReplace))
+            .setView(fields)
+            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+            .setPositiveButton(LocaleController.getString(R.string.Apply)) { _, _ ->
+                val needle = find.text.toString()
+                if (needle.isEmpty()) return@setPositiveButton
+                val value = replacement.text.toString()
+                val changes = mutableMapOf<Int, CharSequence>()
+                val controller = MessagesController.getInstance(currentAccount)
+                for (i in items.indices) {
+                    if (!items[i].editable) continue
+                    val source = texts[i]
+                    val matches = source.toString().indicesOfLiteral(needle)
+                    if (matches.isEmpty()) continue
+                    val limit = if (items[i].isMedia) controller.captionMaxLengthLimit else controller.getMaxMessageLength()
+                    val copy = SpannableStringBuilder(source)
+                    for (at in matches.asReversed()) copy.replace(at, at + needle.length, value)
+                    if ((!items[i].isMedia && copy.isBlank()) || Character.codePointCount(copy, 0, copy.length) > limit) {
+                        Toast.makeText(ctx, LocaleController.getString(R.string.ForwardProInvalid), Toast.LENGTH_SHORT).show()
+                        return@setPositiveButton
+                    }
+                    changes[i] = copy
+                }
+                changes.forEach { (index, text) -> texts[index] = text }
+                select(selected)
+                showPreview()
+            }
+            .show()
+    }
+
+    private fun String.indicesOfLiteral(needle: String): List<Int> = buildList {
+        var start = 0
+        while (true) {
+            val at = this@indicesOfLiteral.indexOf(needle, start)
+            if (at < 0) break
+            add(at)
+            start = at + needle.length
+        }
+    }
+
+    private fun confirmReset() {
+        val ctx = parentActivity ?: return
+        AlertDialog.Builder(ctx, resourceProvider)
+            .setTitle(LocaleController.getString(R.string.Reset))
+            .setMessage(LocaleController.getString(R.string.AreYouSure))
+            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+            .setPositiveButton(LocaleController.getString(R.string.Reset)) { _, _ ->
+                editor?.setText(SpannableStringBuilder(items[selected].original))
+                editor?.setSelection(editor?.text?.length ?: 0)
+                media.remove(selected)
+                updateMediaTool()
+                showPreview()
+            }
+            .show()
+    }
+
+    private fun hasEmptyText(): Boolean {
+        val bad = items.indices.any { items[it].editable && !items[it].isMedia && texts[it].trim().isEmpty() }
+        if (bad) Toast.makeText(context, LocaleController.getString(R.string.ForwardProEditorEmptyNotice), Toast.LENGTH_SHORT).show()
+        return bad
+    }
+
+    private fun done() {
+        if (pendingResult != null || hasEmptyText()) return
+        val result = LinkedHashMap<Int, CharSequence>()
+        for (i in items.indices) {
+            if (items[i].editable && texts[i] != items[i].original) {
+                result[items[i].resultKey] = SpannableStringBuilder(texts[i])
+            }
+        }
+        val mediaResult = LinkedHashMap<Int, MediaReplacement>()
+        media.forEach { (i, m) -> mediaResult[items[i].resultKey] = m }
+        pendingResult = Result(result, mediaResult)
+        finishFragment()
+    }
+
+    private fun apply() {
+        if (hasEmptyText()) return
+        showPreview()
+        setExpanded(false)
+    }
+
+    private fun select(index: Int) {
+        val item = items[index]
+        if (!item.editable) return
+        selected = index
+        label?.text = LocaleController.getString(if (item.isMedia) R.string.Caption else R.string.EditMessage)
+        editor?.hint = LocaleController.getString(if (item.isMedia) R.string.ForwardProEditorPlaceholder else R.string.Message)
+        editor?.setText(SpannableStringBuilder(texts[index]))
+        editor?.setSelection(editor?.text?.length ?: 0)
+        updateMediaTool()
+        setExpanded(true)
+    }
+
+    private fun setExpanded(value: Boolean) {
+        expanded = value
+        panel?.visibility = if (value) View.VISIBLE else View.GONE
+        strip?.visibility = if (value) View.GONE else View.VISIBLE
+        trailing?.setImageResource(if (value) R.drawable.msg_views else R.drawable.msg_send)
+        if (value) {
+            editor?.requestFocus()
+            editor?.let { AndroidUtilities.showKeyboard(it) }
+        } else {
+            editor?.let { AndroidUtilities.hideKeyboard(it) }
+        }
+    }
+
+    private fun circle(context: Context, icon: Int, size: Int = 56): ImageView = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER
+        setImageResource(icon)
+        colorFilter = PorterDuffColorFilter(Theme.getColor(Theme.key_chat_messagePanelIcons, resourceProvider), PorterDuff.Mode.SRC_IN)
+        background = Theme.createRoundRectDrawable(dp(size / 2f), Theme.getColor(Theme.key_chat_messagePanelBackground, resourceProvider))
+    }
+
+    private fun createTopBar(context: Context): View {
+        val bar = FrameLayout(context)
+        val back = circle(context, R.drawable.ic_ab_back).apply {
+            if (LocaleController.isRTL) scaleX = -1f
+            contentDescription = LocaleController.getString(R.string.Back)
+            setOnClickListener { if (onBackPressed(true)) finishFragment() }
+        }
+        bar.addView(back, LayoutHelper.createFrameRelatively(56f, 56f, Gravity.START or Gravity.CENTER_VERTICAL, 8f, 0f, 0f, 0f))
+
+        val title = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = LayoutHelper.getAbsoluteGravityStart() or Gravity.CENTER_VERTICAL
+            setPadding(dp(16f), 0, dp(16f), 0)
+            background = Theme.createRoundRectDrawable(dp(28f), Theme.getColor(Theme.key_chat_messagePanelBackground, resourceProvider))
+        }
+        title.addView(TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18f)
+            typeface = AndroidUtilities.bold()
+            setTextColor(Theme.getColor(Theme.key_chat_messagePanelText, resourceProvider))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = LayoutHelper.getAbsoluteGravityStart()
+            text = LocaleController.getString(R.string.ForwardProEdit)
+        })
+        if (multi) {
+            title.addView(TextView(context).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                setTextColor(Theme.getColor(Theme.key_chat_messagePanelHint, resourceProvider))
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                gravity = LayoutHelper.getAbsoluteGravityStart()
+                text = LocaleController.formatPluralString("messages", items.size)
+            })
+        }
+        bar.addView(title, LayoutHelper.createFrameRelatively(LayoutHelper.WRAP_CONTENT.toFloat(), 56f, Gravity.START or Gravity.CENTER_VERTICAL, 72f, 0f, 72f, 0f))
+
+        val action = circle(context, if (expanded) R.drawable.msg_views else R.drawable.msg_send).apply {
+            contentDescription = LocaleController.getString(R.string.Done)
+            setOnClickListener { if (expanded) apply() else done() }
+        }
+        trailing = action
+        bar.addView(action, LayoutHelper.createFrameRelatively(56f, 56f, Gravity.END or Gravity.CENTER_VERTICAL, 0f, 0f, 8f, 0f))
+        return bar
+    }
+
+    private fun createPanel(context: Context): View {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Theme.createRoundRectDrawable(dp(24f), Theme.getColor(Theme.key_chat_messagePanelBackground, resourceProvider))
+        }
+        val accent = Theme.getColor(Theme.key_chat_messagePanelSend, resourceProvider)
+        val rtl = LocaleController.isRTL
+        val header = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4f), 0, dp(4f), 0)
+        }
+        fun addTool(child: View, params: LinearLayout.LayoutParams) {
+            header.addView(child, if (rtl) 0 else -1, params)
+        }
+        addTool(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            setImageResource(R.drawable.msg_edit)
+            colorFilter = PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN)
+        }, LayoutHelper.createLinear(40, 44))
+        addTool(TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+            typeface = AndroidUtilities.bold()
+            setTextColor(accent)
+            text = LocaleController.getString(if (items[selected].isMedia) R.string.Caption else R.string.EditMessage)
+            gravity = LayoutHelper.getAbsoluteGravityStart()
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            label = this
+        }, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 4, 0, 4, 0))
+
+        fun tool(icon: Int, description: Int, click: (View) -> Unit) = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            setImageResource(icon)
+            colorFilter = PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN)
+            background = Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourceProvider), Theme.RIPPLE_MASK_CIRCLE_20DP)
+            contentDescription = LocaleController.getString(description)
+            setOnClickListener { click(it) }
+        }
+        if (multi && NaConfig.forwardFindReplace.Bool()) {
+            addTool(tool(R.drawable.msg_search, R.string.ForwardProReplace) { replaceText() }, LayoutHelper.createLinear(40, 44))
+        }
+        mediaTool = tool(R.drawable.msg_gallery, R.string.ForwardProReplaceMedia) { showMediaOptions(it) }
+        addTool(mediaTool!!, LayoutHelper.createLinear(40, 44))
+        addTool(tool(R.drawable.msg_retry, R.string.Reset) { confirmReset() }, LayoutHelper.createLinear(40, 44))
+        addTool(tool(R.drawable.msg_link, R.string.ForwardProLinks) {
+            editor?.setText(ForwardProHelper.removeLinks(texts[selected]))
+            editor?.setSelection(editor?.text?.length ?: 0)
+        }, LayoutHelper.createLinear(40, 44))
+        addTool(tool(R.drawable.msg_close, R.string.Close) { setExpanded(false) }, LayoutHelper.createLinear(40, 44))
+        box.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46))
+
+        val lines = maxEditorLines.coerceIn(3, 24)
+        val edit = object : EditTextCaption(context, resourceProvider) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                // never taller than two thirds of the free space, so the preview and the buttons stay visible with the keyboard open
+                val maxHeightSpec = if (View.MeasureSpec.getMode(heightMeasureSpec) == View.MeasureSpec.AT_MOST) {
+                    View.MeasureSpec.makeMeasureSpec(View.MeasureSpec.getSize(heightMeasureSpec) * 2 / 3, View.MeasureSpec.AT_MOST)
+                } else {
+                    heightMeasureSpec
+                }
+                super.onMeasure(widthMeasureSpec, maxHeightSpec)
+            }
+        }.apply {
+            background = null
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+            setTextColor(Theme.getColor(Theme.key_chat_messagePanelText, resourceProvider))
+            setHintTextColor(Theme.getColor(Theme.key_chat_messagePanelHint, resourceProvider))
+            hint = LocaleController.getString(if (items[selected].isMedia) R.string.ForwardProEditorPlaceholder else R.string.Message)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 1
+            maxLines = lines
+            isVerticalScrollBarEnabled = true
+            gravity = LayoutHelper.getAbsoluteGravityStart() or Gravity.TOP
+            if (rtl) textDirection = View.TEXT_DIRECTION_FIRST_STRONG_RTL
+            setCursorColor(Theme.getColor(Theme.key_chat_messagePanelCursor, resourceProvider))
+            setCursorSize(dp(20f))
+            setCursorWidth(1.5f)
+            setPadding(dp(if (rtl) 8f else 16f), dp(8f), dp(if (rtl) 16f else 8f), dp(12f))
+            setText(texts[selected])
+            setSelection(text?.length ?: 0)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    texts[selected] = SpannableStringBuilder(s ?: "")
+                }
+            })
+        }
+        editor = edit
+
+        val send = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            setImageResource(R.drawable.msg_send)
+            colorFilter = PorterDuffColorFilter(0xffffffff.toInt(), PorterDuff.Mode.SRC_IN)
+            background = Theme.createCircleDrawable(dp(38f), accent)
+            contentDescription = LocaleController.getString(R.string.Done)
+            setOnClickListener { done() }
+        }
+        val inputRow = LinearLayout(context).apply { gravity = Gravity.BOTTOM }
+        inputRow.addView(edit, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f))
+        inputRow.addView(send, if (rtl) 0 else -1, LayoutHelper.createLinear(38, 38, Gravity.BOTTOM, if (rtl) 8 else 0, 0, if (rtl) 0 else 8, 8))
+        box.addView(inputRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+        return box
+    }
+
+    // ---------------------------------------------------------------- media (ours)
+
+    private fun updateMediaTool() {
+        val item = items.getOrNull(selected) ?: return
+        mediaTool?.visibility = if (ForwardProHelper.mediaReplaceable(item.carrier)) View.VISIBLE else View.GONE
+    }
+
+    private fun showMediaOptions(anchor: View) {
+        val index = selected
+        val item = items.getOrNull(index) ?: return
+        if (!ForwardProHelper.mediaReplaceable(item.carrier)) return
+        val options = ItemOptions.makeOptions(this, anchor)
+        options.add(R.drawable.msg_gallery, LocaleController.getString(R.string.ForwardProReplaceMediaGallery)) { pick(index, false) }
+        options.add(R.drawable.msg_sendfile, LocaleController.getString(R.string.ForwardProReplaceMediaFile)) { pick(index, true) }
+        val current = media[index]
+        if (current?.kind == MediaReplacement.KIND_PHOTO || current == null && item.carrier.isPhoto) {
+            options.add(R.drawable.msg_photoeditor, LocaleController.getString(R.string.ForwardProEditPhoto)) { editPhoto(index) }
+        }
+        if (current != null) {
+            options.add(R.drawable.msg_retry, LocaleController.getString(R.string.ForwardProRestoreMedia)) {
+                media.remove(index)
+                showPreview()
+            }
+        }
+        options.show()
+    }
+
+    private fun pick(index: Int, file: Boolean) {
+        pickingFor = index
+        pickingFile = file
+        try {
+            val intent = Intent(Intent.ACTION_GET_CONTENT)
+            intent.addCategory(Intent.CATEGORY_OPENABLE)
+            if (file) {
+                intent.type = "*/*"
+            } else {
+                intent.type = "*/*"
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+            }
+            startActivityForResult(intent, REQUEST_PICK)
+        } catch (e: Exception) {
+            FileLog.e(e)
+        }
+    }
+
+    override fun onActivityResultFragment(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResultFragment(requestCode, resultCode, data)
+        if (requestCode != REQUEST_PICK || resultCode != Activity.RESULT_OK) return
+        val uri = data?.data ?: return
+        val index = pickingFor
+        if (index !in items.indices) return
+        val ctx = parentActivity ?: return
+        val mime = ctx.contentResolver.getType(uri) ?: ""
+        val name = displayName(uri)
+        val ext = name?.substringAfterLast('.', "")?.takeIf { it.isNotEmpty() && it.length <= 8 }
+            ?: android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"
+        val asFile = pickingFile
+        Utilities.globalQueue.postRunnable {
+            val path = try {
+                MediaController.copyFileToCache(uri, ext)
+            } catch (e: Throwable) {
+                FileLog.e(e); null
+            }
+            AndroidUtilities.runOnUIThread {
+                if (path == null || parentActivity == null || fragmentView == null) return@runOnUIThread
+                val kind = when {
+                    asFile -> MediaReplacement.KIND_FILE
+                    mime.startsWith("video/") -> MediaReplacement.KIND_VIDEO
+                    else -> MediaReplacement.KIND_PHOTO
+                }
+                media[index] = MediaReplacement(path, kind, name)
+                showPreview()
+                Toast.makeText(ctx, LocaleController.getString(R.string.ForwardProMediaCopyNotice), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun displayName(uri: Uri): String? = try {
+        parentActivity?.contentResolver?.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (e: Throwable) {
+        null
+    }
+
+    private fun sourceFile(message: MessageObject): File? {
+        val attach = message.messageOwner.attachPath
+        if (!attach.isNullOrEmpty()) File(attach).takeIf { it.exists() && it.length() > 0 }?.let { return it }
+        val loader = FileLoader.getInstance(currentAccount)
+        loader.getPathToMessage(message.messageOwner, false, true)?.takeIf { it.exists() && it.length() > 0 }?.let { return it }
+        loader.getPathToMessage(message.messageOwner, true, true)?.takeIf { it.exists() && it.length() > 0 }?.let { return it }
+        val size = FileLoader.getClosestPhotoSizeWithSize(message.photoThumbs, AndroidUtilities.getPhotoSize())
+        if (size != null) {
+            loader.getPathToAttach(size, true)?.takeIf { it.exists() && it.length() > 0 }?.let { return it }
+            loader.getPathToAttach(size, false)?.takeIf { it.exists() && it.length() > 0 }?.let { return it }
+        }
+        return null
+    }
+
+    private fun editPhoto(index: Int) {
+        val item = items.getOrNull(index) ?: return
+        val activity = parentActivity ?: return
+        val path = media[index]?.takeIf { it.kind == MediaReplacement.KIND_PHOTO }?.path ?: sourceFile(item.carrier)?.absolutePath
+        if (path == null) {
+            Toast.makeText(activity, LocaleController.getString(R.string.PleaseDownload), Toast.LENGTH_SHORT).show()
+            return
+        }
+        AndroidUtilities.hideKeyboard(editor)
+        val entry = MediaController.PhotoEntry(0, 0, 0, path, 0, false, 0, 0, 0)
+        val photos = ArrayList<Any>()
+        photos.add(entry)
+        PhotoViewer.getInstance().setParentActivity(this, resourceProvider)
+        PhotoViewer.getInstance().openPhotoForSelect(photos, 0, 2, false, object : PhotoViewer.EmptyPhotoViewerProvider() {
+            override fun sendButtonPressed(index2: Int, videoEditedInfo: VideoEditedInfo?, notify: Boolean, scheduleDate: Int, scheduleRepeatPeriod: Int, forceDocument: Boolean) {
+                val result = entry.imagePath
+                if (!result.isNullOrEmpty() && (entry.isCropped || entry.isPainted || entry.isFiltered)) {
+                    media[index] = MediaReplacement(result, MediaReplacement.KIND_PHOTO, null)
+                    showPreview()
+                }
+            }
+
+            override fun canCaptureMorePhotos() = false
+            override fun allowSendingSubmenu() = false
+        }, null)
+    }
+
+    // entiny: a tap on the bubble or the empty space beside it opens that message for editing
+    private inner class TapRow(context: Context, private val index: Int) : FrameLayout(context) {
+        private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                if (multi || !expanded) select(index)
+                return true
+            }
+        })
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            detector.onTouchEvent(ev)
+            return false
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            detector.onTouchEvent(event)
+            return true
+        }
+    }
+
+    private fun mediaRow(ctx: Context, replacement: MediaReplacement): View {
+        val row = LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6f), dp(6f), dp(12f), dp(6f))
+            background = Theme.createRoundRectDrawable(dp(14f), Theme.getColor(Theme.key_chat_messagePanelBackground, resourceProvider))
+        }
+        val thumb = ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = Theme.createRoundRectDrawable(dp(8f), Theme.getColor(Theme.key_chat_messagePanelHint, resourceProvider) and 0x30ffffff)
+            clipToOutline = true
+        }
+        val bitmap: Bitmap? = try {
+            when (replacement.kind) {
+                MediaReplacement.KIND_PHOTO -> BitmapFactory.Options().let { o ->
+                    o.inJustDecodeBounds = true
+                    BitmapFactory.decodeFile(replacement.path, o)
+                    o.inSampleSize = max(1, max(o.outWidth, o.outHeight) / dp(96f))
+                    o.inJustDecodeBounds = false
+                    BitmapFactory.decodeFile(replacement.path, o)
+                }
+                MediaReplacement.KIND_VIDEO -> SendMessagesHelper.createVideoThumbnailAtTime(replacement.path, 0)
+                else -> null
+            }
+        } catch (e: Throwable) {
+            null
+        }
+        if (bitmap != null) thumb.setImageBitmap(bitmap) else {
+            thumb.scaleType = ImageView.ScaleType.CENTER
+            thumb.setImageResource(R.drawable.msg_sendfile)
+            thumb.colorFilter = PorterDuffColorFilter(Theme.getColor(Theme.key_chat_messagePanelIcons, resourceProvider), PorterDuff.Mode.SRC_IN)
+        }
+        row.addView(thumb, LayoutHelper.createLinear(48, 48))
+        row.addView(TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+            setTextColor(Theme.getColor(Theme.key_chat_messagePanelText, resourceProvider))
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            text = LocaleController.getString(R.string.ForwardProReplaceMedia) +
+                (replacement.name?.let { "\n$it" } ?: if (replacement.kind == MediaReplacement.KIND_PHOTO) "\n" + LocaleController.getString(R.string.ForwardProEditPhoto) else "")
+        }, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 10, 0, 0, 0))
+        return row
+    }
+
+    private fun showPreview() {
+        val ctx = context ?: return
+        val holder = previewHolder ?: return
+        val column = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        for (i in items.indices) {
+            val item = items[i]
+            val message = if (item.editable) copyWithText(item.carrier, texts[i]) else item.carrier
+            val cell = ChatMessageCell(ctx, currentAccount, false, null, resourceProvider).apply {
+                isChat = false
+                setFullyDraw(true)
+                delegate = object : ChatMessageCell.ChatMessageCellDelegate {
+                    override fun canPerformActions() = true
+                }
+                setMessageObject(message, null, false, false, false)
+            }
+            val row = TapRow(ctx, i)
+            val inner = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            inner.addView(cell, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            media[i]?.let {
+                inner.addView(mediaRow(ctx, it), LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
+                    if (LocaleController.isRTL) Gravity.LEFT else Gravity.RIGHT, 12, 2, 12, 6))
+            }
+            row.addView(inner, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+            column.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        holder.setOnClickListener { if (!expanded) select(selected) }
+        holder.removeAllViews()
+        holder.addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+    }
+
+    // entiny: the original message stays untouched, the preview renders a serialized copy with the edited text
+    private fun copyWithText(source: MessageObject, text: CharSequence): MessageObject {
+        val owner = source.messageOwner
+        val data = SerializedData(owner.objectSize)
+        owner.serializeToStream(data)
+        val read = SerializedData(data.toByteArray())
+        val copy = TLRPC.Message.TLdeserialize(read, read.readInt32(false), false)
+        val holder = arrayOf<CharSequence>(SpannableStringBuilder(text))
+        val entities = MediaDataController.getInstance(currentAccount).getEntities(holder, true)
+        copy.message = holder[0].toString()
+        copy.entities = entities ?: ArrayList()
+        return MessageObject(currentAccount, copy, true, false)
+    }
+
+    private fun drawWallpaper(canvas: Canvas, width: Int, height: Int) {
+        val drawable = Theme.getCachedWallpaperNonBlocking() ?: return
+        drawable.alpha = 255
+        if (drawable is BitmapDrawable) {
+            canvas.save()
+            if (drawable.tileModeX == Shader.TileMode.REPEAT) {
+                val scale = 2.0f / AndroidUtilities.density
+                canvas.scale(scale, scale)
+                drawable.setBounds(0, 0, ceil(width / scale).toInt(), ceil(height / scale).toInt())
+            } else {
+                val scale = max(width.toFloat() / drawable.intrinsicWidth, height.toFloat() / drawable.intrinsicHeight)
+                val w = ceil(drawable.intrinsicWidth * scale).toInt()
+                val h = ceil(drawable.intrinsicHeight * scale).toInt()
+                val x = (width - w) / 2
+                val y = (height - h) / 2
+                canvas.clipRect(0, 0, width, height)
+                drawable.setBounds(x, y, x + w, y + h)
+            }
+            drawable.draw(canvas)
+            canvas.restore()
+        } else {
+            drawable.setBounds(0, 0, width, height)
+            drawable.draw(canvas)
+        }
+    }
+
+    companion object {
+        private const val REQUEST_PICK = 31031
+    }
+}

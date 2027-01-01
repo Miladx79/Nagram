@@ -178,6 +178,8 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         // Nagram XF: saving to Saved Messages hears how many copies went out and why others did not
         ForwardResultCollector resultCollector;
         int handed;
+        // r31: Forward Pro (edits per message, replaced media, remove links, no link previews, album / separately)
+        ForwardProHelper.CopyOptions pro;
     }
 
     public NoQuoteForwardHelper(int num) {
@@ -267,7 +269,16 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         copyMessages(messages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, editedMessage, editedText, editedEntities, findText, replaceText, onDone, null);
     }
 
+    /** r31: Forward Pro copies (ForwardProHelper.CopyOptions); {@code onDone} runs after the last message was handed to the sender. */
+    public void copyMessagesPro(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, ForwardProHelper.CopyOptions pro, Runnable onDone) {
+        copyMessages(messages, peer, hideCaption, notify, scheduleDate, 0, replyToTopMsg, payStars, monoForumPeerId, null, null, null, null, null, null, onDone, null, pro);
+    }
+
     private void copyMessages(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, MessageObject editedMessage, CharSequence editedText, ArrayList<TLRPC.MessageEntity> editedEntities, String findText, String replaceText, Runnable onDone, ForwardResultCollector resultCollector) {
+        copyMessages(messages, peer, hideCaption, notify, scheduleDate, scheduleRepeatPeriod, replyToTopMsg, payStars, monoForumPeerId, suggestionParams, editedMessage, editedText, editedEntities, findText, replaceText, onDone, resultCollector, null);
+    }
+
+    private void copyMessages(ArrayList<MessageObject> messages, long peer, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, MessageObject editedMessage, CharSequence editedText, ArrayList<TLRPC.MessageEntity> editedEntities, String findText, String replaceText, Runnable onDone, ForwardResultCollector resultCollector, ForwardProHelper.CopyOptions pro) {
         if (messages == null || messages.isEmpty() || peer == 0) {
             if (resultCollector != null) {
                 resultCollector.release();
@@ -294,6 +305,7 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         task.replaceText = replaceText != null ? replaceText : "";
         task.onDone = onDone;
         task.resultCollector = resultCollector;
+        task.pro = pro;
 
         // split into units: single messages, or consecutive messages of the same album
         ArrayList<ArrayList<MessageObject>> units = new ArrayList<>();
@@ -305,6 +317,11 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
                 continue;
             }
             long groupId = messageObject.messageOwner.grouped_id;
+            if (pro != null && pro.regroup == 1) {
+                groupId = 1; // r31: Copy as album, everything in one album
+            } else if (pro != null && pro.regroup == 2) {
+                groupId = 0; // r31: Copy separately
+            }
             if (groupId != 0 && current != null && groupId == currentGroupId) {
                 current.add(messageObject);
                 continue;
@@ -370,7 +387,8 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
             for (int a = 0; a < unit.size(); a++) {
                 if (files[a] != null) {
                     try {
-                        localMedia[a] = prepareLocalMedia(unit.get(a), files[a]);
+                        ForwardProHelper.MediaReplacement replacement = task.pro != null ? task.pro.media.get(unit.get(a)) : null;
+                        localMedia[a] = replacement != null ? prepareReplacementMedia(replacement, files[a]) : prepareLocalMedia(unit.get(a), files[a]);
                     } catch (Throwable e) {
                         FileLog.e(e);
                     }
@@ -388,6 +406,13 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         });
         for (int a = 0; a < unit.size(); a++) {
             MessageObject messageObject = unit.get(a);
+            ForwardProHelper.MediaReplacement replacement = task.pro != null ? task.pro.media.get(messageObject) : null;
+            if (replacement != null) {
+                // r31: media picked or edited in the Forward Pro editor
+                File file = new File(replacement.path);
+                files[a] = isUsableFile(file) ? file : null;
+                continue;
+            }
             if (!needsLocalCopy(messageObject)) {
                 continue;
             }
@@ -463,6 +488,39 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
         boolean edited = task.editedMessage != null && messageObject == task.editedMessage;
         String caption = edited ? (TextUtils.isEmpty(task.editedText) ? null : task.editedText) : hasMedia && task.hideCaption ? null : owner.message;
         ArrayList<TLRPC.MessageEntity> entities = TextUtils.isEmpty(caption) ? null : edited ? task.editedEntities : copyEntities(owner.entities);
+        // r31: Forward Pro text (edited in the editor) and Remove links
+        final ForwardProHelper.MediaReplacement replacement = task.pro != null ? task.pro.media.get(messageObject) : null;
+        if (task.pro != null) {
+            ForwardProHelper.Content proText = task.pro.texts.get(messageObject);
+            if (proText != null && !(hasMedia && task.hideCaption)) {
+                edited = true;
+                caption = TextUtils.isEmpty(proText.text) ? null : proText.text;
+                entities = caption == null ? null : proText.entities;
+            }
+            if (task.pro.stripLinks && caption != null) {
+                ForwardProHelper.Content stripped = ForwardProHelper.withoutLinks(new ForwardProHelper.Content(caption, entities));
+                caption = TextUtils.isEmpty(stripped.text) ? null : stripped.text;
+                entities = caption == null ? null : stripped.entities;
+            }
+            if (replacement != null) {
+                if (localMedia == null) {
+                    return null;
+                }
+                SendMessagesHelper.SendMessageParams params;
+                MessageObject reply = task.replyToTopMsg;
+                if (localMedia instanceof TLRPC.TL_photo) {
+                    params = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_photo) localMedia, null, task.peer, reply, reply, caption, entities, null, null, task.notify, task.scheduleDate, task.scheduleRepeatPeriod, 0, null, false, false);
+                } else if (localMedia instanceof TLRPC.TL_document && localFile != null) {
+                    params = SendMessagesHelper.SendMessageParams.of((TLRPC.TL_document) localMedia, null, localFile.getAbsolutePath(), task.peer, reply, reply, caption, entities, null, null, task.notify, task.scheduleDate, task.scheduleRepeatPeriod, 0, null, null, false, false);
+                } else {
+                    return null;
+                }
+                params.canUsePangu = false;
+                params.payStars = task.payStars;
+                params.monoForumPeer = task.monoForumPeerId;
+                return params;
+            }
+        }
         if (!edited && task.findText != null && !TextUtils.isEmpty(caption) && caption.contains(task.findText)) {
             ArrayList<TLRPC.MessageEntity> replacedEntities = entities != null ? new ArrayList<>() : null;
             caption = replaceLiteral(caption, task.findText, task.replaceText, entities, replacedEntities);
@@ -482,8 +540,9 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
             if (TextUtils.isEmpty(caption)) {
                 return null;
             }
-            TLGen_WebPage webPage = !edited && media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
-            params = SendMessagesHelper.SendMessageParams.of(caption, task.peer, reply, reply, webPage, true, entities, null, null, task.notify, task.scheduleDate, task.scheduleRepeatPeriod, null, false);
+            final boolean proNoPreview = task.pro != null && (task.pro.noPreview || task.pro.stripLinks);
+            TLGen_WebPage webPage = !edited && !proNoPreview && media instanceof TLRPC.TL_messageMediaWebPage ? media.webpage : null;
+            params = SendMessagesHelper.SendMessageParams.of(caption, task.peer, reply, reply, webPage, !proNoPreview, entities, null, null, task.notify, task.scheduleDate, task.scheduleRepeatPeriod, null, false);
         } else if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo instanceof TLRPC.TL_photo) {
             boolean local = localMedia instanceof TLRPC.TL_photo;
             TLRPC.TL_photo photo = local ? (TLRPC.TL_photo) localMedia : (TLRPC.TL_photo) media.photo;
@@ -776,6 +835,74 @@ public class NoQuoteForwardHelper extends BaseController implements Notification
                 finishDownload(key, null);
             }
         }
+    }
+
+    /** r31: a photo, video or file picked / edited in the Forward Pro editor, uploaded as a new file. Background thread. */
+    private TLObject prepareReplacementMedia(ForwardProHelper.MediaReplacement replacement, File file) {
+        String path = file.getAbsolutePath();
+        if (replacement.kind == ForwardProHelper.MediaReplacement.KIND_PHOTO) {
+            return getSendMessagesHelper().generatePhotoSizes(null, path, null, true);
+        }
+        TLRPC.TL_document document = new TLRPC.TL_document();
+        document.id = 0;
+        document.access_hash = 0;
+        document.file_reference = new byte[0];
+        document.date = getConnectionsManager().getCurrentTime();
+        document.size = file.length();
+        document.dc_id = 0;
+        String name = !TextUtils.isEmpty(replacement.name) ? replacement.name : file.getName();
+        String ext = FileLoader.getFileExtension(file);
+        String mime = null;
+        if (!TextUtils.isEmpty(ext)) {
+            mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase());
+        }
+        TLRPC.TL_documentAttributeFilename fileName = new TLRPC.TL_documentAttributeFilename();
+        fileName.file_name = name;
+        if (replacement.kind == ForwardProHelper.MediaReplacement.KIND_VIDEO) {
+            document.mime_type = TextUtils.isEmpty(mime) ? "video/mp4" : mime;
+            TLRPC.TL_documentAttributeVideo video = new TLRPC.TL_documentAttributeVideo();
+            video.supports_streaming = true;
+            android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+            try {
+                retriever.setDataSource(path);
+                String w = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+                String h = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+                String d = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+                String r = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+                video.w = w != null ? Integer.parseInt(w) : 0;
+                video.h = h != null ? Integer.parseInt(h) : 0;
+                if (r != null && (Integer.parseInt(r) == 90 || Integer.parseInt(r) == 270)) {
+                    int t = video.w;
+                    video.w = video.h;
+                    video.h = t;
+                }
+                video.duration = d != null ? Long.parseLong(d) / 1000.0 : 0;
+            } catch (Throwable e) {
+                FileLog.e(e);
+            } finally {
+                try {
+                    retriever.release();
+                } catch (Throwable ignored) {
+                }
+            }
+            document.attributes.add(video);
+            document.attributes.add(fileName);
+            Bitmap bitmap = SendMessagesHelper.createVideoThumbnailAtTime(path, 0);
+            if (bitmap == null) {
+                bitmap = SendMessagesHelper.createVideoThumbnail(path, MediaStore.Video.Thumbnails.MINI_KIND);
+            }
+            if (bitmap != null) {
+                TLRPC.PhotoSize thumb = ImageLoader.scaleAndSaveImage(bitmap, 320, 320, 80, false);
+                if (thumb != null) {
+                    document.thumbs.add(thumb);
+                    document.flags |= 1;
+                }
+            }
+        } else {
+            document.mime_type = TextUtils.isEmpty(mime) ? "application/octet-stream" : mime;
+            document.attributes.add(fileName);
+        }
+        return document;
     }
 
     /**
