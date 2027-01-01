@@ -555,6 +555,11 @@
     <string name="NagramUpdateTitle">Update available</string>
     <string name="NagramUpdateInstalled">Installed: %1$s</string>
     <string name="NagramUpdateReleasePage">Release page</string>
+    <string name="NagramUpdateSheetTitle">Update Nagram</string>
+    <string name="NagramUpdateVersionLine">Version %1$s • %2$s</string>
+    <string name="NagramUpdateVersionOnly">Version %1$s</string>
+    <string name="NagramUpdateDownloadNow">Download Now</string>
+    <string name="NagramUpdateRemindLater">Remind me later</string>
     <string name="HomeLayout">Home Layout</string>
     <string name="HomeLayoutTopBar">Top Bar</string>
     <string name="HomeLayoutBottomBar">Bottom Bar</string>

@@ -2,7 +2,25 @@ package tw.nekomimi.nekogram.helpers.remote;
 
 import android.app.Activity;
 import android.os.Build;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.method.LinkMovementMethod;
+import android.text.style.ClickableSpan;
+import android.text.style.LeadingMarginSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.text.style.TypefaceSpan;
+import android.text.style.URLSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -15,7 +33,11 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AlertsCreator;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -230,29 +252,185 @@ public final class GithubUpdateHelper {
 
     public static void showUpdateDialog(Activity activity, Release r) {
         if (activity == null || r == null) return;
-        String version = r.tag.startsWith("v") ? r.tag.substring(1) : r.tag;
-        StringBuilder msg = new StringBuilder();
-        msg.append(r.apkSize > 0 ? LocaleController.formatString(R.string.AppUpdateVersionAndSize, version, AndroidUtilities.formatFileSize(r.apkSize)) : version);
-        msg.append('\n').append(LocaleController.formatString(R.string.NagramUpdateInstalled, currentTag().substring(1)));
-        if (!TextUtils.isEmpty(r.body)) {
-            msg.append("\n\n").append(r.body.trim());
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-        builder.setTitle(LocaleController.getString(R.string.NagramUpdateTitle));
-        builder.setMessage(msg.toString());
-        builder.setPositiveButton(LocaleController.getString(R.string.AppUpdateDownloadNow), (d, w) -> {
-            if (TextUtils.isEmpty(r.apkUrl)) {
-                Browser.openUrl(activity, r.htmlUrl);
-            } else {
-                download(activity, r);
-            }
-        });
-        builder.setNeutralButton(LocaleController.getString(R.string.NagramUpdateReleasePage), (d, w) -> Browser.openUrl(activity, r.htmlUrl));
-        builder.setNegativeButton(LocaleController.getString(R.string.AppUpdateRemindMeLater), null);
         try {
-            builder.show();
+            BottomSheet.Builder builder = new BottomSheet.Builder(activity, false);
+            builder.setApplyTopPadding(false);
+            final BottomSheet[] sheet = new BottomSheet[1];
+
+            LinearLayout layout = new LinearLayout(activity);
+            layout.setOrientation(LinearLayout.VERTICAL);
+
+            TextView title = new TextView(activity);
+            title.setText(LocaleController.getString(R.string.NagramUpdateSheetTitle));
+            title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+            title.setTypeface(AndroidUtilities.bold());
+            title.setGravity(Gravity.CENTER);
+            layout.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 22, 24, 0));
+
+            String version = displayVersion(r);
+            TextView subtitle = new TextView(activity);
+            subtitle.setText(r.apkSize > 0
+                    ? LocaleController.formatString(R.string.NagramUpdateVersionLine, version, AndroidUtilities.formatFileSize(r.apkSize))
+                    : LocaleController.formatString(R.string.NagramUpdateVersionOnly, version));
+            subtitle.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
+            subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            subtitle.setGravity(Gravity.CENTER);
+            layout.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 4, 24, 0));
+
+            TextView installed = new TextView(activity);
+            installed.setText(LocaleController.formatString(R.string.NagramUpdateInstalled, currentTag().substring(1)));
+            installed.setTextColor(Theme.getColor(Theme.key_dialogTextGray3));
+            installed.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            installed.setGravity(Gravity.CENTER);
+            layout.addView(installed, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 2, 24, 0));
+
+            // changelog: scrollable, at most ~45% of the screen height
+            final int maxHeight = (int) (AndroidUtilities.displaySize.y * 0.45f);
+            ScrollView scroll = new ScrollView(activity) {
+                @Override
+                protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                    super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST));
+                }
+            };
+            scroll.setVerticalScrollBarEnabled(true);
+            TextView changelog = new TextView(activity);
+            changelog.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            changelog.setLinkTextColor(Theme.getColor(Theme.key_dialogTextLink));
+            changelog.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            changelog.setLineSpacing(AndroidUtilities.dp(2), 1f);
+            SpannableStringBuilder body = renderMarkdown(r.body);
+            if (body.length() > 0) body.append("\n\n");
+            int linkStart = body.length();
+            body.append(LocaleController.getString(R.string.NagramUpdateReleasePage));
+            body.setSpan(new ClickableSpan() {
+                @Override
+                public void onClick(@NonNull View widget) {
+                    Browser.openUrl(activity, r.htmlUrl);
+                }
+            }, linkStart, body.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            changelog.setText(body);
+            changelog.setMovementMethod(LinkMovementMethod.getInstance());
+            scroll.addView(changelog, new ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+            layout.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 18, 24, 0));
+
+            View divider = new View(activity);
+            divider.setBackgroundColor(Theme.getColor(Theme.key_divider));
+            layout.addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 12, 0, 0));
+
+            ButtonWithCounterView downloadButton = new ButtonWithCounterView(activity, null);
+            downloadButton.setRoundRadius(24);
+            downloadButton.setText(LocaleController.getString(R.string.NagramUpdateDownloadNow), false);
+            downloadButton.setOnClickListener(v -> {
+                if (sheet[0] != null) sheet[0].dismiss();
+                if (TextUtils.isEmpty(r.apkUrl)) {
+                    Browser.openUrl(activity, r.htmlUrl);
+                } else {
+                    download(activity, r);
+                }
+            });
+            layout.addView(downloadButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 14, 16, 0));
+
+            TextView later = new TextView(activity);
+            later.setText(LocaleController.getString(R.string.NagramUpdateRemindLater));
+            later.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+            later.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            later.setGravity(Gravity.CENTER);
+            later.setBackground(Theme.createRadSelectorDrawable(Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton), 0.12f), 24, 24));
+            later.setOnClickListener(v -> {
+                if (sheet[0] != null) sheet[0].dismiss();
+            });
+            layout.addView(later, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 16, 6, 16, 12));
+
+            builder.setCustomView(layout);
+            sheet[0] = builder.create();
+            sheet[0].show();
         } catch (Exception e) {
             FileLog.e(e);
+        }
+    }
+
+    /** v13.5.0-1286 -> "v13.5.0 (1286)", v13.4.3-1266.2 -> "v13.4.3 (1266.2)". */
+    private static String displayVersion(Release r) {
+        int[] v = r.version;
+        if (v == null) return r.tag;
+        return "v" + v[0] + "." + v[1] + "." + v[2] + " (" + v[3] + (v[4] > 1 ? "." + v[4] : "") + ")";
+    }
+
+    private static final Pattern MD_BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*|__(.+?)__");
+    private static final Pattern MD_CODE = Pattern.compile("`([^`]+)`");
+    private static final Pattern MD_LINK = Pattern.compile("\\[([^\\]]+)]\\(([^)\\s]+)\\)");
+
+    /** Small GitHub-markdown renderer for release notes: headings, bullets, bold, inline code, links. */
+    private static SpannableStringBuilder renderMarkdown(String text) {
+        SpannableStringBuilder out = new SpannableStringBuilder();
+        if (TextUtils.isEmpty(text)) return out;
+        String[] lines = text.replace("\r", "").trim().split("\n");
+        boolean lastBlank = false;
+        for (String raw : lines) {
+            String line = raw.replaceAll("\\s+$", "");
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                if (!lastBlank && out.length() > 0) out.append('\n');
+                lastBlank = true;
+                continue;
+            }
+            lastBlank = false;
+            if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
+            if (trimmed.matches("^(-{3,}|\\*{3,}|_{3,})$")) continue;
+            int heading = 0;
+            while (heading < trimmed.length() && heading < 6 && trimmed.charAt(heading) == '#') heading++;
+            if (heading > 0 && heading < trimmed.length() && trimmed.charAt(heading) == ' ') {
+                int start = out.length();
+                appendInline(out, trimmed.substring(heading + 1).trim());
+                out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                out.setSpan(new RelativeSizeSpan(heading <= 2 ? 1.2f : heading == 3 ? 1.12f : 1.05f), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                continue;
+            }
+            int indent = line.length() - line.replaceAll("^\\s+", "").length();
+            if (trimmed.startsWith("- ") || trimmed.startsWith("* ") || trimmed.startsWith("+ ")) {
+                int start = out.length();
+                out.append("•  ");
+                appendInline(out, trimmed.substring(2).trim());
+                int lead = AndroidUtilities.dp(4 + Math.min(indent, 8) * 4);
+                out.setSpan(new LeadingMarginSpan.Standard(lead, lead + AndroidUtilities.dp(12)), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                continue;
+            }
+            appendInline(out, trimmed);
+        }
+        return out;
+    }
+
+    private static void appendInline(SpannableStringBuilder out, String s) {
+        // links -> their text, then bold and inline code
+        Matcher lm = MD_LINK.matcher(s);
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        int pos = 0;
+        while (lm.find()) {
+            sb.append(s, pos, lm.start());
+            int st = sb.length();
+            sb.append(lm.group(1));
+            sb.setSpan(new URLSpan(lm.group(2)), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            pos = lm.end();
+        }
+        sb.append(s, pos, s.length());
+        applyPattern(sb, MD_BOLD, true);
+        applyPattern(sb, MD_CODE, false);
+        out.append(sb);
+    }
+
+    private static void applyPattern(SpannableStringBuilder sb, Pattern p, boolean bold) {
+        Matcher m = p.matcher(sb.toString());
+        int shift = 0;
+        while (m.find()) {
+            int group = m.group(1) != null ? 1 : 2;
+            String inner = m.group(group);
+            int start = m.start() - shift;
+            int end = m.end() - shift;
+            sb.replace(start, end, inner);
+            Object span = bold ? new StyleSpan(Typeface.BOLD) : new TypefaceSpan("monospace");
+            sb.setSpan(span, start, start + inner.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            shift += (end - start) - inner.length();
         }
     }
 

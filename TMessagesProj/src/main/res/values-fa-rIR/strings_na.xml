@@ -551,6 +551,11 @@
     <string name="NagramUpdateTitle">به‌روزرسانی موجود است</string>
     <string name="NagramUpdateInstalled">نسخهٔ نصب‌شده: %1$s</string>
     <string name="NagramUpdateReleasePage">صفحهٔ انتشار</string>
+    <string name="NagramUpdateSheetTitle">به‌روزرسانی Nagram</string>
+    <string name="NagramUpdateVersionLine">نسخهٔ %1$s • %2$s</string>
+    <string name="NagramUpdateVersionOnly">نسخهٔ %1$s</string>
+    <string name="NagramUpdateDownloadNow">دانلود</string>
+    <string name="NagramUpdateRemindLater">بعداً یادآوری کن</string>
     <string name="MainTabsSearchButton">دکمهٔ جستجو کنار نوار</string>
     <string name="HomeLayout">چیدمان صفحهٔ اصلی</string>
     <string name="HomeLayoutTopBar">نوار بالا</string>
