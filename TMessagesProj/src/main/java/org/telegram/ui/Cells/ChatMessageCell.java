@@ -1459,6 +1459,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private boolean drawContinueBotTopic;
     int pressedBotButton;
 
+    /** r29: the long-pressed inline keyboard button's area in this cell's coordinates (the buttons are drawn under the cell). */
+    public boolean nkGetPressedBotButtonRect(android.graphics.Rect out) {
+        if (pressedBotButton < 0 || pressedBotButton >= botButtons.size()) return false;
+        BotButton button = botButtons.get(pressedBotButton);
+        if (button == null || button.selectorDrawable == null) return false;
+        out.set(button.selectorDrawable.getBounds());
+        return !out.isEmpty();
+    }
+
     private SpoilerEffect spoilerPressed;
     private boolean isSpoilerRevealing;
 

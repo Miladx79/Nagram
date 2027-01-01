@@ -428,7 +428,8 @@ public class ScrimOptions extends Dialog {
             if (!optionsAtCenter) {
                 if (boundsRight - optionsContainer.getMeasuredWidth() < dp(8)) {
                     optionsView.setPivotX(dp(6));
-                    optionsContainer.setX(Math.min(containerView.getWidth() - optionsContainer.getWidth(), boundsLeft - dp(10)) - containerView.getX());
+                    // r29: a link that starts left of the screen (long RTL / wrapped lines) put the menu half off-screen: keep it inside
+                    optionsContainer.setX(Math.max(dp(8), Math.min(containerView.getWidth() - optionsContainer.getWidth(), boundsLeft - dp(10))) - containerView.getX());
                 } else {
                     right = true;
                     optionsView.setPivotX(optionsView.getMeasuredWidth() - dp(6));

@@ -45625,13 +45625,32 @@ public class ChatActivity extends BaseFragment implements
                 AndroidUtilities.addToClipboard(text);
                 BulletinFactory.of(ChatActivity.this).createCopyBulletin(formatString(R.string.ExactTextCopied, text)).show();
             };
-            ItemOptions.makeOptions(ChatActivity.this, cell, true)
+            ItemOptions nkBotButtonOptions = ItemOptions.makeOptions(ChatActivity.this, cell, true);
+            nkBotButtonOptions
                 .add(R.drawable.msg_copy, getString(R.string.Copy), () -> copyCallback.run(button.getText()))
                 .addIf(getParentActivity() != null && !TextUtils.isEmpty(button.getText()), R.drawable.msg_translate, getString(R.string.Translate), () -> Translator.translateShowAlert(getParentActivity(), button.getText()))
                 .addIf(buttonTypeSwitchInline != null, R.drawable.msg_copy, getString(R.string.CopyInlineQuery), () -> copyCallback.run(buttonTypeSwitchInline.query))
                 .addIf(buttonTypeCallback != null, R.drawable.msg_copy, getString(R.string.CopyCallback), () -> copyCallback.run(tw.nekomimi.nekogram.ui.MessageHelper.getTextOrBase64(buttonTypeCallback.data)))
-                .addIf(buttonTypeUserProfile != null, R.drawable.msg_copy, getString(R.string.CopyID), () -> copyCallback.run(String.valueOf(buttonTypeUserProfile.user_id)))
-                .show();
+                .addIf(buttonTypeUserProfile != null, R.drawable.msg_copy, getString(R.string.CopyID), () -> copyCallback.run(String.valueOf(buttonTypeUserProfile.user_id)));
+            // r29: the keyboard buttons are drawn under the cell, so anchoring to the cell put the menu above a tall
+            // message (at the top of the screen): place it under the pressed button, or over it when there is no room
+            try {
+                android.graphics.Rect nkButtonRect = new android.graphics.Rect();
+                if (cell.nkGetPressedBotButtonRect(nkButtonRect)) {
+                    ViewGroup nkLayout = nkBotButtonOptions.getLayout();
+                    nkLayout.measure(View.MeasureSpec.makeMeasureSpec(AndroidUtilities.displaySize.x, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(AndroidUtilities.displaySize.y, View.MeasureSpec.AT_MOST));
+                    int menuHeight = nkLayout.getMeasuredHeight();
+                    int[] loc = new int[2];
+                    cell.getLocationOnScreen(loc);
+                    int screenBottom = AndroidUtilities.displaySize.y - AndroidUtilities.navigationBarHeight;
+                    boolean below = loc[1] + nkButtonRect.bottom + menuHeight <= screenBottom;
+                    nkBotButtonOptions.forceBelow(true);
+                    nkBotButtonOptions.translate(0, below ? nkButtonRect.bottom - cell.getMeasuredHeight() : nkButtonRect.top - cell.getMeasuredHeight() - menuHeight);
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+            nkBotButtonOptions.show();
             return true;
         }
 
