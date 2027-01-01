@@ -1283,4 +1283,10 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         colors.add(Theme.key_windowBackgroundWhiteGrayText3);
         colors.add(Theme.key_windowBackgroundWhiteBlueText3);
     }
+
+    /** r31: Forward Pro account switch shows another account's chats. */
+    public void nkSetAccount(int account) {
+        currentAccount = account;
+        avatarImage.setCurrentAccount(account);
+    }
 }

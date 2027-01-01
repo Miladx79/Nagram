@@ -404,6 +404,12 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     public ShareAlert(final Context context, ChatActivity fragment, ArrayList<MessageObject> messages, final String filePath, final String text, final String text2, boolean channel, final String copyLink, final String copyLink2, boolean fullScreen, boolean forCall, boolean includeStory, Integer video_timestamp, Theme.ResourcesProvider theme) {
         super(context, true, theme);
         AndroidUtilities.enableEdgeToEdge(getWindow());
+        if (nkNextAccount >= 0) {
+            // r31: Forward Pro account switch: the sheet lists the other account's chats, the messages stay the source account's
+            nkSourceAccount = messages != null && !messages.isEmpty() ? messages.get(0).currentAccount : currentAccount;
+            currentAccount = nkNextAccount;
+            nkNextAccount = -1;
+        }
 
         iBlur3SourceColor = glassEngine.createThemedColorSource(() -> getThemedColor(Theme.key_windowBackgroundWhite));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled()) {
@@ -2732,6 +2738,123 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 }).show();
     }
 
+
+    /** The sheet the caller opened, when this one was reopened for another account. */
+    private ShareAlert nkOrigin;
+
+    private void nkBindAccount(View view) {
+        if (view instanceof ShareDialogCell) {
+            ((ShareDialogCell) view).nkSetAccount(currentAccount);
+        } else if (view instanceof ShareTopicCell) {
+            ((ShareTopicCell) view).nkSetAccount(currentAccount);
+        } else if (view instanceof ProfileSearchCell) {
+            ((ProfileSearchCell) view).nkSetAccount(currentAccount);
+        }
+    }
+
+    /** entiny accountChip: the logged-in accounts, a tap reopens the sheet on that account. */
+    private void nkShowAccounts(View anchor) {
+        if (isDismissed() || nkPro == null) return;
+        ItemOptions o = ItemOptions.makeOptions(container, resourcesProvider, anchor);
+        ArrayList<Integer> accounts = new ArrayList<>();
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (UserConfig.getInstance(a).isClientActivated()) accounts.add(a);
+        }
+        java.util.Collections.sort(accounts, (x, y) -> Integer.compare(UserConfig.getInstance(x).loginTime, UserConfig.getInstance(y).loginTime));
+        for (int target : accounts) {
+            org.telegram.ui.Cells.AccountSelectCell cell = new org.telegram.ui.Cells.AccountSelectCell(getContext(), false);
+            cell.setAccount(target, target == currentAccount);
+            cell.setOnClickListener(v -> {
+                o.dismiss();
+                if (target != currentAccount) nkSwitchAccount(target);
+            });
+            o.addView(cell, new LinearLayout.LayoutParams(dp(230), dp(48)));
+        }
+        o.show();
+    }
+
+    private void nkSwitchAccount(int target) {
+        if (sendingMessageObjects == null || parentActivity == null || nkPro == null) return;
+        final CharSequence comment = commentTextView != null ? new SpannableStringBuilder(commentTextView.getText()) : null;
+        final boolean stripLinks = nkPro.stripLinks, noPreview = nkPro.noPreview, regroup = nkPro.regroup;
+        final BaseFragment owner = nkOwner();
+        nkNextAccount = target;
+        ShareAlert next = new ShareAlert(getContext(), parentFragment, sendingMessageObjects, null, null, false, null, null, false, false, false, null, resourcesProvider);
+        next.nkOrigin = nkOrigin != null ? nkOrigin : this;
+        next.nkForcedShowSendersName = nkForcedShowSendersName;
+        if (next.nkPro != null) {
+            next.nkPro.stripLinks = stripLinks;
+            next.nkPro.noPreview = noPreview;
+            next.nkPro.regroup = regroup && next.nkPro.canRegroup();
+            if (!next.nkAcross()) {
+                next.nkPro.edits.putAll(nkPro.edits);
+                next.nkPro.media.putAll(nkPro.media);
+            }
+            next.nkUpdateProMoreButton();
+        }
+        dismiss();
+        if (owner != null) {
+            owner.showDialog(next);
+        } else {
+            next.show();
+        }
+        if (comment != null && comment.length() > 0 && next.commentTextView != null) {
+            next.commentTextView.setText(comment);
+        }
+    }
+
+
+    /** entiny Payload.sendAcross: the other account relays the messages (CrossAccountForwardHelper). */
+    private void nkSendAcross(boolean withSound) {
+        final int source = nkSourceAccount;
+        for (MessageObject m : sendingMessageObjects) {
+            if (m.messageOwner == null || m.messageOwner.noforwards || MessagesController.getInstance(source).isPeerNoForwards(m.getDialogId()) || m.isAyuDeleted()) {
+                BulletinFactory.global().createErrorBulletin(LocaleController.getString(R.string.ForwardsRestrictedInfoChannel)).show();
+                return;
+            }
+        }
+        final boolean hideCaption = nkHideCaptionSetting();
+        final boolean hideAuthor = !showSendersName || hideCaption;
+        CharSequence[] comment = new CharSequence[]{frameLayout2.getTag() != null && commentTextView.length() > 0 ? commentTextView.getText() : null};
+        final ArrayList<TLRPC.MessageEntity> entities = comment[0] != null ? MediaDataController.getInstance(currentAccount).getEntities(comment, true) : null;
+        final ArrayList<MessagesStorage.TopicKey> targets = new ArrayList<>();
+        final HashMap<Long, MessageObject> roots = new HashMap<>();
+        ArrayList<Long> paidDialogIds = new ArrayList<>();
+        int messagesCount = 0;
+        for (int i = 0; i < selectedDialogs.size(); i++) {
+            long did = selectedDialogs.keyAt(i);
+            if (MessagesController.getInstance(currentAccount).isMonoForum(did)) {
+                BulletinFactory.global().createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
+                return;
+            }
+            TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.valueAt(i));
+            if (topic != null) {
+                MessageObject root = new MessageObject(currentAccount, topic.topicStartMessage, false, false);
+                root.isTopicMainMessage = true;
+                roots.put(did, root);
+            }
+            targets.add(MessagesStorage.TopicKey.of(did, topic != null ? topic.id : 0L));
+            long price = MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(did);
+            if (price <= 0) price = DialogObject.getMessagesStarsPrice(MessagesController.getInstance(currentAccount).isUserContactBlocked(did));
+            if (price > 0) {
+                messagesCount += sendingMessageObjects.size() + (comment[0] != null ? 1 : 0);
+                paidDialogIds.add(did);
+            }
+        }
+        final boolean notify = withSound;
+        final int date = nkScheduleDate;
+        AlertsCreator.ensurePaidMessagesMultiConfirmation(currentAccount, paidDialogIds, messagesCount, prices -> {
+            xyz.nextalone.nagram.helper.CrossAccountForwardHelper.forward(source, currentAccount, sendingMessageObjects, targets, prices, comment[0], hideAuthor, hideCaption,
+                    notify, date, 0, entities, true, NekoConfig.sendCommentAfterForward.Bool(), roots);
+            nkProAccepted();
+            onSend(selectedDialogs, sendingMessageObjects.size(), null, false);
+            if (delegate != null) {
+                delegate.didShare();
+            }
+            dismiss();
+        });
+    }
+
     private static final int NK_DEST_TAB_ID = 1001;
 
     /** Splits the messages into units (albums / single messages) and joins neighbours with the same mode (copy or forward). */
@@ -3674,6 +3797,10 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             exitForwardTextEditMode();
         }
         final boolean forwardHideCaption = nkHideCaptionSetting();
+        if (nkPro != null && sendingMessageObjects != null && nkAcross()) {
+            nkSendAcross(withSound);
+            return;
+        }
         if (nkPro != null && sendingMessageObjects != null && nkPro.anyCopy(forwardHideCaption)) {
             // r31: edited / links removed / preview dropped / regrouped messages go out as copies, the rest as forwards, in order
             nkProSend(withSound);
@@ -3962,7 +4089,10 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     }
 
     protected void onSend(LongSparseArray<TLGen_Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
-
+        if (nkOrigin != null) {
+            // r31: a sheet reopened for another account reports to the sheet its caller opened
+            nkOrigin.onSend(dids, count, topic, showToast);
+        }
     }
 
     protected boolean doSend(LongSparseArray<TLGen_Dialog> dids, TLRPC.TL_forumTopic topic) {
@@ -4643,6 +4773,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     break;
                 }
             }
+            nkBindAccount(view);
             return new RecyclerListView.Holder(view);
         }
 
@@ -4720,6 +4851,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     break;
                 }
             }
+            nkBindAccount(view);
             return new RecyclerListView.Holder(view);
         }
 
@@ -5290,6 +5422,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     break;
                 }
             }
+            nkBindAccount(view);
             return new RecyclerListView.Holder(view);
         }
 

@@ -48,7 +48,7 @@ public class ShareTopicCell extends FrameLayout {
     private long currentDialog;
     private long currentTopic;
 
-    private final int currentAccount = UserConfig.selectedAccount;
+    private int currentAccount = UserConfig.selectedAccount;
     private final Theme.ResourcesProvider resourcesProvider;
 
     public ShareTopicCell(Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -150,7 +150,7 @@ public class ShareTopicCell extends FrameLayout {
             }
         } else if (topic.icon_emoji_id != 0) {
             imageView.setImageDrawable(null);
-            imageView.setAnimatedEmojiDrawable(new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_STATIC, UserConfig.selectedAccount, topic.icon_emoji_id));
+            imageView.setAnimatedEmojiDrawable(new AnimatedEmojiDrawable(AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_STATIC, currentAccount, topic.icon_emoji_id));
         } else {
             imageView.setAnimatedEmojiDrawable(null);
             ForumBubbleDrawable forumBubbleDrawable = new ForumBubbleDrawable(topic.icon_color);
@@ -178,5 +178,11 @@ public class ShareTopicCell extends FrameLayout {
 
     private int getThemedColor(int key) {
         return Theme.getColor(key, resourcesProvider);
+    }
+
+    /** r31: Forward Pro account switch shows another account's chats. */
+    public void nkSetAccount(int account) {
+        currentAccount = account;
+        imageView.getImageReceiver().setCurrentAccount(account);
     }
 }

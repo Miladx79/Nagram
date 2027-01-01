@@ -89,7 +89,7 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
 
     private boolean topicWasVisible;
 
-    private final int currentAccount = UserConfig.selectedAccount;
+    private int currentAccount = UserConfig.selectedAccount;
     public final Theme.ResourcesProvider resourcesProvider;
 
     public static final int TYPE_SHARE = 0;
@@ -110,6 +110,12 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
 
     public BackupImageView getImageView() {
         return imageView;
+    }
+
+    /** r31: Forward Pro account switch shows another account's chats. */
+    public void nkSetAccount(int account) {
+        currentAccount = account;
+        imageView.getImageReceiver().setCurrentAccount(account);
     }
 
     public ShareDialogCell(Context context, int type, Theme.ResourcesProvider resourcesProvider) {
