@@ -1717,4 +1717,19 @@
     <string name="TelegramPremium">تلگرام پریمیوم</string>
     <string name="TranslateMessage">ترجمه</string>
     <string name="ViewInTopic">نمایش در تاپیک</string>
+    <!-- r29 -->
+    <string name="TextCut">برش</string>
+    <string name="TextSystemAi">هوش مصنوعی</string>
+    <string name="TextStyleOrderInfo">همه‌ی موارد منویی که با انتخاب متن در کادر نوشتن باز می‌شود. برای جابه‌جایی بکشید، برای پنهان کردن خاموش کنید.</string>
+    <string name="AttachMenuBots">ربات‌ها و مینی‌اپ‌ها</string>
+    <string name="AttachMenuOrder">منوی پیوست</string>
+    <string name="AttachMenuOrderInfo">زبانه‌های منوی پیوست بعد از گالری. برای جابه‌جایی بکشید، برای پنهان کردن خاموش کنید.</string>
+    <string name="QuickActionsRow">ردیف اقدامات سریع</string>
+    <string name="QuickActionsRowShow">نمایش ردیف اقدامات سریع</string>
+    <string name="QuickActionsRowShowInfo">ردیفی در دسترس از اقدامات سریع در منوی پیام.</string>
+    <string name="QuickActionsPlacement">جایگاه</string>
+    <string name="QuickActionsBottom">پایین</string>
+    <string name="QuickActionsTop">بالا</string>
+    <string name="QuickActionsRowHint">برای بردن یک مورد به ردیف اقدامات سریع، آن را لمس طولانی کنید</string>
+    <string name="QuickActionsRowFull">ردیف اقدامات سریع پر است (حداکثر ۴ مورد)</string>
 </resources>

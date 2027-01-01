@@ -1698,4 +1698,19 @@
     <string name="SpyAttachmentsHeader">Attachments</string>
     <string name="SpyDatabaseHeader">Database</string>
     <string name="LlmPromptModelHeader">Prompt and model</string>
+    <!-- r29 -->
+    <string name="TextCut">Cut</string>
+    <string name="TextSystemAi">AI</string>
+    <string name="TextStyleOrderInfo">Every item of the menu that opens when you select text in the input field. Drag to move, toggle to hide.</string>
+    <string name="AttachMenuBots">Bots &amp; Mini Apps</string>
+    <string name="AttachMenuOrder">Attachment menu</string>
+    <string name="AttachMenuOrderInfo">Tabs of the attachment menu after Gallery. Drag to move, toggle to hide.</string>
+    <string name="QuickActionsRow">Quick actions row</string>
+    <string name="QuickActionsRowShow">Show quick actions row</string>
+    <string name="QuickActionsRowShowInfo">A reachable row of quick actions in the message menu.</string>
+    <string name="QuickActionsPlacement">Placement</string>
+    <string name="QuickActionsBottom">Bottom</string>
+    <string name="QuickActionsTop">Top</string>
+    <string name="QuickActionsRowHint">Long-tap an item to move it to the quick actions row</string>
+    <string name="QuickActionsRowFull">Quick actions row is full (max 4)</string>
 </resources>

@@ -85,6 +85,25 @@ public class ReorderMenuActivity extends BaseFragment {
         default android.graphics.drawable.Drawable iconDrawable(String key) { return null; }
         /** false = no live preview card at the top. */
         default boolean hasPreview() { return true; }
+
+        // r29: entinyGram's "Quick actions row" section under the items (message menu only)
+        default boolean hasQuickRow() { return false; }
+        default boolean quickRowEnabled() { return false; }
+        default void setQuickRowEnabled(boolean enabled) {}
+        default boolean quickRowTop() { return false; }
+        default void setQuickRowTop(boolean top) {}
+        default ArrayList<String> loadQuickRow() { return new ArrayList<>(); }
+        default void saveQuickRow(java.util.List<String> order) {}
+        /** The item was moved to the row, so it is listed there and not in the items above. */
+        default boolean isQuickMoved(String key) { return false; }
+        /** A built-in slot of the row (no "move back"). */
+        default boolean isQuickSlot(String key) { return false; }
+        default int quickIcon(String key) { return icon(key); }
+        default CharSequence quickLabel(String key) { return label(key); }
+        default boolean isQuickShown(String key) { return true; }
+        default void setQuickShown(String key, boolean shown) {}
+        default int quickRowCount() { return 0; }
+        default int quickRowMax() { return Integer.MAX_VALUE; }
     }
 
     private final Spec spec;
@@ -99,6 +118,10 @@ public class ReorderMenuActivity extends BaseFragment {
     private static final int TYPE_INFO = 3;
     private static final int TYPE_HEADER = 4;
     private static final int TYPE_PREVIEW = 5;
+    private static final int TYPE_QUICK_HINT = 6;
+    private static final int TYPE_QUICK_SWITCH = 7;
+    private static final int TYPE_QUICK_PLACEMENT = 8;
+    private static final int TYPE_QUICK_ITEM = 9;
 
     private static final int PREVIEW_MARGIN = 12;
     private static final int CARD_RADIUS = 18;
@@ -107,12 +130,16 @@ public class ReorderMenuActivity extends BaseFragment {
     private static final int ROW_HEIGHT_DP = 50;
 
     private final ArrayList<String> entries = new ArrayList<>();
+    /** r29: every item incl. the ones moved to the quick actions row (entries = the ones listed above the row). */
+    private final ArrayList<String> allEntries = new ArrayList<>();
+    private final ArrayList<String> quickEntries = new ArrayList<>();
     private RecyclerListView listView;
     private ListAdapter adapter;
     private ItemTouchHelper itemTouchHelper;
 
     // info, [live preview], header, entries..., [add divider], shadow, reset, shadow
     private int rInfo, rPreview, rHeader, rFirstEntry, rAddGap, rResetShadow, rReset, rEndShadow, rCount;
+    private int rQuickHint = -1, rQuickHeader = -1, rQuickSwitch = -1, rQuickPlacement = -1, rFirstQuick = -1;
 
     private void updateRows() {
         int r = 0;
@@ -122,6 +149,17 @@ public class ReorderMenuActivity extends BaseFragment {
         rFirstEntry = r;
         r += entries.size();
         rAddGap = spec.supportsDividers() ? r++ : -1;
+        rQuickHint = rQuickHeader = rQuickSwitch = rQuickPlacement = rFirstQuick = -1;
+        if (spec.hasQuickRow()) {
+            rQuickHint = r++;
+            rQuickHeader = r++;
+            rQuickSwitch = r++;
+            if (spec.quickRowEnabled()) {
+                rQuickPlacement = r++;
+                rFirstQuick = r;
+                r += quickEntries.size();
+            }
+        }
         rResetShadow = r++;
         rReset = r++;
         rEndShadow = r++;
@@ -140,14 +178,63 @@ public class ReorderMenuActivity extends BaseFragment {
         return i >= 0 && i < entries.size() ? i : -1;
     }
 
+    private int quickIndex(int position) {
+        if (rFirstQuick < 0) return -1;
+        int i = position - rFirstQuick;
+        return i >= 0 && i < quickEntries.size() ? i : -1;
+    }
+
     private void loadEntries() {
+        allEntries.clear();
+        allEntries.addAll(spec.load());
         entries.clear();
-        entries.addAll(spec.load());
+        for (String e : allEntries) {
+            if (!spec.hasQuickRow() || !spec.isQuickMoved(e)) entries.add(e);
+        }
+        quickEntries.clear();
+        if (spec.hasQuickRow() && spec.quickRowEnabled()) {
+            quickEntries.addAll(spec.loadQuickRow());
+        }
         updateRows();
     }
 
     private void save() {
-        spec.save(entries);
+        if (!spec.hasQuickRow()) {
+            spec.save(entries);
+            return;
+        }
+        // the moved items keep their places in the full order, the listed ones fill the other places in their new order
+        ArrayList<String> full = new ArrayList<>(allEntries);
+        int j = 0;
+        for (int i = 0; i < full.size() && j < entries.size(); i++) {
+            if (spec.isQuickMoved(full.get(i))) continue;
+            full.set(i, entries.get(j++));
+        }
+        allEntries.clear();
+        allEntries.addAll(full);
+        spec.save(full);
+    }
+
+    private void saveQuick() {
+        if (spec.hasQuickRow() && !quickEntries.isEmpty()) spec.saveQuickRow(quickEntries);
+    }
+
+    private void reloadAll() {
+        loadEntries();
+        if (adapter != null) adapter.notifyDataSetChanged();
+        refreshPreview();
+    }
+
+    private CharSequence quickHeaderText() {
+        String title = LocaleController.getString(R.string.QuickActionsRow);
+        if (!spec.quickRowEnabled()) return title;
+        return title + " · " + spec.quickRowCount() + "/" + spec.quickRowMax();
+    }
+
+    private boolean quickRowFull() {
+        if (spec.quickRowCount() < spec.quickRowMax()) return false;
+        org.telegram.ui.Components.BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.QuickActionsRowFull)).show();
+        return true;
     }
 
     private int accent() {
@@ -250,6 +337,44 @@ public class ReorderMenuActivity extends BaseFragment {
         itemTouchHelper.attachToRecyclerView(listView);
 
         listView.setOnItemClickListener((view, position, x, y) -> {
+            if (position == rQuickSwitch) {
+                spec.setQuickRowEnabled(!spec.quickRowEnabled());
+                reloadAll();
+                return;
+            } else if (position == rQuickPlacement) {
+                boolean top = spec.quickRowTop();
+                ItemOptions.makeOptions(this, view)
+                        .setLongPressSelectionEnabled(false)
+                        .addChecked(!top, LocaleController.getString(R.string.QuickActionsBottom), () -> {
+                            spec.setQuickRowTop(false);
+                            adapter.notifyItemChanged(rQuickPlacement);
+                            refreshPreview();
+                        })
+                        .addChecked(top, LocaleController.getString(R.string.QuickActionsTop), () -> {
+                            spec.setQuickRowTop(true);
+                            adapter.notifyItemChanged(rQuickPlacement);
+                            refreshPreview();
+                        })
+                        .show();
+                return;
+            }
+            int qIdx = quickIndex(position);
+            if (qIdx >= 0) {
+                String key = quickEntries.get(qIdx);
+                MenuOrderRow row = (MenuOrderRow) view;
+                if (row.isInActionButton(x)) {
+                    return;
+                }
+                boolean now = !spec.isQuickShown(key);
+                if (now && quickRowFull()) {
+                    return;
+                }
+                spec.setQuickShown(key, now);
+                row.setChecked(spec.isQuickShown(key));
+                adapter.notifyItemChanged(rQuickHeader);
+                refreshPreview();
+                return;
+            }
             int idx = entryIndex(position);
             if (idx >= 0) {
                 String entry = entries.get(idx);
@@ -295,13 +420,25 @@ public class ReorderMenuActivity extends BaseFragment {
             if (GAP.equals(entry) || !spec.canCompact(entry) || spec.isCompact(entry) || !spec.isShown(entry)) {
                 return false;
             }
+            if (spec.hasQuickRow() && (!spec.quickRowEnabled() || quickRowFull())) {
+                return spec.quickRowEnabled();
+            }
             // message menu: long press > "Move to quick actions row"
             ItemOptions.makeOptions(this, view)
                     .setLongPressSelectionEnabled(false)
                     .add(R.drawable.msg_go_down, LocaleController.getString(R.string.MenuMoveToQuickRow), () -> {
                         spec.setCompact(entry, true);
-                        adapter.notifyItemChanged(position);
-                        refreshPreview();
+                        if (spec.hasQuickRow()) {
+                            // entinyGram: the item moves down into the row, at its end
+                            ArrayList<String> order = spec.loadQuickRow();
+                            order.remove(entry);
+                            order.add(entry);
+                            spec.saveQuickRow(order);
+                            reloadAll();
+                        } else {
+                            adapter.notifyItemChanged(position);
+                            refreshPreview();
+                        }
                     })
                     .show();
             return true;
@@ -506,19 +643,34 @@ public class ReorderMenuActivity extends BaseFragment {
             iconBar.setVisibility(GONE);
             rows.setVisibility(VISIBLE);
             quickGrid.removeAllViews();
+            // r29: the quick actions row on top or at the bottom (Placement)
+            {
+                ViewGroup.LayoutParams gapLp = quickGap.getLayoutParams();
+                ViewGroup.LayoutParams gridLp = quickGrid.getLayoutParams();
+                popup.removeView(quickGap);
+                popup.removeView(quickGrid);
+                int at = popup.indexOfChild(rows);
+                if (spec.hasQuickRow() && spec.quickRowTop()) {
+                    popup.addView(quickGrid, at, gridLp);
+                    popup.addView(quickGap, at + 1, gapLp);
+                } else {
+                    popup.addView(quickGap, at + 1, gapLp);
+                    popup.addView(quickGrid, at + 2, gridLp);
+                }
+            }
             ArrayList<String> compact = new ArrayList<>();
-            for (String e : entries) {
+            for (String e : allEntries) {
                 if (GAP.equals(e) || !spec.isShown(e) || !spec.canCompact(e) || !spec.isCompact(e)) continue;
                 compact.add(e);
             }
             // ChatActivity sorts the bar by MessageMenuCompact.barOrder, ties keep the menu order
-            ArrayList<String> menuOrder = new ArrayList<>(entries);
+            ArrayList<String> menuOrder = new ArrayList<>(allEntries);
             Collections.sort(compact, (k1, k2) -> {
                 int c = Integer.compare(spec.compactOrder(k1), spec.compactOrder(k2));
                 return c != 0 ? c : Integer.compare(menuOrder.indexOf(k1), menuOrder.indexOf(k2));
             });
             int more = 0;
-            for (String e : entries) {
+            for (String e : allEntries) {
                 if (GAP.equals(e)) {
                     if (!lastWasGap && shown < 7) {
                         View gap = new View(context);
@@ -724,9 +876,35 @@ public class ReorderMenuActivity extends BaseFragment {
             invalidate();
         }
 
+        /** r29: a row of the "Quick actions row" section: drag handle, icon, title, switch, "move back" for moved items. */
+        void bindQuick(String key, boolean divider) {
+            needDivider = divider;
+            icon.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.MULTIPLY));
+            int res = spec.quickIcon(key);
+            if (res != 0) icon.setImageResource(res); else icon.setImageDrawable(null);
+            text.setText(spec.quickLabel(key));
+            subtitle.setVisibility(GONE);
+            switchView.setVisibility(VISIBLE);
+            switchView.setChecked(spec.isQuickShown(key), false);
+            if (spec.isQuickSlot(key)) {
+                setMoveBack(null);
+            } else {
+                setMoveBack(() -> {
+                    spec.setCompact(key, false);
+                    reloadAll();
+                });
+            }
+            invalidate();
+        }
+
         /** "Quick actions row" (+ move back button) or the "Hidden" hint of a switched-off item on reorder pages. */
         void bindSubtitle(String entry) {
-            if (spec.canCompact(entry) && spec.isCompact(entry) && spec.isShown(entry)) {
+            if (spec.hasQuickRow() && spec.canCompact(entry) && spec.isCompact(entry) && spec.isShown(entry)) {
+                // r29: a slot item (Reply, Copy, Delete, Forward); the row itself is edited in its own section below
+                subtitle.setText(LocaleController.getString(R.string.MenuInQuickRow));
+                subtitle.setVisibility(VISIBLE);
+                setMoveBack(null);
+            } else if (spec.canCompact(entry) && spec.isCompact(entry) && spec.isShown(entry)) {
                 subtitle.setText(LocaleController.getString(R.string.MenuInQuickRow));
                 subtitle.setVisibility(VISIBLE);
                 setMoveBack(() -> {
@@ -807,6 +985,11 @@ public class ReorderMenuActivity extends BaseFragment {
             if (position == rPreview) return TYPE_PREVIEW;
             if (position == rHeader) return TYPE_HEADER;
             if (entryIndex(position) >= 0) return TYPE_ITEM;
+            if (position == rQuickHint) return TYPE_QUICK_HINT;
+            if (position == rQuickHeader) return TYPE_HEADER;
+            if (position == rQuickSwitch) return TYPE_QUICK_SWITCH;
+            if (position == rQuickPlacement) return TYPE_QUICK_PLACEMENT;
+            if (quickIndex(position) >= 0) return TYPE_QUICK_ITEM;
             if (position == rAddGap || position == rReset) return TYPE_BUTTON;
             return TYPE_SHADOW;
         }
@@ -814,7 +997,7 @@ public class ReorderMenuActivity extends BaseFragment {
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
             int type = holder.getItemViewType();
-            return type == TYPE_ITEM || type == TYPE_BUTTON;
+            return type == TYPE_ITEM || type == TYPE_BUTTON || type == TYPE_QUICK_SWITCH || type == TYPE_QUICK_PLACEMENT || type == TYPE_QUICK_ITEM;
         }
 
         @NonNull
@@ -823,7 +1006,17 @@ public class ReorderMenuActivity extends BaseFragment {
             View view;
             switch (viewType) {
                 case TYPE_ITEM:
+                case TYPE_QUICK_ITEM:
                     view = new MenuOrderRow(context);
+                    break;
+                case TYPE_QUICK_HINT:
+                    view = new TextInfoPrivacyCell(context);
+                    break;
+                case TYPE_QUICK_SWITCH:
+                    view = new org.telegram.ui.Cells.TextCheckCell(context);
+                    break;
+                case TYPE_QUICK_PLACEMENT:
+                    view = new org.telegram.ui.Cells.TextSettingsCell(context);
                     break;
                 case TYPE_BUTTON:
                     view = new TextCell(context);
@@ -886,6 +1079,22 @@ public class ReorderMenuActivity extends BaseFragment {
                 row.holder = holder;
                 int idx = entryIndex(position);
                 row.bind(entries.get(idx), hasDivider(idx));
+            } else if (type == TYPE_QUICK_ITEM) {
+                MenuOrderRow row = (MenuOrderRow) holder.itemView;
+                row.holder = holder;
+                int idx = quickIndex(position);
+                row.bindQuick(quickEntries.get(idx), idx != quickEntries.size() - 1);
+            } else if (type == TYPE_QUICK_HINT) {
+                TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
+                cell.setFixedSize(0);
+                cell.setText(LocaleController.getString(R.string.QuickActionsRowHint));
+            } else if (type == TYPE_QUICK_SWITCH) {
+                org.telegram.ui.Cells.TextCheckCell cell = (org.telegram.ui.Cells.TextCheckCell) holder.itemView;
+                cell.setTextAndValueAndCheck(LocaleController.getString(R.string.QuickActionsRowShow), LocaleController.getString(R.string.QuickActionsRowShowInfo), spec.quickRowEnabled(), true, rQuickPlacement >= 0);
+            } else if (type == TYPE_QUICK_PLACEMENT) {
+                org.telegram.ui.Cells.TextSettingsCell cell = (org.telegram.ui.Cells.TextSettingsCell) holder.itemView;
+                cell.setTextAndValue(LocaleController.getString(R.string.QuickActionsPlacement),
+                        LocaleController.getString(spec.quickRowTop() ? R.string.QuickActionsTop : R.string.QuickActionsBottom), !quickEntries.isEmpty());
             } else if (type == TYPE_INFO) {
                 TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                 CharSequence info = spec.description();
@@ -898,6 +1107,8 @@ public class ReorderMenuActivity extends BaseFragment {
                 }
             } else if (type == TYPE_PREVIEW) {
                 ((PreviewCell) holder.itemView).rebuild();
+            } else if (type == TYPE_HEADER && position == rQuickHeader) {
+                ((HeaderCell) holder.itemView).setText(quickHeaderText());
             } else if (type == TYPE_HEADER) {
                 ((HeaderCell) holder.itemView).setText(spec.reorderable() ? LocaleController.getString(R.string.ReorderItems) : spec.title());
             } else if (type == TYPE_BUTTON) {
@@ -927,7 +1138,8 @@ public class ReorderMenuActivity extends BaseFragment {
 
         @Override
         public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
-            if (viewHolder.getItemViewType() != TYPE_ITEM || !spec.reorderable()) {
+            int vt = viewHolder.getItemViewType();
+            if ((vt != TYPE_ITEM && vt != TYPE_QUICK_ITEM) || !spec.reorderable()) {
                 return makeMovementFlags(0, 0);
             }
             return makeMovementFlags(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
@@ -935,6 +1147,24 @@ public class ReorderMenuActivity extends BaseFragment {
 
         @Override
         public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder source, @NonNull RecyclerView.ViewHolder target) {
+            if (source.getItemViewType() == TYPE_QUICK_ITEM && target.getItemViewType() == TYPE_QUICK_ITEM) {
+                // r29: inside the quick actions row
+                int fromPos = source.getAdapterPosition();
+                int toPos = target.getAdapterPosition();
+                int from = quickIndex(fromPos);
+                int to = quickIndex(toPos);
+                if (from < 0 || to < 0 || from == to) {
+                    return false;
+                }
+                int last = quickEntries.size() - 1;
+                quickEntries.add(to, quickEntries.remove(from));
+                adapter.notifyItemMoved(fromPos, toPos);
+                if (from == last || to == last) {
+                    adapter.notifyItemChanged(fromPos, PAYLOAD_DIVIDER);
+                    adapter.notifyItemChanged(toPos, PAYLOAD_DIVIDER);
+                }
+                return true;
+            }
             if (source.getItemViewType() != TYPE_ITEM || target.getItemViewType() != TYPE_ITEM) {
                 return false;
             }
@@ -992,6 +1222,14 @@ public class ReorderMenuActivity extends BaseFragment {
             super.clearView(recyclerView, viewHolder);
             viewHolder.itemView.setPressed(false);
             viewHolder.itemView.setBackground(null);
+            if (viewHolder.getItemViewType() == TYPE_QUICK_ITEM) {
+                saveQuick();
+                listView.post(() -> {
+                    if (rFirstQuick >= 0) adapter.notifyItemRangeChanged(rFirstQuick, quickEntries.size());
+                    refreshPreview();
+                });
+                return;
+            }
             save();
             listView.post(() -> {
                 adapter.notifyItemRangeChanged(rFirstEntry, entries.size());

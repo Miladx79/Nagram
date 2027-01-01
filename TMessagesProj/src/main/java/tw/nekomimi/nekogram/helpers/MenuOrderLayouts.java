@@ -306,6 +306,132 @@ public final class MenuOrderLayouts {
         }
     }
 
+    // ---------------------------------------------------------------- message menu quick actions row (r29, entinyGram)
+
+    /** Built-in slots of the quick actions row (the stock Reply / Copy / Delete / Forward icons). */
+    public static final String[] QUICK_SLOTS = {"slot_reply", "slot_copy", "slot_delete", "slot_forward"};
+    /** entinyGram caps the row at 4 icons. */
+    public static final int QUICK_MAX = 4;
+
+    private static int[] slotOptions(String slot) {
+        switch (slot) {
+            case "slot_reply": return new int[]{ChatActivity.OPTION_REPLY};
+            case "slot_copy": return new int[]{ChatActivity.OPTION_COPY, ChatActivity.OPTION_COPY_PHOTO};
+            case "slot_delete": return new int[]{ChatActivity.OPTION_DELETE};
+            case "slot_forward": return new int[]{ChatActivity.OPTION_FORWARD};
+            default: return new int[0];
+        }
+    }
+
+    public static boolean isQuickSlot(String key) {
+        for (String k : QUICK_SLOTS) if (k.equals(key)) return true;
+        return false;
+    }
+
+    private static int slotIcon(String slot) {
+        switch (slot) {
+            case "slot_reply": return R.drawable.menu_reply;
+            case "slot_copy": return R.drawable.msg_copy;
+            case "slot_delete": return R.drawable.msg_delete;
+            default: return R.drawable.msg_forward;
+        }
+    }
+
+    private static int slotLabel(String slot) {
+        switch (slot) {
+            case "slot_reply": return R.string.Reply;
+            case "slot_copy": return R.string.Copy;
+            case "slot_delete": return R.string.Delete;
+            default: return R.string.Forward;
+        }
+    }
+
+    /** The built-in slot an option belongs to, or null. */
+    public static String slotForOption(int option) {
+        for (String k : QUICK_SLOTS) {
+            for (int o : slotOptions(k)) if (o == option) return k;
+        }
+        return null;
+    }
+
+    public static boolean isQuickSlotEnabled(String slot) {
+        return !hiddenKeys(NaConfig.INSTANCE.getQuickActionsOrder()).contains(slot);
+    }
+
+    private static String entryKeyForOption(List<Entry> list, int option) {
+        for (Entry x : list) {
+            for (int id : x.ids) if (id == option) return x.key;
+        }
+        return null;
+    }
+
+    /** Message menu keys the user moved to the row (long tap), in the message menu's order. */
+    private static ArrayList<String> movedQuickKeys(List<Entry> list) {
+        java.util.Set<Integer> compact = MessageMenuCompact.getCompactSet();
+        ArrayList<String> out = new ArrayList<>();
+        for (String k : orderedKeys(NaConfig.INSTANCE.getMessageMenuOrder(), keys(list))) {
+            Entry x = find(list, k);
+            if (x == null || x.ids.length == 0 || !MessageMenuCompact.isAllowed(x.ids[0])) continue;
+            boolean moved = false;
+            for (int id : x.ids) if (compact.contains(id)) { moved = true; break; }
+            if (moved) out.add(k);
+        }
+        return out;
+    }
+
+    /** The row's items in the user's order: the 4 slots (also switched-off ones) and the moved items. */
+    public static ArrayList<String> quickRowKeys() {
+        List<Entry> list = messageEntries();
+        ArrayList<String> all = new ArrayList<>(java.util.Arrays.asList(QUICK_SLOTS));
+        all.addAll(movedQuickKeys(list));
+        ArrayList<String> result = new ArrayList<>();
+        for (String t : parse(NaConfig.INSTANCE.getQuickActionsOrder().String())) {
+            String k = t.startsWith("-") ? t.substring(1) : t;
+            if (all.contains(k) && !result.contains(k)) result.add(k);
+        }
+        for (String k : all) if (!result.contains(k)) result.add(k);
+        return result;
+    }
+
+    public static void storeQuickRow(List<String> order) {
+        ConfigItem store = NaConfig.INSTANCE.getQuickActionsOrder();
+        HashSet<String> hidden = hiddenKeys(store);
+        StringBuilder sb = new StringBuilder();
+        for (String k : order) {
+            if (sb.length() > 0) sb.append(',');
+            if (hidden.contains(k)) sb.append('-');
+            sb.append(k);
+        }
+        store.setConfigString(sb.toString());
+    }
+
+    private static void setQuickSlotEnabled(String slot, boolean enabled) {
+        ConfigItem store = NaConfig.INSTANCE.getQuickActionsOrder();
+        ArrayList<String> order = quickRowKeys();
+        HashSet<String> hidden = hiddenKeys(store);
+        if (enabled) hidden.remove(slot); else hidden.add(slot);
+        StringBuilder sb = new StringBuilder();
+        for (String k : order) {
+            if (sb.length() > 0) sb.append(',');
+            if (hidden.contains(k)) sb.append('-');
+            sb.append(k);
+        }
+        store.setConfigString(sb.toString());
+    }
+
+    /** Sort key of an option in the row (ChatActivity sorts the row by it). */
+    public static int quickRowRank(int option) {
+        String key = null;
+        String slot = slotForOption(option);
+        if (slot != null && isQuickSlotEnabled(slot)) {
+            key = slot;
+        } else {
+            key = entryKeyForOption(messageEntries(), option);
+        }
+        int i = key != null ? quickRowKeys().indexOf(key) : -1;
+        return i >= 0 ? i : 1000;
+    }
+
     // ---------------------------------------------------------------- text style (selection) menu
 
     /** Id of the system AI item of the input field (TextSelectionHelper.HYPEROS_AI). */
@@ -727,7 +853,77 @@ public final class MenuOrderLayouts {
     }
 
     public static ReorderMenuActivity.Spec messageMenuSpec() {
-        return simpleSpec(R.string.MessageMenu, R.string.MessageMenuOrderInfo, NaConfig.INSTANCE.getMessageMenuOrder(), MenuOrderLayouts::messageEntries, true);
+        ReorderMenuActivity.Spec base = simpleSpec(R.string.MessageMenu, R.string.MessageMenuOrderInfo, NaConfig.INSTANCE.getMessageMenuOrder(), MenuOrderLayouts::messageEntries, true);
+        // r29: entinyGram's "Quick actions row" section at the bottom of the page
+        return new ReorderMenuActivity.Spec() {
+            final List<Entry> list = messageEntries();
+            @Override public CharSequence title() { return base.title(); }
+            @Override public CharSequence description() { return base.description(); }
+            @Override public ArrayList<String> load() { return base.load(); }
+            @Override public void save(List<String> entries) { base.save(entries); }
+            @Override public void reset() {
+                base.reset();
+                NaConfig n = NaConfig.INSTANCE;
+                n.getQuickActionsOrder().setConfigString("");
+                n.getQuickActionsTop().setConfigBool(false);
+                n.getGroupedMessageMenu().setConfigBool((Boolean) n.getGroupedMessageMenu().defaultValue);
+            }
+            @Override public boolean supportsDividers() { return false; }
+            @Override public int icon(String key) { return base.icon(key); }
+            @Override public CharSequence label(String key) { return base.label(key); }
+            @Override public boolean isShown(String key) { return base.isShown(key); }
+            @Override public void setShown(String key, boolean shown) { base.setShown(key, shown); }
+            @Override public boolean canCompact(String key) { return base.canCompact(key); }
+            @Override public boolean isCompact(String key) { return base.isCompact(key); }
+            @Override public void setCompact(String key, boolean compact) { base.setCompact(key, compact); }
+            @Override public int compactOrder(String key) { return base.compactOrder(key); }
+
+            @Override public boolean hasQuickRow() { return true; }
+            @Override public boolean quickRowEnabled() { return NaConfig.INSTANCE.getGroupedMessageMenu().Bool(); }
+            @Override public void setQuickRowEnabled(boolean enabled) {
+                NaConfig.INSTANCE.getGroupedMessageMenu().setConfigBool(enabled);
+                if (!enabled) {
+                    // entinyGram: turning the row off moves the moved items back to the menu
+                    NaConfig.INSTANCE.getCompactMessageMenuOptions().setConfigString("");
+                }
+            }
+            @Override public boolean quickRowTop() { return NaConfig.INSTANCE.getQuickActionsTop().Bool(); }
+            @Override public void setQuickRowTop(boolean top) { NaConfig.INSTANCE.getQuickActionsTop().setConfigBool(top); }
+            @Override public ArrayList<String> loadQuickRow() { return quickRowKeys(); }
+            @Override public void saveQuickRow(List<String> order) { storeQuickRow(order); }
+            @Override public boolean isQuickMoved(String key) {
+                Entry x = find(list, key);
+                if (x == null || x.ids.length == 0) return false;
+                java.util.Set<Integer> compact = MessageMenuCompact.getCompactSet();
+                for (int id : x.ids) if (compact.contains(id)) return true;
+                return false;
+            }
+            @Override public boolean isQuickSlot(String key) { return MenuOrderLayouts.isQuickSlot(key); }
+            @Override public int quickIcon(String key) { return MenuOrderLayouts.isQuickSlot(key) ? slotIcon(key) : base.icon(key); }
+            @Override public CharSequence quickLabel(String key) {
+                return MenuOrderLayouts.isQuickSlot(key) ? LocaleController.getString(slotLabel(key)) : base.label(key);
+            }
+            @Override public boolean isQuickShown(String key) {
+                return MenuOrderLayouts.isQuickSlot(key) ? isQuickSlotEnabled(key) : base.isShown(key);
+            }
+            @Override public void setQuickShown(String key, boolean shown) {
+                if (MenuOrderLayouts.isQuickSlot(key)) {
+                    setQuickSlotEnabled(key, shown);
+                    return;
+                }
+                // a moved item switched off stays in the row, switched off (entinyGram)
+                Entry x = find(list, key);
+                if (x == null || x.ids.length == 0) return;
+                if (shown && x.showSetter != null) x.showSetter.accept(true);
+                MessageMenuCompact.setHidden(x.ids, !shown);
+            }
+            @Override public int quickRowCount() {
+                int n = 0;
+                for (String k : quickRowKeys()) if (isQuickShown(k)) n++;
+                return n;
+            }
+            @Override public int quickRowMax() { return QUICK_MAX; }
+        };
     }
 
     public static ReorderMenuActivity.Spec textStyleSpec() {

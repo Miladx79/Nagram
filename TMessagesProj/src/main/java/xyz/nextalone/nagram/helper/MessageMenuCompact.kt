@@ -36,30 +36,27 @@ object MessageMenuCompact {
 
     // ---------- Compact (icon-only) ----------
 
-    // Quick action bar (ported from NagramX "grouped message menu"): these always go to the icon bar
-    private val GROUPED: List<Int> = listOf(
-        ChatActivity.OPTION_REPLY,
-        ChatActivity.OPTION_COPY,
-        ChatActivity.OPTION_COPY_PHOTO,
-        ChatActivity.OPTION_DELETE,
-        ChatActivity.OPTION_FORWARD,
-    )
-
+    // Quick actions row (NagramX "grouped message menu", r29 entinyGram section): the 4 built-in slots
+    // (Reply, Copy / Copy photo, Delete, Forward) go to the row unless switched off there
     @JvmStatic
-    fun isGrouped(option: Int): Boolean =
-        NaConfig.groupedMessageMenu.Bool() && option in GROUPED
+    fun isGrouped(option: Int): Boolean {
+        if (!NaConfig.groupedMessageMenu.Bool()) return false
+        val slot = tw.nekomimi.nekogram.helpers.MenuOrderLayouts.slotForOption(option) ?: return false
+        return tw.nekomimi.nekogram.helpers.MenuOrderLayouts.isQuickSlotEnabled(slot)
+    }
 
-    /** Sort key for the icon bar: quick actions first, in NagramX order, then the rest. */
+    /** Sort key for the row: the order of Message menu > Quick actions row. */
     @JvmStatic
     fun barOrder(option: Int): Int {
         if (!NaConfig.groupedMessageMenu.Bool()) return 0
-        val i = GROUPED.indexOf(option)
-        return if (i >= 0) i else GROUPED.size
+        return tw.nekomimi.nekogram.helpers.MenuOrderLayouts.quickRowRank(option)
     }
 
     @JvmStatic
     fun isCompact(option: Int): Boolean {
         if (!isAllowed(option)) return false
+        // r29: "Show quick actions row" off = no row at all (entinyGram)
+        if (!NaConfig.groupedMessageMenu.Bool()) return false
         if (isGrouped(option)) return true
         return getCompactSet().contains(option)
     }

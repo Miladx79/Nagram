@@ -36547,7 +36547,7 @@ public class ChatActivity extends BaseFragment implements
                     if (firstVisibleIndex == -1) firstVisibleIndex = a;
                     lastVisibleIndex = a;
                 }
-                final boolean compactBarTop = false;
+                final boolean compactBarTop = NaConfig.INSTANCE.getQuickActionsTop().Bool(); // r29: Message menu > Quick actions row > Placement
                 final boolean hasTextItems = firstVisibleIndex != -1;
                 if (compactIconBar != null && compactBarTop) {
                     popupLayout.addView(compactIconBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));

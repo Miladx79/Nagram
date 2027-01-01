@@ -233,7 +233,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         if (getParentActivity() == null) return;
         presentFragment(new xyz.nextalone.nagram.ui.BookmarksManagerActivity());
     }).setLinkIcon(R.drawable.msg_fave));
-    private final AbstractConfigCell groupedMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getGroupedMessageMenu(), LocaleController.getString(R.string.GroupedMessageMenuNotice)));
+    // r29: the Quick action bar switch moved into Message menu > Quick actions row (entinyGram)
     private final AbstractConfigCell messageDetailsExtendedRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageDetailsExtended(), LocaleController.getString(R.string.MessageDetailsExtendedDesc)));
     private final AbstractConfigCell dividerMenuAndButtons = cellGroup.appendCell(new ConfigCellDivider());
 
