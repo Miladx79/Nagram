@@ -92,6 +92,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private int homeLayoutRow;
     private int accountRow;
     private int chatRow;
+    private int mediaRow;
     private int passcodeRow;
     private int experimentRow;
     private int debugRow;
@@ -343,6 +344,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             presentFragment(new NekoAccountSettingsActivity());
         } else if (position == chatRow) {
             presentFragment(new NekoChatSettingsActivity());
+        } else if (position == mediaRow) {
+            presentFragment(new NekoChatSettingsActivity(NekoChatSettingsActivity.MODE_MEDIA));
         } else if (position == passcodeRow) {
             presentFragment(new NekoPasscodeSettingsActivity());
         } else if (position == experimentRow) {
@@ -398,6 +401,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         translatorRow = addRow("translator");
         accountRow = addRow("account");
         chatRow = addRow("chat");
+        mediaRow = addRow("chat_media");
         if (!PasscodeHelper.isSettingsHidden()) {
             passcodeRow = addRow("passcode");
         } else {
@@ -460,6 +464,8 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.Account), R.drawable.msg_contacts, divider);
                     } else if (position == chatRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.Chat), R.drawable.msg_discussion, divider);
+                    } else if (position == mediaRow) {
+                        textCell.setTextAndIcon(LocaleController.getString(R.string.ChatMediaSettings), R.drawable.msg_photos, divider);
                     } else if (position == passcodeRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.PasscodeNeko), R.drawable.msg_secret, divider);
                     } else if (position == experimentRow) {

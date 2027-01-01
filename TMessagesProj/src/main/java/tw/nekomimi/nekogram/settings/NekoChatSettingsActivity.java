@@ -131,10 +131,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell doubleTapActionOutgoingRow = cellGroup.appendCell(new ConfigCellCustom(NaConfig.INSTANCE.getDoubleTapActionOutgoing(), CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell dividerDoubleTap = cellGroup.appendCell(new ConfigCellDivider());
 
-    // Media and camera sub-page (entinyGram: Media and calls > Photos and video / Voice and music / Camera and rounds)
-    private final AbstractConfigCell mediaPageRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("ChatMediaSettings", LocaleController.getString(R.string.ChatMediaSettings), LocaleController.getString(R.string.ChatMediaSettingsInfo), R.drawable.msg_photos, false, () ->
-            presentFragment(new NekoChatSettingsActivity(MODE_MEDIA))));
-    private final AbstractConfigCell dividerMediaPage = cellGroup.appendCell(new ConfigCellDivider());
+    // r29: Media and camera moved to the N-Settings main list (entinyGram: Media and calls at the top level)
 
     // Chats
     private final AbstractConfigCell header1 = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString("Chat")));
