@@ -144,6 +144,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import me.vkryl.core.BitwiseUtils;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.ForwardProHelper;
 import tw.nekomimi.nekogram.helpers.NoQuoteForwardHelper;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.ForwardTextEdit;
@@ -482,6 +483,20 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
         }
         sendingMessageObjects = messages;
+        // r31: Forward Pro (entinyGram) options for forwarded messages
+        if (messages != null && !messages.isEmpty() && filePath == null && tw.nekomimi.nekogram.helpers.ForwardShareSheetHelper.isProEnabled()) {
+            nkPro = new ForwardProHelper.State(messages);
+            nkDest = NaConfig.INSTANCE.getForwardProDestinations().Bool() ? new ForwardProHelper.Destinations(currentAccount) : null;
+            if (nkDest != null) {
+                nkPro.stripLinks = NaConfig.INSTANCE.getForwardProLinks().Bool() && nkDest.saved("links");
+                nkPro.noPreview = NaConfig.INSTANCE.getForwardProNoPreview().Bool() && nkDest.saved("noPreview");
+                nkPro.regroup = nkPro.canRegroup() && nkDest.saved(nkPro.singleAlbum ? "separate" : "album");
+                String last = nkDest.last();
+                if (last != null && java.util.Arrays.asList(ForwardProHelper.Destinations.TAB_KEYS).contains(last)) {
+                    nkDestTab = last;
+                }
+            }
+        }
         searchAdapter = new ShareSearchAdapter(context);
         isChannel = channel;
         sendingText[0] = text;
@@ -1074,7 +1089,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             AndroidUtilities.showKeyboard(searchView.editText);
         });
 
-        if (NaConfig.INSTANCE.getShareAlertForwardToggles().Bool()) {
+        if (NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() || nkPro != null) {
             // Toggle buttons beside search bar
             toggleContainer = new LinearLayout(context);
             toggleContainer.setOrientation(LinearLayout.HORIZONTAL);
@@ -1083,16 +1098,36 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
             int toggleSize = AndroidUtilities.dp(28);
 
-            if (sendingMessageObjects != null && !sendingMessageObjects.isEmpty()) {
-                toggleAuthorButton = createToggleButton(R.raw.name_hide, 0);
-                toggleContainer.addView(toggleAuthorButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+            final boolean nkToggles = NaConfig.INSTANCE.getShareAlertForwardToggles().Bool();
+            if (nkToggles && sendingMessageObjects != null && !sendingMessageObjects.isEmpty()) {
+                // r31: each icon can be switched off on the Forward Pro page (Hide sender name / Hide captions / Send silently)
+                if (nkShowSenderToggle()) {
+                    toggleAuthorButton = createToggleButton(R.raw.name_hide, 0);
+                    toggleContainer.addView(toggleAuthorButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+                }
 
-                toggleCaptionButton = createToggleButton(R.raw.caption_hide, 1);
-                toggleContainer.addView(toggleCaptionButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+                if (nkShowCaptionToggle()) {
+                    toggleCaptionButton = createToggleButton(R.raw.caption_hide, 1);
+                    toggleContainer.addView(toggleCaptionButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+                }
             }
 
-            toggleNotifyButton = createToggleButton(R.raw.notify_toggle, 2);
-            toggleContainer.addView(toggleNotifyButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+            if (nkToggles && nkShowSilentToggle()) {
+                toggleNotifyButton = createToggleButton(R.raw.notify_toggle, 2);
+                toggleContainer.addView(toggleNotifyButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+            }
+
+            if (nkPro != null) {
+                // r31: ⋮ beside our three icons opens the other Forward Pro options (no extra header rows: nothing overlaps the grid)
+                nkProMoreButton = new ImageView(context);
+                nkProMoreButton.setScaleType(ImageView.ScaleType.CENTER);
+                nkProMoreButton.setImageResource(R.drawable.ic_ab_other);
+                nkProMoreButton.setContentDescription(LocaleController.getString(R.string.ForwardProMore));
+                nkProMoreButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), 1));
+                nkProMoreButton.setOnClickListener(v -> nkShowProMenu(v));
+                nkUpdateProMoreButton();
+                toggleContainer.addView(nkProMoreButton, new LinearLayout.LayoutParams(toggleSize, toggleSize));
+            }
 
             LinearLayout searchRow = new LinearLayout(context);
             searchRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -1784,7 +1819,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         writeButton.setOnClickListener(v -> {
             if (NaConfig.INSTANCE.getShareAlertForwardToggles().Bool()) {
                 if (sendingMessageObjects != null) {
-                    showSendersName = nkForcedShowSendersName != null ? nkForcedShowSendersName : !NaConfig.INSTANCE.getForwardHideSenderName().Bool();
+                    showSendersName = nkForcedShowSendersName != null ? nkForcedShowSendersName : !nkHideSenderSetting();
                 }
                 sendInternal(isForwardNotifyEffective());
             } else {
@@ -1794,7 +1829,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         writeButton.setOnLongClickListener(v -> onSendLongClick(writeButton));
 
         if (sendingMessageObjects != null && !sendingMessageObjects.isEmpty()) {
-            if (NaConfig.INSTANCE.getShareAlertForwardToggles().Bool()) {
+            if (NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() && (nkPro == null || NaConfig.INSTANCE.getForwardProCommentOrder().Bool())) {
                 RLottieDrawable forwardCommentToggleIcon = new RLottieDrawable(R.raw.forward_comment_toggle, dp(28), dp(28), true, null);
                 forwardCommentToggleIcon.setAllowDecodeSingleFrame(true);
                 forwardCommentToggleIcon.setPlayInDirectionOfCustomEndFrame(true);
@@ -1815,7 +1850,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             if (NaConfig.INSTANCE.getShareAlertForwardTextEdit().Bool()) {
                 forwardTextEditableMessage = ForwardTextEdit.getEditableMessage(sendingMessageObjects);
             }
-            if (forwardTextEditableMessage != null) {
+            if (forwardTextEditableMessage != null || nkProEditAvailable()) {
                 forwardTextEditButton = new ImageView(context);
                 forwardTextEditButton.setScaleType(ImageView.ScaleType.CENTER);
                 forwardTextEditButton.setImageResource(R.drawable.msg_edit);
@@ -2354,6 +2389,477 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         return containerView.getMeasuredHeight() - containerViewTop;
     }
 
+
+    // ---------------------------------------------------------------- r31: Forward Pro (entinyGram ForwardProHelper.Sheet)
+
+    /** Next ShareAlert opens for this account (Forward Pro account switch); -1 = the current account. */
+    public static int nkNextAccount = -1;
+    private ForwardProHelper.State nkPro;
+    private ForwardProHelper.Destinations nkDest;
+    /** Selected destination tab (recent / users / groups / channels / bots), null = All or a folder. */
+    private String nkDestTab;
+    private ImageView nkProMoreButton;
+    private int nkScheduleDate;
+    /** Account whose messages are forwarded (differs from currentAccount after an account switch: relay send). */
+    private int nkSourceAccount = -1;
+    private final java.util.HashSet<Long> nkBulkIds = new java.util.HashSet<>();
+
+    private static boolean nkProOn() {
+        return tw.nekomimi.nekogram.helpers.ForwardShareSheetHelper.isProEnabled();
+    }
+
+    private static boolean nkShowSenderToggle() {
+        return !nkProOn() || NaConfig.INSTANCE.getForwardProSender().Bool();
+    }
+
+    private static boolean nkShowCaptionToggle() {
+        return !nkProOn() || NaConfig.INSTANCE.getForwardProCaption().Bool();
+    }
+
+    private static boolean nkShowSilentToggle() {
+        return !nkProOn() || NaConfig.INSTANCE.getForwardProSilent().Bool();
+    }
+
+    /** "Hide sender name" as set by the icon (only while the icon is shown). */
+    private boolean nkHideSenderSetting() {
+        return NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() && nkShowSenderToggle() && NaConfig.INSTANCE.getForwardHideSenderName().Bool();
+    }
+
+    /** "Hide captions" as set by the icon (only while the icon is shown). */
+    private boolean nkHideCaptionSetting() {
+        return NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() && nkShowCaptionToggle() && NaConfig.INSTANCE.getForwardHideCaption().Bool();
+    }
+
+    private boolean nkAcross() {
+        return nkSourceAccount >= 0 && nkSourceAccount != currentAccount;
+    }
+
+    private boolean nkProEditAvailable() {
+        return nkPro != null && !nkAcross() && NaConfig.INSTANCE.getShareAlertForwardTextEdit().Bool() && nkPro.canEdit();
+    }
+
+    private boolean nkProActive() {
+        return nkPro != null && (nkPro.hasEdits() || nkPro.stripLinks || nkPro.noPreview || nkPro.regroup);
+    }
+
+    private void nkUpdateProMoreButton() {
+        if (nkProMoreButton != null) {
+            nkProMoreButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(nkProActive() ? Theme.key_dialogTextBlue : Theme.key_dialogTextGray2), PorterDuff.Mode.SRC_IN));
+        }
+        if (forwardTextEditButton != null && nkPro != null) {
+            forwardTextEditButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(nkPro.hasEdits() ? Theme.key_dialogTextBlue : Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN));
+        }
+    }
+
+    private void nkRememberOption(String key, boolean value) {
+        if (nkDest != null) nkDest.save(key, value);
+    }
+
+    /** The ⋮ menu: every Forward Pro option that is not one of our three icons, in the user's order (Button order). */
+    private void nkShowProMenu(View anchor) {
+        if (nkPro == null || isDismissed()) return;
+        ForwardProHelper.haptic(anchor);
+        ItemOptions o = ItemOptions.makeOptions(container, resourcesProvider, anchor);
+        final boolean across = nkAcross();
+        for (String key : tw.nekomimi.nekogram.helpers.MenuOrderLayouts.forwardProButtonOrder()) {
+            if (!tw.nekomimi.nekogram.helpers.MenuOrderLayouts.forwardProFeatureOn(key)) continue;
+            switch (key) {
+                case tw.nekomimi.nekogram.helpers.MenuOrderLayouts.FP_EDIT:
+                    if (nkProEditAvailable()) {
+                        o.addChecked(nkPro.hasEdits(), R.drawable.msg_edit, LocaleController.getString(R.string.ForwardProEdit), this::nkOpenProEditor);
+                    }
+                    break;
+                case tw.nekomimi.nekogram.helpers.MenuOrderLayouts.FP_ACCOUNT:
+                    if (UserConfig.getActivatedAccountsCount() > 1) {
+                        TLGen_User me = UserConfig.getInstance(currentAccount).getCurrentUser();
+                        String name = me != null ? UserObject.getFirstName(me) : "";
+                        o.add(R.drawable.msg_openprofile, LocaleController.getString(R.string.ForwardProAccount) + ": " + name, () -> nkShowAccounts(anchor));
+                    }
+                    break;
+                case tw.nekomimi.nekogram.helpers.MenuOrderLayouts.FP_LINKS:
+                    if (!across) {
+                        o.addChecked(nkPro.stripLinks, R.drawable.msg_link, LocaleController.getString(R.string.ForwardProLinks), () -> {
+                            nkPro.stripLinks = !nkPro.stripLinks;
+                            nkRememberOption("links", nkPro.stripLinks);
+                            nkOptionChanged();
+                        });
+                    }
+                    break;
+                case tw.nekomimi.nekogram.helpers.MenuOrderLayouts.FP_NO_PREVIEW:
+                    if (!across && !nkPro.stripLinks) {
+                        o.addChecked(nkPro.noPreview, R.drawable.msg_link2, LocaleController.getString(R.string.ForwardProNoPreview), () -> {
+                            nkPro.noPreview = !nkPro.noPreview;
+                            nkRememberOption("noPreview", nkPro.noPreview);
+                            nkOptionChanged();
+                        });
+                    }
+                    break;
+                case tw.nekomimi.nekogram.helpers.MenuOrderLayouts.FP_ALBUM:
+                    if (!across && nkPro.canRegroup()) {
+                        o.addChecked(nkPro.regroup, R.drawable.msg_photos, LocaleController.getString(nkPro.singleAlbum ? R.string.ForwardProSeparate : R.string.ForwardProAlbum), () -> {
+                            nkPro.regroup = !nkPro.regroup;
+                            nkRememberOption(nkPro.singleAlbum ? "separate" : "album", nkPro.regroup);
+                            nkOptionChanged();
+                        });
+                    }
+                    break;
+                case tw.nekomimi.nekogram.helpers.MenuOrderLayouts.FP_COMMENT_ORDER:
+                    o.addChecked(NekoConfig.sendCommentAfterForward.Bool(), R.drawable.msg_forward, LocaleController.getString(R.string.ForwardProCommentLast), () -> {
+                        boolean after = !NekoConfig.sendCommentAfterForward.Bool();
+                        NekoConfig.sendCommentAfterForward.setConfigBool(after);
+                        updateForwardCommentPositionButtonIcon(after);
+                        nkRememberOption("commentLast", after);
+                    });
+                    break;
+                case tw.nekomimi.nekogram.helpers.MenuOrderLayouts.FP_COMMENT_FORMAT:
+                    o.add(R.drawable.msg_text_outlined, LocaleController.getString(R.string.ForwardProCommentFormat), this::nkFormatComment);
+                    break;
+            }
+        }
+        if (nkDest != null) {
+            o.addGap();
+            if (nkDestTab != null) {
+                o.add(R.drawable.msg_select, LocaleController.getString(R.string.ForwardDestBulk), this::nkToggleTabSelection);
+            }
+            o.add(R.drawable.msg_settings, LocaleController.getString(R.string.ForwardDestOptions), this::nkShowDestinationOptions);
+        }
+        o.show();
+    }
+
+    private void nkOptionChanged() {
+        ForwardProHelper.haptic(nkProMoreButton);
+        nkUpdateProMoreButton();
+    }
+
+    private BaseFragment nkOwner() {
+        return parentFragment != null ? parentFragment : LaunchActivity.getSafeLastFragment();
+    }
+
+    /** entiny: Edit opens a separate screen; the sheet hides meanwhile and comes back with everything it had. */
+    private void nkOpenProEditor() {
+        if (!nkProEditAvailable() || isDismissed()) return;
+        final BaseFragment owner = nkOwner();
+        if (owner == null) return;
+        ArrayList<xyz.nextalone.nagram.ui.ForwardProEditorFragment.Item> items = new ArrayList<>();
+        for (int i = 0; i < nkPro.messages.size(); i++) {
+            MessageObject m = nkPro.messages.get(i);
+            if (!ForwardProHelper.editable(m)) continue;
+            CharSequence original = ForwardProHelper.editorText(m);
+            CharSequence current = nkPro.edits.containsKey(i) ? nkPro.edits.get(i) : original;
+            items.add(new xyz.nextalone.nagram.ui.ForwardProEditorFragment.Item(m, true, original, current, ForwardProHelper.hasMedia(m), i));
+        }
+        if (items.isEmpty()) return;
+        AndroidUtilities.hideKeyboard(commentTextView.getEditText());
+        xyz.nextalone.nagram.ui.ForwardProEditorFragment fragment = new xyz.nextalone.nagram.ui.ForwardProEditorFragment(items, new HashMap<>(nkPro.media),
+                tw.nekomimi.nekogram.settings.NekoForwardProSettingsActivity.editorLines(), result -> {
+            if (result != null) {
+                nkPro.edits.clear();
+                nkPro.edits.putAll(result.getTexts());
+                nkPro.media.clear();
+                nkPro.media.putAll(result.getMedia());
+                nkUpdateProMoreButton();
+            }
+            if (!isDismissed() && owner.getParentActivity() != null && owner.getVisibleDialog() == null) {
+                owner.setVisibleDialog(this);
+                show();
+            } else if (owner.getVisibleDialog() != this) {
+                dismiss();
+            }
+            return kotlin.Unit.INSTANCE;
+        });
+        fragment.setCurrentAccount(currentAccount);
+        owner.setVisibleDialog(null);
+        hide();
+        if (!owner.presentFragment(fragment)) {
+            owner.setVisibleDialog(this);
+            show();
+        }
+    }
+
+    /** entiny formatComment: Bold / Italic / Underline / Strike / Mono / Spoiler / Clear for the selection or the whole comment. */
+    private void nkFormatComment() {
+        final EditTextCaption field = commentTextView.getEditText();
+        final Editable editable = field.getText();
+        if (editable == null) return;
+        final String original = editable.toString();
+        if (original.trim().isEmpty()) {
+            Toast.makeText(getContext(), LocaleController.getString(R.string.ForwardProCommentHint), Toast.LENGTH_SHORT).show();
+            if (frameLayout2.getTag() != null) field.requestFocus();
+            return;
+        }
+        final int a = field.getSelectionStart(), b = field.getSelectionEnd();
+        if (a < 0 || b < 0 || a > original.length() || b > original.length()) return;
+        final boolean selected = a != b;
+        final int start = selected ? Math.min(a, b) : 0;
+        final int end = selected ? Math.max(a, b) : original.length();
+        final int[] labels = {R.string.Bold, R.string.Italic, R.string.Underline, R.string.Strike, R.string.Mono, R.string.Spoiler, R.string.ForwardProCommentClear};
+        final int[] flags = {TextStyleSpan.FLAG_STYLE_BOLD, TextStyleSpan.FLAG_STYLE_ITALIC, TextStyleSpan.FLAG_STYLE_UNDERLINE, TextStyleSpan.FLAG_STYLE_STRIKE, TextStyleSpan.FLAG_STYLE_MONO, TextStyleSpan.FLAG_STYLE_SPOILER, 0};
+        CharSequence[] items = new CharSequence[labels.length];
+        for (int i = 0; i < labels.length; i++) items[i] = LocaleController.getString(labels[i]);
+        new AlertDialog.Builder(getContext(), resourcesProvider)
+                .setTitle(LocaleController.getString(selected ? R.string.ForwardProCommentSelection : R.string.ForwardProCommentWhole))
+                .setItems(items, (d, index) -> {
+                    if (isDismissed() || field.getText() != editable || !editable.toString().equals(original)) return;
+                    int flag = flags[index];
+                    if (flag == 0) {
+                        int mask = 0;
+                        for (int f : flags) mask |= f;
+                        field.removeStyle(mask, start, end);
+                    } else {
+                        field.setSelection(start, end);
+                        field.toggleStyleForSelection(flag);
+                    }
+                    if (end <= editable.length()) field.setSelection(a, b);
+                })
+                .show();
+    }
+
+    /** entiny ForwardProHelper.canSchedule for every picked chat. */
+    private boolean nkCanScheduleForward() {
+        if (nkPro == null || nkAcross() || sendingMessageObjects == null || sendingMessageObjects.isEmpty() || selectedDialogs.size() == 0) return false;
+        MessagesController mc = MessagesController.getInstance(currentAccount);
+        for (int i = 0; i < selectedDialogs.size(); i++) {
+            long did = selectedDialogs.keyAt(i);
+            boolean hasTopic = selectedDialogTopics.get(selectedDialogs.valueAt(i)) != null;
+            if (DialogObject.isEncryptedDialog(did) || mc.isMonoForum(did) || mc.isForum(did) && !hasTopic) return false;
+            if (mc.getSendPaidMessagesStars(did) > 0) return false;
+            if (DialogObject.isUserDialog(did)) {
+                TLGen_User user = mc.getUser(did);
+                if (user == null || user.bot || user.deleted || DialogObject.getMessagesStarsPrice(mc.isUserContactBlocked(did)) > 0) return false;
+            } else {
+                TLGen_Chat chat = mc.getChat(-did);
+                if (chat == null || chat.min || !ChatObject.canWriteToChat(chat)) return false;
+            }
+        }
+        return true;
+    }
+
+    /** After a send: recent history, haptic and the "Forward queued" notice (entiny Sheet.accepted). */
+    private void nkProAccepted() {
+        if (nkPro == null) return;
+        long[] ids = new long[selectedDialogs.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = selectedDialogs.keyAt(i);
+        if (nkDest != null) {
+            try {
+                nkDest.record(ids);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+        ForwardProHelper.haptic(writeButton, HapticFeedbackConstants.LONG_PRESS);
+        if (ForwardProHelper.Destinations.enabledFor(currentAccount, "notice")) {
+            AndroidUtilities.runOnUIThread(() -> {
+                BaseFragment owner = nkOwner();
+                BulletinFactory factory = owner != null ? BulletinFactory.of(owner) : BulletinFactory.global();
+                if (factory != null) {
+                    factory.createSimpleBulletin(R.raw.forward, LocaleController.getString(R.string.ForwardProQueued)).hideAfterBottomSheet(false).show();
+                }
+            }, 300);
+        }
+    }
+
+    private void nkShowDestinationOptions() {
+        if (nkDest == null) return;
+        HashMap<String, Boolean> sendOptions = new HashMap<>();
+        sendOptions.put("sender", NaConfig.INSTANCE.getForwardHideSenderName().Bool());
+        sendOptions.put("caption", NaConfig.INSTANCE.getForwardHideCaption().Bool());
+        sendOptions.put("silent", !NaConfig.INSTANCE.getForwardNotify().Bool());
+        sendOptions.put("links", nkPro != null && nkPro.stripLinks);
+        sendOptions.put("noPreview", nkPro != null && nkPro.noPreview);
+        sendOptions.put("commentLast", NekoConfig.sendCommentAfterForward.Bool());
+        if (nkPro != null && nkPro.canRegroup()) sendOptions.put(nkPro.singleAlbum ? "separate" : "album", nkPro.regroup);
+        nkDest.settings(getContext(), resourcesProvider, sendOptions, () -> {
+            // new tab labels show the next time the sheet opens
+            if (nkDestTab != null) nkDest.remember(nkDestTab);
+        });
+    }
+
+    /** entiny inu_bulkEligible: keeps topic, paid, blocked and poll destinations on the individual picker. */
+    private boolean nkBulkEligible(TLGen_Dialog dialog) {
+        if (!(dialog instanceof TLGen_Dialog_dialog) || hasPoll != 0) return false;
+        final MessagesController mc = MessagesController.getInstance(currentAccount);
+        final long id = dialog.id;
+        if (mc.getSendPaidMessagesStars(id) > 0 || mc.isForum(id) || mc.isMonoForum(id)) return false;
+        if (DialogObject.isUserDialog(id)) {
+            TLGen_User user = mc.getUser(id);
+            return user != null && !user.deleted && !user.contact_require_premium && user.send_paid_messages_stars == 0
+                    && mc.blockePeers.indexOfKey(id) < 0 && DialogObject.getMessagesStarsPrice(mc.isUserContactBlocked(id)) == 0
+                    && !DialogObject.isPremiumBlocked(mc.isUserContactBlocked(id));
+        }
+        if (!DialogObject.isChatDialog(id)) return false;
+        TLGen_Chat chat = mc.getChat(-id);
+        if (chat == null || chat.min || chat.send_paid_messages_stars != 0 || ChatObject.isForum(chat) || ChatObject.isMonoForum(chat) || !ChatObject.canWriteToChat(chat)) return false;
+        for (MessageObject m : sendingMessageObjects) {
+            if (SendMessagesHelper.canSendMessageToChat(chat, m) != 0) return false;
+        }
+        return true;
+    }
+
+    /** entiny "Select / clear tab": selects every eligible chat of the tab after a confirmation, or clears them. */
+    private void nkToggleTabSelection() {
+        if (nkDest == null || nkDestTab == null || isDismissed() || listAdapter == null || searchIsVisible || parentActivity == null) return;
+        final ArrayList<TLGen_Dialog> targets = new ArrayList<>();
+        final java.util.HashSet<Long> seen = new java.util.HashSet<>();
+        final ArrayList<TLGen_Dialog> pending = new ArrayList<>();
+        for (TLGen_Dialog dialog : listAdapter.dialogs) {
+            if (!nkBulkEligible(dialog) || !seen.add(dialog.id)) continue;
+            targets.add(dialog);
+            if (selectedDialogs.indexOfKey(dialog.id) < 0) pending.add(dialog);
+        }
+        if (targets.isEmpty()) return;
+        if (pending.isEmpty()) {
+            for (TLGen_Dialog dialog : targets) {
+                selectedDialogTopics.remove(selectedDialogs.get(dialog.id));
+                selectedDialogs.remove(dialog.id);
+                nkBulkIds.remove(dialog.id);
+            }
+            updateSelectedCount(1);
+            listAdapter.notifyDataSetChanged();
+            return;
+        }
+        new AlertDialog.Builder(parentActivity, resourcesProvider)
+                .setMessage(LocaleController.getString(R.string.ForwardDestConfirm) + " (" + pending.size() + ")")
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setPositiveButton(LocaleController.getString(R.string.OK), (d, w) -> {
+                    if (isDismissed()) return;
+                    for (TLGen_Dialog target : pending) {
+                        if (selectedDialogs.indexOfKey(target.id) >= 0 || !nkBulkEligible(target)) continue;
+                        selectedDialogs.put(target.id, target);
+                        nkBulkIds.add(target.id);
+                    }
+                    updateSelectedCount(2);
+                    listAdapter.notifyDataSetChanged();
+                }).show();
+    }
+
+    private static final int NK_DEST_TAB_ID = 1001;
+
+    /** Splits the messages into units (albums / single messages) and joins neighbours with the same mode (copy or forward). */
+    private ArrayList<Object[]> nkProRuns(boolean hideCaption) {
+        ArrayList<Object[]> runs = new ArrayList<>();
+        ArrayList<MessageObject> messages = nkPro.messages;
+        boolean allCopy = nkPro.regroup && nkPro.canRegroup();
+        int index = 0;
+        while (index < messages.size()) {
+            MessageObject first = messages.get(index);
+            int end = index + 1;
+            if (allCopy) {
+                end = messages.size();
+            } else {
+                while (first.getGroupId() != 0 && end < messages.size() && messages.get(end).getDialogId() == first.getDialogId() && messages.get(end).getGroupId() == first.getGroupId()) end++;
+            }
+            boolean copy = false;
+            for (int i = index; i < end; i++) {
+                if (nkPro.needsCopy(i, hideCaption)) {
+                    copy = true;
+                    break;
+                }
+            }
+            Object[] last = runs.isEmpty() ? null : runs.get(runs.size() - 1);
+            ArrayList<MessageObject> unit = new ArrayList<>(messages.subList(index, end));
+            if (last != null && (Boolean) last[0] == copy) {
+                //noinspection unchecked
+                ((ArrayList<MessageObject>) last[1]).addAll(unit);
+            } else {
+                runs.add(new Object[]{copy, unit});
+            }
+            index = end;
+        }
+        return runs;
+    }
+
+    private void nkRunSequence(ArrayList<Object[]> runs, int index, long key, boolean hideSender, boolean hideCaption, boolean notify, int date,
+                               MessageObject replyTopMsg, long price, long mono, ForwardProHelper.CopyOptions options, Runnable end) {
+        if (index >= runs.size()) {
+            if (end != null) end.run();
+            return;
+        }
+        Object[] run = runs.get(index);
+        //noinspection unchecked
+        ArrayList<MessageObject> list = (ArrayList<MessageObject>) run[1];
+        if ((Boolean) run[0]) {
+            NoQuoteForwardHelper.getInstance(currentAccount).copyMessagesPro(list, key, hideCaption, notify, date, replyTopMsg, price, mono, options,
+                    () -> nkRunSequence(runs, index + 1, key, hideSender, hideCaption, notify, date, replyTopMsg, price, mono, options, end));
+        } else {
+            SendMessagesHelper.getInstance(currentAccount).sendMessage(list, key, hideSender, hideCaption && hideSender, notify, date, 0, replyTopMsg, -1, price, mono, null);
+            nkRunSequence(runs, index + 1, key, hideSender, hideCaption, notify, date, replyTopMsg, price, mono, options, end);
+        }
+    }
+
+    /** entiny Payload.send: copies and forwards in the original order, the comment before or after, silent / scheduled. */
+    private void nkProSend(boolean withSound) {
+        final boolean hideCaption = nkHideCaptionSetting();
+        final boolean hideSender = !showSendersName;
+        CharSequence[] comment = new CharSequence[]{frameLayout2.getTag() != null ? commentTextView.getText() : null};
+        ArrayList<TLRPC.MessageEntity> commentEntities = comment[0] != null && comment[0].length() > 0 ? MediaDataController.getInstance(currentAccount).getEntities(comment, true) : null;
+        String commentText = comment[0] != null ? comment[0].toString() : null;
+        if (nkPro.stripLinks && commentText != null) {
+            ForwardProHelper.Content cleaned = ForwardProHelper.withoutLinks(new ForwardProHelper.Content(commentText, commentEntities));
+            commentText = cleaned.text;
+            commentEntities = cleaned.entities;
+        }
+        final boolean hasComment = !TextUtils.isEmpty(commentText) && !commentText.trim().isEmpty();
+        final String finalComment = commentText;
+        final ArrayList<TLRPC.MessageEntity> finalEntities = commentEntities;
+        final boolean commentPreview = !nkPro.stripLinks && !nkPro.noPreview;
+        final ForwardProHelper.CopyOptions options = nkPro.copyOptions(currentAccount);
+        final ArrayList<Object[]> runs = nkProRuns(hideCaption);
+        final ArrayList<MessageObject> messages = nkPro.messages;
+        final int date = nkScheduleDate;
+        final boolean after = NekoConfig.sendCommentAfterForward.Bool();
+        final int forwardDate = date > 0 && hasComment && !after ? date + 1 : date;
+        final int commentDate = date > 0 && hasComment && after ? date + 1 : date;
+
+        int messagesCount = 0;
+        ArrayList<Long> paidDialogIds = new ArrayList<>();
+        for (int a = 0; a < selectedDialogs.size(); a++) {
+            final long did = selectedDialogs.keyAt(a);
+            long thisPrice = MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(did);
+            if (thisPrice <= 0) {
+                thisPrice = DialogObject.getMessagesStarsPrice(MessagesController.getInstance(currentAccount).isUserContactBlocked(did));
+            }
+            if (thisPrice > 0) {
+                messagesCount += messages.size() + (hasComment ? 1 : 0);
+                if (!paidDialogIds.contains(did)) paidDialogIds.add(did);
+            }
+        }
+        AlertsCreator.ensurePaidMessagesMultiConfirmation(currentAccount, paidDialogIds, messagesCount, prices -> {
+            boolean hadPaid = false;
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                long key = selectedDialogs.keyAt(a);
+                boolean isMonoForum = MessagesController.getInstance(currentAccount).isMonoForum(key);
+                final Long price = prices == null ? (Long) 0L : prices.get(key);
+                if (price != null && price > 0) hadPaid = true;
+                TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
+                long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
+                MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
+                if (replyTopMsg != null) {
+                    replyTopMsg.isTopicMainMessage = true;
+                }
+                SendMessagesHelper.SendMessageParams commentParams = null;
+                if (hasComment) {
+                    commentParams = SendMessagesHelper.SendMessageParams.of(finalComment, key, replyTopMsg, replyTopMsg, null, commentPreview, finalEntities, null, null, withSound, commentDate, 0, null, false);
+                    commentParams.payStars = price == null ? 0 : price;
+                    commentParams.monoForumPeer = monoForumPeerId;
+                }
+                if (commentParams != null && !after) {
+                    SendMessagesHelper.getInstance(currentAccount).sendMessage(commentParams);
+                }
+                final SendMessagesHelper.SendMessageParams finalCommentParams = commentParams;
+                nkRunSequence(runs, 0, key, hideSender, hideCaption, withSound, forwardDate, replyTopMsg, price == null ? 0 : price, monoForumPeerId, options,
+                        finalCommentParams != null && after ? () -> SendMessagesHelper.getInstance(currentAccount).sendMessage(finalCommentParams) : null);
+            }
+            if (!selectedDialogs.isEmpty()) {
+                nkProAccepted();
+                onSend(selectedDialogs, messages.size(), selectedDialogs.size() == 1 ? selectedDialogTopics.get(selectedDialogs.valueAt(0)) : null, !hadPaid && date == 0);
+            }
+            if (delegate != null) {
+                delegate.didShare();
+            }
+            dismiss();
+        });
+    }
+
     private boolean showSendersName = true;
     private Boolean nkForcedShowSendersName = null;
 
@@ -2413,6 +2919,9 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     private boolean isForwardNotifyEffective() {
         if (com.radolyn.ayugram.AyuGhostConfig.isSendWithoutSound(currentAccount)) {
             return false; // Ghost mode overrides to silent
+        }
+        if (!nkShowSilentToggle()) {
+            return true; // r31: Send silently switched off on the Forward Pro page: no silent icon, sound as usual
         }
         return NaConfig.INSTANCE.getForwardNotify().Bool();
     }
@@ -2606,7 +3115,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
 
     private int resolveCommentTextViewRightPaddingPx() {
         int padding = Math.max(dp(84), writeButton.width());
-        if (forwardTextEditButton != null && forwardTextEditableMessage != null) {
+        if (forwardTextEditButton != null && (forwardTextEditableMessage != null || nkProEditAvailable())) {
             padding = Math.max(padding, dp(FORWARD_EDIT_BUTTON_RIGHT_MARGIN_DP + FORWARD_ROW_BUTTON_SIZE_DP) + dp(2));
         }
         if (toggleForwardCommentPositionButton != null && commentTextView.length() > 0 && frameLayout2.getTag() != null && !isForwardTextEditMode) {
@@ -2624,6 +3133,11 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     }
 
     private void toggleForwardTextEditMode() {
+        if (nkProEditAvailable()) {
+            // r31: Forward Pro opens the full-screen editor instead of editing in the comment field
+            nkOpenProEditor();
+            return;
+        }
         if (isForwardTextEditMode) {
             exitForwardTextEditMode();
         } else {
@@ -2780,7 +3294,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         CharSequence[] comment = new CharSequence[] { savedForwardComment };
         final boolean hasComment = comment[0] != null && comment[0].length() > 0;
         final ArrayList<TLRPC.MessageEntity> commentEntities = hasComment ? MediaDataController.getInstance(currentAccount).getEntities(comment, true) : null;
-        final boolean hideCaption = NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() && NaConfig.INSTANCE.getForwardHideCaption().Bool();
+        final boolean hideCaption = nkHideCaptionSetting();
         final MessageObject editableMessage = forwardTextEditableMessage;
         final ArrayList<MessageObject> messages = sendingMessageObjects;
 
@@ -2884,7 +3398,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         CharSequence[] comment = new CharSequence[] { frameLayout2.getTag() != null ? commentTextView.getText() : null };
         final boolean hasComment = comment[0] != null && comment[0].length() > 0;
         final ArrayList<TLRPC.MessageEntity> commentEntities = hasComment ? MediaDataController.getInstance(currentAccount).getEntities(comment, true) : null;
-        final boolean hideCaption = NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() && NaConfig.INSTANCE.getForwardHideCaption().Bool();
+        final boolean hideCaption = nkHideCaptionSetting();
         final ArrayList<MessageObject> messages = sendingMessageObjects;
 
         int messagesCount = 0;
@@ -2982,7 +3496,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
             sendPopupLayout1.addView(showSendersNameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
             showSendersNameView.setTextAndIcon(false ? LocaleController.getString(R.string.ShowSenderNames) : LocaleController.getString(R.string.ShowSendersName), 0);
-            showSendersNameView.setChecked(showSendersName = nkForcedShowSendersName != null ? nkForcedShowSendersName : !(NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() && NaConfig.INSTANCE.getForwardHideSenderName().Bool()));
+            showSendersNameView.setChecked(showSendersName = nkForcedShowSendersName != null ? nkForcedShowSendersName : !nkHideSenderSetting());
 
             ActionBarMenuSubItem hideSendersNameView = new ActionBarMenuSubItem(getContext(), true, false, true, resourcesProvider);
             if (darkTheme) {
@@ -3076,6 +3590,34 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 showForwardFindReplace(true);
             });
         }
+        if (nkCanScheduleForward()) {
+            // r31: Forward Pro scheduled forwarding (entiny forward-pro-sheet.patch)
+            final long did = selectedDialogs.size() == 1 ? selectedDialogs.keyAt(0) : -1;
+            final long selfId = UserConfig.getInstance(currentAccount).clientUserId;
+            ActionBarMenuSubItem schedule = new ActionBarMenuSubItem(getContext(), true, true, resourcesProvider);
+            schedule.setTextAndIcon(LocaleController.getString(did == selfId ? R.string.SetReminder : R.string.ScheduleMessage), R.drawable.msg_calendar2);
+            schedule.setMinimumWidth(dp(196));
+            if (darkTheme) {
+                schedule.setTextColor(getThemedColor(Theme.key_voipgroup_nameText));
+                schedule.setIconColor(getThemedColor(Theme.key_windowBackgroundWhiteHintText));
+            }
+            sendPopupLayout2.addView(schedule, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            schedule.setOnClickListener(v -> {
+                if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                    sendPopupWindow.dismiss();
+                }
+                AlertsCreator.createScheduleDatePickerDialog(parentActivity, did, (notify, date, repeat) -> {
+                    if (date > 0 && !isDismissed() && nkCanScheduleForward()) {
+                        nkScheduleDate = date;
+                        try {
+                            sendInternal(notify);
+                        } finally {
+                            nkScheduleDate = 0;
+                        }
+                    }
+                }, resourcesProvider);
+            });
+        }
         setupThemedRadialSelectors(sendPopupLayout2, Theme.key_dialogButtonSelector, resourcesProvider);
 
         layout.addView(sendPopupLayout2, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -3131,10 +3673,28 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
             exitForwardTextEditMode();
         }
-        final boolean forwardHideCaption = NaConfig.INSTANCE.getShareAlertForwardToggles().Bool() && NaConfig.INSTANCE.getForwardHideCaption().Bool();
+        final boolean forwardHideCaption = nkHideCaptionSetting();
+        if (nkPro != null && sendingMessageObjects != null && nkPro.anyCopy(forwardHideCaption)) {
+            // r31: edited / links removed / preview dropped / regrouped messages go out as copies, the rest as forwards, in order
+            nkProSend(withSound);
+            return;
+        }
 
         CharSequence[] text = new CharSequence[] { commentTextView.getText() };
         ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(text, true);
+        if (nkPro != null && sendingMessageObjects != null && nkPro.stripLinks && text[0] != null) {
+            // r31: Remove links also cleans the comment
+            ForwardProHelper.Content cleaned = ForwardProHelper.withoutLinks(new ForwardProHelper.Content(text[0].toString(), entities));
+            text[0] = cleaned.text;
+            entities = cleaned.entities;
+        }
+        final boolean nkCommentPreview = !(nkPro != null && sendingMessageObjects != null && (nkPro.stripLinks || nkPro.noPreview));
+        final int nkDate = nkScheduleDate;
+        final boolean nkAfter = NekoConfig.sendCommentAfterForward.Bool();
+        final boolean nkHasComment = frameLayout2.getTag() != null && commentTextView.length() > 0;
+        // scheduled: the later of comment / messages gets one second more so they keep their order
+        final int nkForwardDate = nkDate > 0 && nkHasComment && !nkAfter ? nkDate + 1 : nkDate;
+        final int nkCommentDate = nkDate > 0 && nkHasComment && nkAfter ? nkDate + 1 : nkDate;
         final int video_timestamp;
         if (timestampCheckbox != null && timestampCheckbox.isChecked()) {
             video_timestamp = timestamp;
@@ -3227,17 +3787,17 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     int result = 0;
                     if (NekoConfig.sendCommentAfterForward.Bool()) {
                         // send fwd message first.
-                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName, forwardHideCaption && !showSendersName, withSound, 0, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
+                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName, forwardHideCaption && !showSendersName, withSound, nkForwardDate, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
                     }
-                    if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                        SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
+                    if (frameLayout2.getTag() != null && commentTextView.length() > 0 && !TextUtils.isEmpty(text[0])) {
+                        SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, nkCommentPreview, entities, null, null, withSound, nkCommentDate, 0, null, false);
                         params.payStars = price == null ? 0 : price;
                         params.monoForumPeer = monoForumPeerId;
                         SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
                     }
                     if (!NekoConfig.sendCommentAfterForward.Bool()) {
                         // send fwd message second.
-                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName, forwardHideCaption && !showSendersName, withSound, 0, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
+                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName, forwardHideCaption && !showSendersName, withSound, nkForwardDate, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
                     }
                     if (result != 0) {
                         removeKeys.add(key);
@@ -3258,7 +3818,8 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     }
                 }
                 if (!selectedDialogs.isEmpty()) {
-                    onSend(selectedDialogs, sendingMessageObjects.size(), selectedDialogs.size() == 1 ? selectedDialogTopics.get(selectedDialogs.valueAt(0)) : null, !hadPaid);
+                    nkProAccepted();
+                    onSend(selectedDialogs, sendingMessageObjects.size(), selectedDialogs.size() == 1 ? selectedDialogTopics.get(selectedDialogs.valueAt(0)) : null, !hadPaid && nkDate == 0);
                 }
             } else {
                 int num;
@@ -3605,7 +4166,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 timestampFrameLayout.setVisibility(View.VISIBLE);
             }
             writeButtonContainer.setVisibility(View.VISIBLE);
-            if (forwardTextEditButton != null && forwardTextEditableMessage != null && !isForwardTextEditMode) {
+            if (forwardTextEditButton != null && (forwardTextEditableMessage != null || nkProEditAvailable()) && !isForwardTextEditMode) {
                 animateForwardRowButtonVisibility(forwardTextEditButton, true);
             }
             updateForwardCommentPositionButtonVisibility(commentTextView.length() > 0);
@@ -3776,16 +4337,18 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         nkFilters.clear();
         nkTabsHeight = 0;
         try {
-            if (!xyz.nextalone.nagram.NaConfig.INSTANCE.getShareAlertFolderTabs().Bool()) return;
-            ArrayList<MessagesController.DialogFilter> all = MessagesController.getInstance(currentAccount).getDialogFilters();
-            for (MessagesController.DialogFilter f : all) {
-                if (f == null || f.isDefault() || f.locked) continue;
-                nkFilters.add(f);
+            if (xyz.nextalone.nagram.NaConfig.INSTANCE.getShareAlertFolderTabs().Bool()) {
+                ArrayList<MessagesController.DialogFilter> all = MessagesController.getInstance(currentAccount).getDialogFilters();
+                for (MessagesController.DialogFilter f : all) {
+                    if (f == null || f.isDefault() || f.locked) continue;
+                    nkFilters.add(f);
+                }
             }
         } catch (Exception e) {
             FileLog.e(e);
         }
-        if (!nkFilters.isEmpty()) {
+        // r31: Forward Pro destination tabs share this strip (no extra header row)
+        if (!nkFilters.isEmpty() || nkDest != null) {
             nkTabsHeight = 42;
         }
     }
@@ -3821,8 +4384,29 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         tabs.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
             @Override
             public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {
+                if (nkDest != null && tab.id >= NK_DEST_TAB_ID && tab.id < NK_DEST_TAB_ID + ForwardProHelper.Destinations.TAB_KEYS.length) {
+                    // r31: Forward Pro destination tab (Recent / Users / Groups / Channels / Bots)
+                    String key = ForwardProHelper.Destinations.TAB_KEYS[tab.id - NK_DEST_TAB_ID];
+                    if (key.equals(nkDestTab) && nkSelectedFilter == null) return;
+                    nkDestTab = key;
+                    nkSelectedFilter = null;
+                    nkDest.remember(key);
+                    ForwardProHelper.haptic(nkFolderTabs);
+                    if (listAdapter != null) {
+                        listAdapter.fetchDialogs();
+                    }
+                    nkLoadUntilEnd();
+                    if (gridView != null) {
+                        gridView.scrollToPosition(0);
+                    }
+                    return;
+                }
                 MessagesController.DialogFilter filter = tab.id <= 0 || tab.id > nkFilters.size() ? null : nkFilters.get(tab.id - 1);
-                if (nkSelectedFilter == filter) return;
+                if (nkSelectedFilter == filter && nkDestTab == null) return;
+                if (nkDestTab != null && nkDest != null) {
+                    nkDest.remember("all");
+                }
+                nkDestTab = null;
                 nkSelectedFilter = filter;
                 if (listAdapter != null) {
                     listAdapter.fetchDialogs();
@@ -3876,12 +4460,25 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
         });
         tabs.addTab(0, 0, LocaleController.getString(R.string.FilterAllChats), "\uD83D\uDCAC", null, false, true, false);
+        if (nkDest != null) {
+            for (int a = 0; a < ForwardProHelper.Destinations.TAB_KEYS.length; a++) {
+                tabs.addTab(NK_DEST_TAB_ID + a, Integer.MAX_VALUE - a, nkDest.title(a).toString(), ForwardProHelper.Destinations.TAB_ICONS[a], null, false, false, false);
+            }
+        }
         for (int a = 0; a < nkFilters.size(); a++) {
             MessagesController.DialogFilter f = nkFilters.get(a);
             tabs.addTab(a + 1, f.localId, f.name, f.emoticon == null ? "\uD83D\uDCC1" : f.emoticon, f.entities, f.title_noanimate, false, false);
         }
         tabs.finishAddingTabs(false);
-        tabs.selectTabWithId(0, 1f);
+        int nkInitial = 0;
+        if (nkDest != null && nkDestTab != null) {
+            nkInitial = NK_DEST_TAB_ID + java.util.Arrays.asList(ForwardProHelper.Destinations.TAB_KEYS).indexOf(nkDestTab);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (listAdapter != null) listAdapter.fetchDialogs();
+                nkLoadUntilEnd();
+            }, 350);
+        }
+        tabs.selectTabWithId(nkInitial, 1f);
         return tabs;
     }
 
@@ -3967,6 +4564,18 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                         dialogsMap.remove(d.id);
                     }
                 }
+            }
+            if (nkDestTab != null && nkDest != null) {
+                // r31: Forward Pro destination tab; the "my story" cell stays first
+                TLGen_Dialog story = !dialogs.isEmpty() && dialogs.get(0) instanceof MyStoryDialog ? dialogs.remove(0) : null;
+                try {
+                    nkDest.filter(nkDestTab, dialogs);
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                if (story != null) dialogs.add(0, story);
+                dialogsMap.clear();
+                for (TLGen_Dialog d : dialogs) dialogsMap.put(d.id, d);
             }
             if (parentFragment != null) {
                 switch (parentFragment.shareAlertDebugMode) {

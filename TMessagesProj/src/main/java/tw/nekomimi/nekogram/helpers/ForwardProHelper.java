@@ -335,7 +335,7 @@ public final class ForwardProHelper {
     /** Per-account Forward Pro preferences. Only accepted destination ids and times enter the history. */
     public static class Destinations {
         public static final String[] TAB_KEYS = {"recent", "users", "groups", "channels", "bots"};
-        private static final String[] TAB_ICONS = {"🕘", "👤", "👥", "📢", "🤖"};
+        public static final String[] TAB_ICONS = {"🕘", "👤", "👥", "📢", "🤖"};
         private static final int[] TAB_TITLES = {R.string.ForwardDestRecent, R.string.ForwardDestUsers, R.string.ForwardDestGroups, R.string.ForwardDestChannels, R.string.ForwardDestBots};
 
         private final int account;
