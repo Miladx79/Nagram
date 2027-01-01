@@ -4403,7 +4403,7 @@ public class ChatActivity extends BaseFragment implements
                         messagePreviewParams.setHideForwardSendersName(noForwardQuote);
                         messagePreviewParams.hideCaption = noForwardCaption;
                     }
-                    if (!nkForwardSelectedViaShareSheet()) {
+                    if (!nkForwardSelectedViaShareSheet(ForwardShareSheetHelper.ENTRY_SELECTION_TOP)) {
                         openForward(true);
                     }
                 } else if (id == share) {
@@ -8945,7 +8945,7 @@ public class ChatActivity extends BaseFragment implements
 
         actionsButtonsLayout = new ChatActivityActionsButtonsLayout(context, resourceProvider, blurredBackgroundButtonsColorProvider, glassBackgroundDrawableFactory);
         actionsButtonsLayout.setForwardButtonOnClickListener(v -> {
-            if (!nkForwardSelectedViaShareSheet()) {
+            if (!nkForwardSelectedViaShareSheet(ForwardShareSheetHelper.ENTRY_SELECTION_BOTTOM)) {
                 openForward(false);
             }
         });
@@ -14273,7 +14273,7 @@ public class ChatActivity extends BaseFragment implements
 
     /** Nagram: message menu Forward / NoQuote forward opens the share sheet instead of the chat picker (N-Settings > Chat). */
     private boolean nkForwardViaShareSheet(boolean noQuote) {
-        if (!NaConfig.INSTANCE.getForwardViaShareSheet().Bool() || selectedObject == null || getParentActivity() == null) {
+        if (!ForwardShareSheetHelper.isMenuEnabled() || selectedObject == null || getParentActivity() == null) {
             return false;
         }
         if (chatMode == MODE_SCHEDULED || nkMenuForwardNeedsStock(selectedObject)
@@ -14413,8 +14413,8 @@ public class ChatActivity extends BaseFragment implements
      * "Forward to..." screen (N-Settings > Chat > Forward with share sheet). Returns false to keep the stock forward:
      * setting off, scheduled messages, and protected or kept-deleted messages (openForward shows the hint or forwards as copies).
      */
-    private boolean nkForwardSelectedViaShareSheet() {
-        if (!ForwardShareSheetHelper.isEnabled() || getParentActivity() == null || fragmentView == null || chatMode == MODE_SCHEDULED || getDialogId() == UserObject.VERIFY) {
+    private boolean nkForwardSelectedViaShareSheet(int entry) {
+        if (!ForwardShareSheetHelper.isEnabled(entry) || getParentActivity() == null || fragmentView == null || chatMode == MODE_SCHEDULED || getDialogId() == UserObject.VERIFY) {
             return false;
         }
         // r13: protected chats / messages and messages kept after deletion: same gate as openForward. If they can't be

@@ -18,8 +18,36 @@ public final class ForwardShareSheetHelper {
     private ForwardShareSheetHelper() {
     }
 
-    public static boolean isEnabled() {
-        return NaConfig.INSTANCE.getForwardWithShareSheet().Bool();
+    // r31: Forward Pro entry points (entinyGram "Forward buttons"); the old single switch was split into these
+    public static final int ENTRY_SELECTION_BOTTOM = 1;
+    public static final int ENTRY_SELECTION_TOP = 2;
+    public static final int ENTRY_PROFILE = 3;
+    public static final int ENTRY_SEARCH = 4;
+    public static final int ENTRY_MEDIA_VIEWER = 5;
+
+    /** Whether Forward Pro (the master switch) is on. */
+    public static boolean isProEnabled() {
+        return NaConfig.INSTANCE.getForwardProEnabled().Bool();
+    }
+
+    public static boolean isEnabled(int entry) {
+        if (!isProEnabled()) {
+            return false;
+        }
+        NaConfig c = NaConfig.INSTANCE;
+        switch (entry) {
+            case ENTRY_SELECTION_BOTTOM: return c.getForwardProSelectionBottom().Bool();
+            case ENTRY_SELECTION_TOP: return c.getForwardProSelectionTop().Bool();
+            case ENTRY_PROFILE: return c.getForwardProProfile().Bool();
+            case ENTRY_SEARCH: return c.getForwardProSearch().Bool();
+            case ENTRY_MEDIA_VIEWER: return c.getForwardProMediaViewer().Bool();
+        }
+        return false;
+    }
+
+    /** Message menu Forward (ForwardViaShareSheet, "Message menu" on the Forward Pro page). */
+    public static boolean isMenuEnabled() {
+        return isProEnabled() && NaConfig.INSTANCE.getForwardViaShareSheet().Bool();
     }
 
     /**
@@ -31,6 +59,10 @@ public final class ForwardShareSheetHelper {
         return canUse(account, messages, false);
     }
 
+    public static boolean canUse(int entry, int account, Collection<MessageObject> messages) {
+        return isEnabled(entry) && canUseMessages(account, messages, false);
+    }
+
     /**
      * r13: {@code asCopies} = the caller already checked that the stock forward would send these messages as copies
      * (Ayu Forward / Forward protected messages as copies, ChatActivity.canCopyForwardSelected). Then protected chats and
@@ -38,7 +70,11 @@ public final class ForwardShareSheetHelper {
      * SendMessagesHelper.sendMessage, which copies them (NoQuoteForwardHelper) exactly like the "Forward to..." screen.
      */
     public static boolean canUse(int account, Collection<MessageObject> messages, boolean asCopies) {
-        if (!isEnabled() || messages == null || messages.isEmpty()) {
+        return canUseMessages(account, messages, asCopies);
+    }
+
+    private static boolean canUseMessages(int account, Collection<MessageObject> messages, boolean asCopies) {
+        if (messages == null || messages.isEmpty()) {
             return false;
         }
         final MessagesController controller = MessagesController.getInstance(account);

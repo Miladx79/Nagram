@@ -945,7 +945,7 @@ public class SearchViewPager extends ViewPagerFixed implements FilteredSearchVie
      * (N-Settings > Chat > Forward with share sheet). Returns false to keep the stock forward.
      */
     private boolean nkForwardViaShareSheet() {
-        if (!ForwardShareSheetHelper.isEnabled() || parent == null || parent.getParentActivity() == null) {
+        if (!ForwardShareSheetHelper.isEnabled(ForwardShareSheetHelper.ENTRY_SEARCH) || parent == null || parent.getParentActivity() == null) {
             return false;
         }
         // the same messages in the same order as the stock forward

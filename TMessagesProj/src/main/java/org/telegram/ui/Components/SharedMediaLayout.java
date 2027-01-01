@@ -3525,7 +3525,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
      * (N-Settings > Chat > Forward with share sheet). Returns false to keep the stock forward.
      */
     private boolean nkForwardViaShareSheet() {
-        if (!ForwardShareSheetHelper.isEnabled() || profileActivity == null || profileActivity.getParentActivity() == null) {
+        if (!ForwardShareSheetHelper.isEnabled(ForwardShareSheetHelper.ENTRY_PROFILE) || profileActivity == null || profileActivity.getParentActivity() == null) {
             return false;
         }
         // the same messages in the same order as the stock forward

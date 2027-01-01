@@ -5495,7 +5495,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                             }
                         }
                         dialog.setTextColor(getThemedColor(Theme.key_voipgroup_actionBarItems));
-                    } else if (id == gallery_menu_send && ForwardShareSheetHelper.canUse(currentAccount, msgs)) {
+                    } else if (id == gallery_menu_send && ForwardShareSheetHelper.canUse(ForwardShareSheetHelper.ENTRY_MEDIA_VIEWER, currentAccount, msgs)) {
                         // r6: N-Settings > Chat > Forward with share sheet
                         showShareAlert(msgs);
                     } else {
@@ -8968,7 +8968,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void showForward(ArrayList<MessageObject> fmessages, boolean noQuote) {
-        if (!noQuote && ForwardShareSheetHelper.canUse(currentAccount, fmessages)) {
+        if (!noQuote && ForwardShareSheetHelper.canUse(ForwardShareSheetHelper.ENTRY_MEDIA_VIEWER, currentAccount, fmessages)) {
             // r6: Forward opens the share sheet instead of the "Forward to..." screen (N-Settings > Chat > Forward with share sheet)
             showShareAlert(fmessages);
             return;

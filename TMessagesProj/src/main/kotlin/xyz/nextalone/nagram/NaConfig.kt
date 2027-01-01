@@ -1941,6 +1941,123 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    // r31: entinyGram Forward Pro (N-Settings > Chat > Forwarding > Forward Pro)
+    val forwardProEnabled =
+        addConfig(
+            "ForwardProEnabled",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProSelectionBottom =
+        addConfig(
+            "ForwardProSelectionBottom",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProSelectionTop =
+        addConfig(
+            "ForwardProSelectionTop",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProProfile =
+        addConfig(
+            "ForwardProProfile",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProSearch =
+        addConfig(
+            "ForwardProSearch",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProMediaViewer =
+        addConfig(
+            "ForwardProMediaViewer",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProDestinations =
+        addConfig(
+            "ForwardProDestinations",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val forwardProSender =
+        addConfig(
+            "ForwardProSender",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProCaption =
+        addConfig(
+            "ForwardProCaption",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProSilent =
+        addConfig(
+            "ForwardProSilent",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProLinks =
+        addConfig(
+            "ForwardProLinks",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProNoPreview =
+        addConfig(
+            "ForwardProNoPreview",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProAlbum =
+        addConfig(
+            "ForwardProAlbum",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProCommentOrder =
+        addConfig(
+            "ForwardProCommentOrder",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProCommentFormat =
+        addConfig(
+            "ForwardProCommentFormat",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val forwardProHaptics =
+        addConfig(
+            "ForwardProHaptics",
+            ConfigItem.configTypeBool,
+            true
+        )
+    val forwardProNotice =
+        addConfig(
+            "ForwardProNotice",
+            ConfigItem.configTypeBool,
+            false
+        )
+    // r31: editor height in lines (3..24, entinyGram default 10)
+    val forwardProEditorMaxLines =
+        addConfig(
+            "ForwardProEditorMaxLines",
+            ConfigItem.configTypeInt,
+            10
+        )
+    // r31: order of the Forward Pro options in the share sheet's ⋮ menu (MenuOrderLayouts)
+    val forwardProButtonsOrder =
+        addConfig(
+            "ForwardProButtonsOrder",
+            ConfigItem.configTypeString,
+            ""
+        )
     val mediaViewerMenuOrder =
         addConfig(
             "MediaViewerMenuOrder",
@@ -3523,6 +3640,17 @@ object NaConfig {
                 .putBoolean("ForceCopy", true)
                 .putBoolean("DisableFlagSecure", true)
                 .putBoolean("nk_unrestrict_1270", true)
+                .apply()
+        }
+        // r31: Forward with share sheet was split into Forward Pro entry points; a user who had turned it off keeps them off
+        if (preferences.contains("ForwardWithShareSheet") && !preferences.getBoolean("ForwardWithShareSheet", true)
+            && !preferences.contains("ForwardProSelectionBottom")) {
+            preferences.edit()
+                .putBoolean("ForwardProSelectionBottom", false)
+                .putBoolean("ForwardProSelectionTop", false)
+                .putBoolean("ForwardProProfile", false)
+                .putBoolean("ForwardProSearch", false)
+                .putBoolean("ForwardProMediaViewer", false)
                 .apply()
         }
         // Split the legacy setting once, preserving independently saved choices.

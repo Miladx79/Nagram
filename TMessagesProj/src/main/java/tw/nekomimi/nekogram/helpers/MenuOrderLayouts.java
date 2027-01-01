@@ -848,6 +848,83 @@ public final class MenuOrderLayouts {
         });
     }
 
+    // ---------------------------------------------------------------- r31: Forward Pro ⋮ menu (entinyGram "Button order")
+
+    public static final String FP_EDIT = "edit";
+    public static final String FP_ACCOUNT = "account";
+    public static final String FP_LINKS = "links";
+    public static final String FP_NO_PREVIEW = "no_preview";
+    public static final String FP_ALBUM = "album";
+    public static final String FP_COMMENT_ORDER = "comment_order";
+    public static final String FP_COMMENT_FORMAT = "comment_format";
+
+    private static List<Entry> forwardProEntries() {
+        ArrayList<Entry> l = new ArrayList<>();
+        l.add(e(FP_EDIT, R.drawable.msg_edit, R.string.Edit));
+        l.add(e(FP_ACCOUNT, R.drawable.msg_openprofile, R.string.ForwardProAccount));
+        l.add(e(FP_LINKS, R.drawable.msg_link, R.string.ForwardProLinks));
+        l.add(e(FP_NO_PREVIEW, R.drawable.msg_link2, R.string.ForwardProNoPreview));
+        l.add(e(FP_ALBUM, R.drawable.msg_photos, R.string.ForwardProAlbum));
+        l.add(e(FP_COMMENT_ORDER, R.drawable.msg_forward, R.string.ForwardProCommentLast));
+        l.add(e(FP_COMMENT_FORMAT, R.drawable.msg_text_outlined, R.string.ForwardProCommentFormat));
+        return l;
+    }
+
+    /** Whether a Forward Pro option is switched on in its settings (entiny: turned off buttons are not listed). */
+    public static boolean forwardProFeatureOn(String key) {
+        NaConfig c = NaConfig.INSTANCE;
+        switch (key) {
+            case FP_EDIT: return c.getShareAlertForwardTextEdit().Bool();
+            case FP_ACCOUNT: return org.telegram.messenger.UserConfig.getActivatedAccountsCount() > 1;
+            case FP_LINKS: return c.getForwardProLinks().Bool();
+            case FP_NO_PREVIEW: return c.getForwardProNoPreview().Bool();
+            case FP_ALBUM: return c.getForwardProAlbum().Bool();
+            case FP_COMMENT_ORDER: return c.getForwardProCommentOrder().Bool();
+            case FP_COMMENT_FORMAT: return c.getForwardProCommentFormat().Bool();
+        }
+        return false;
+    }
+
+    /** All Forward Pro ⋮ menu keys in the user's order. */
+    public static ArrayList<String> forwardProButtonOrder() {
+        return orderedKeys(NaConfig.INSTANCE.getForwardProButtonsOrder(), keys(forwardProEntries()));
+    }
+
+    public static ReorderMenuActivity.Spec forwardProButtonsSpec() {
+        ReorderMenuActivity.Spec base = simpleSpec(R.string.ForwardProButtonsOrder, R.string.ForwardProOrderInfo,
+                NaConfig.INSTANCE.getForwardProButtonsOrder(), MenuOrderLayouts::forwardProEntries, false);
+        return new ReorderMenuActivity.Spec() {
+            @Override public CharSequence title() { return base.title(); }
+            @Override public CharSequence description() { return base.description(); }
+            @Override public ArrayList<String> load() {
+                base.load();
+                ArrayList<String> out = new ArrayList<>();
+                for (String k : forwardProButtonOrder()) {
+                    if (forwardProFeatureOn(k)) out.add(k);
+                }
+                return out;
+            }
+            @Override public void save(List<String> order) {
+                // the switched off options keep their place (entiny reinserts them at their default spot)
+                ArrayList<String> full = new ArrayList<>(order);
+                ArrayList<String> all = forwardProButtonOrder();
+                for (int i = 0; i < all.size(); i++) {
+                    String k = all.get(i);
+                    if (!full.contains(k)) full.add(Math.min(i, full.size()), k);
+                }
+                base.save(full);
+            }
+            @Override public void reset() { NaConfig.INSTANCE.getForwardProButtonsOrder().setConfigString(""); }
+            @Override public boolean supportsDividers() { return false; }
+            @Override public int icon(String key) { return base.icon(key); }
+            @Override public CharSequence label(String key) { return base.label(key); }
+            @Override public boolean isShown(String key) { return true; }
+            @Override public void setShown(String key, boolean shown) {}
+            @Override public boolean canToggle(String key) { return false; }
+            @Override public boolean hasPreview() { return false; }
+        };
+    }
+
     public static ReorderMenuActivity.Spec chatMenuSpec() {
         return simpleSpec(R.string.ChatMenu, R.string.ChatMenuOrderInfo, NaConfig.INSTANCE.getChatMenuLayout(), MenuOrderLayouts::chatEntries, false);
     }

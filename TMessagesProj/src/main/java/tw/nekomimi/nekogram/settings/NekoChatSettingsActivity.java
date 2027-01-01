@@ -165,15 +165,14 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
     // forwarding and the share sheet (entinyGram: Chats > Forwarding and replies)
     private final AbstractConfigCell headerForwarding = cellGroup.appendCell(new ConfigCellHeader(LocaleController.getString(R.string.NagramForwardingHeader)));
+    // r31: entinyGram's Forward Pro page (the share sheet rows moved there)
+    private final AbstractConfigCell forwardProRow = cellGroup.appendCell(new ConfigCellSelectBox("ForwardPro", null, null, () -> {
+        if (getParentActivity() == null) return;
+        presentFragment(new NekoForwardProSettingsActivity());
+    }).setLinkIcon(R.drawable.msg_forward));
     private final AbstractConfigCell sendCommentAfterForwardRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.sendCommentAfterForward));
     private final AbstractConfigCell showRecentForwardTabRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowRecentForwardTab()));
     private final AbstractConfigCell forwardProtectedAsCopyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForwardProtectedAsCopy(), LocaleController.getString(R.string.ForwardProtectedAsCopyNotice)));
-    private final AbstractConfigCell forwardViaShareSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForwardViaShareSheet(), LocaleController.getString(R.string.ForwardViaShareSheetNotice)));
-    private final AbstractConfigCell forwardWithShareSheetRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForwardWithShareSheet(), LocaleController.getString(R.string.ForwardWithShareSheetDesc)));
-    private final AbstractConfigCell shareAlertFolderTabsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShareAlertFolderTabs(), LocaleController.getString(R.string.ShareAlertFolderTabsNotice)));
-    private final AbstractConfigCell shareAlertForwardTogglesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShareAlertForwardToggles(), LocaleController.getString(R.string.ShareAlertForwardTogglesNotice)));
-    private final AbstractConfigCell shareAlertForwardTextEditRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShareAlertForwardTextEdit(), LocaleController.getString(R.string.ShareAlertForwardTextEditNotice)));
-    private final AbstractConfigCell forwardFindReplaceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForwardFindReplace(), LocaleController.getString(R.string.ForwardFindReplaceDesc)));
     private final AbstractConfigCell richForwardCopyRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getRichForwardCopy(), LocaleController.getString(R.string.RichForwardCopyDesc)));
     private final AbstractConfigCell autoReplaceRepeatRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoReplaceRepeat()));
     private final AbstractConfigCell disableRepeatInChannelRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableRepeatInChannel()));
