@@ -1911,13 +1911,6 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
-    // r29: Telegram's own "Forward to..." button next to Forward while Forward opens the share sheet
-    val nativeForwardButton =
-        addConfig(
-            "NativeForwardButton",
-            ConfigItem.configTypeBool,
-            true
-        )
     val shareAlertForwardToggles =
         addConfig(
             "ShareAlertForwardToggles",

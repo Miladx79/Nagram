@@ -1718,7 +1718,4 @@
     <string name="QuickActionsTop">Top</string>
     <string name="QuickActionsRowHint">Long-tap an item to move it to the quick actions row</string>
     <string name="QuickActionsRowFull">Quick actions row is full (max 4)</string>
-    <string name="NativeForward">Forward to…</string>
-    <string name="NativeForwardButton">Telegram forward button</string>
-    <string name="NativeForwardButtonDesc">While Forward opens the share sheet, a second button opens Telegram\'s own “Forward to…” screen (selection bar and message menu)</string>
 </resources>

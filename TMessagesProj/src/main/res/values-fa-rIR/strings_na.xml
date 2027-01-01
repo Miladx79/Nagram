@@ -1737,7 +1737,4 @@
     <string name="QuickActionsTop">بالا</string>
     <string name="QuickActionsRowHint">برای بردن یک مورد به ردیف اقدامات سریع، آن را لمس طولانی کنید</string>
     <string name="QuickActionsRowFull">ردیف اقدامات سریع پر است (حداکثر ۴ مورد)</string>
-    <string name="NativeForward">فوروارد به…</string>
-    <string name="NativeForwardButton">دکمه‌ی فوروارد تلگرام</string>
-    <string name="NativeForwardButtonDesc">وقتی فوروارد پنجره‌ی اشتراک‌گذاری را باز می‌کند، دکمه‌ی دومی صفحه‌ی «فوروارد به…» خود تلگرام را باز می‌کند (نوار انتخاب و منوی پیام)</string>
 </resources>

@@ -239,7 +239,6 @@ public final class MenuOrderLayouts {
         l.add(e("fave", R.drawable.msg_fave, R.string.AddToFavorites, ChatActivity.OPTION_ADD_STICKER_TO_FAVORITES));
         l.add(e("unfave", R.drawable.msg_unfave, R.string.DeleteFromFavorites, ChatActivity.OPTION_DELETE_STICKER_FROM_FAVORITES));
         l.add(e("forward", R.drawable.msg_forward, R.string.Forward, ChatActivity.OPTION_FORWARD));
-        l.add(e("native_forward", R.drawable.msg_forward_send, R.string.NativeForward, c.getNativeForwardButton(), ChatActivity.nkbtn_native_forward));
         l.add(e("forward_noquote", R.drawable.msg_forward_noquote, R.string.NoQuoteForward, c.getShowNoQuoteForward(), ChatActivity.nkbtn_forward_noquote));
         l.add(e("save", R.drawable.msg_saved, R.string.AddToSavedMessages, NekoConfig.showAddToSavedMessages, ChatActivity.nkbtn_savemessage));
         l.add(e("save_voice", R.drawable.msg_download, R.string.SaveVoiceMessages, c.getSaveVoiceMessages(), ChatActivity.nkbtn_save_voice));
